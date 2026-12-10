@@ -181,6 +181,6 @@ def get_financials(company: str, year: int = 0, quarter: int = 0) -> dict:
 
     return {"error": f"{name}의 재무제표를 찾지 못했습니다. 연도·분기를 지정해 다시 시도해 보세요."}
 # ===== get_financials 끝 =====
-  if __name__ == "__main__"
+       if __name__ == "__main__"
 
     mcp.run(transport="streamable-http")
