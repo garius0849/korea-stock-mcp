@@ -65,7 +65,7 @@ def get_price(company: str) -> dict:
             "fluctuationsRatio", "marketStatus", "localTradedAt"]
     return {k: d.get(k) for k in keys}
 
-if __name__ == "__main__":
+
   # ===== get_financials: 재무제표 조회 (servser.py 맨 아래, 서버 실행 코드 바로 위에 붙여넣기) =====
 import io as _io
 import json as _json
@@ -181,5 +181,6 @@ def get_financials(company: str, year: int = 0, quarter: int = 0) -> dict:
 
     return {"error": f"{name}의 재무제표를 찾지 못했습니다. 연도·분기를 지정해 다시 시도해 보세요."}
 # ===== get_financials 끝 =====
+  if __name__ == "__main__"
 
     mcp.run(transport="streamable-http")
