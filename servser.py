@@ -48,7 +48,7 @@ def get_disclosures(company: str, days: int = 30) -> list:
         "crtfc_key": DART_KEY, "corp_code": c["corp_code"],
         "bgn_de": start.strftime("%Y%m%d"), "end_de": end.strftime("%Y%m%d"),
         "page_count": 50}, timeout=30).json()
-    items = [{"날짜": x["rcept_dt"], "제목": x["report_nm"],
+    items = [{"날짜": x["rcept_dt"], "제목": x["report_nm"],.scrip()
               "제출인": x["flr_nm"],
               "링크": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + x["rcept_no"]}
              for x in r.get("list", [])]
