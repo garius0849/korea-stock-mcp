@@ -125,7 +125,11 @@ def get_series(
 # 공식 API가 아니라 웹페이지를 읽는 방식이라, 네이버가 화면 구조를 바꾸면 수정이 필요할 수 있다.
 
 NAVER_URL = "https://finance.naver.com/sise/sise_market_sum.naver"
-HEADERS = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15"}
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Referer": "https://finance.naver.com/",
+}
 _cache: dict = {}  # {market: {"rows": [...], "at": epoch}}
 
 
