@@ -239,7 +239,21 @@ async def _load(year: int) -> list[dict]:
     return rows
 
 
-def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n):
+# 이름에 '홀딩스·지주'가 없는 주요 지주회사(연결 실적에 자회사가 통째로 잡히는 회사)
+HOLDING_CODES = {
+    "023590", "032190",  # 다우기술, 다우데이타
+    "001040", "034730", "003550", "078930", "006260", "000880",  # CJ, SK, LG, GS, LS, 한화
+    "000150", "004800", "002020", "267250", "180640", "000240",  # 두산, 효성, 코오롱, HD현대, 한진칼, 한국앤컴퍼니
+    "006040", "003090", "008930", "084110", "006120", "402340",  # 동원산업, 대웅, 한미사이언스, 휴온스글로벌, SK디스커버리, SK스퀘어
+}
+HOLDING_WORDS = ("홀딩스", "지주", "Holdings", "HOLDINGS")
+
+
+def _is_holding(code: str, name: str) -> bool:
+    return code in HOLDING_CODES or any(w in name for w in HOLDING_WORDS)
+
+
+def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n, exclude_holdings=True):
     cand = []
     for r in rows:
         cap, op, eq, code, name = r["시총억"], r["영업이익"], r["자본"], r["코드"], r["종목명"]
@@ -248,6 +262,8 @@ def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n):
         if market != "ALL" and r["시장"] != market:
             continue
         if code[-1:] != "0" or "스팩" in name or cap < min_cap_eok:
+            continue
+        if exclude_holdings and _is_holding(code, name):
             continue
         roe = op / eq * 100
         if roe < min_roe:
@@ -285,6 +301,7 @@ async def rank_undervalued(
     min_roe: float = 5.0,
     top_n: int = 30,
     fiscal_year: int = 0,
+    exclude_holdings: bool = True,
 ) -> dict:
     """코스피·코스닥 전 종목을 영업이익 기준으로 저평가 순위를 매긴다(일회성 이익 배제 목적).
     POR = 시가총액 ÷ 영업이익, PBR = 시가총액 ÷ 자본총계, 영업ROE = 영업이익 ÷ 자본총계.
@@ -292,6 +309,7 @@ async def rank_undervalued(
     market: ALL | KOSPI | KOSDAQ / sort_by: score(POR·PBR 낮고 영업ROE 높은 순) | por | pbr | roe
     min_market_cap_eok: 최소 시가총액(억원). min_roe: 최소 영업ROE(%).
     fiscal_year: 0이면 자동(4월 이후 작년, 그 전엔 재작년).
+    exclude_holdings: True면 지주사(이름에 홀딩스·지주 포함 + 주요 지주회사 목록) 제외.
     영업적자·자본잠식·ETF·우선주·스팩 제외. 첫 호출은 30~60초 걸릴 수 있다(1시간 캐시).
     단순 지표 순위이며 투자 권유가 아니다."""
     now = datetime.now(KST)
@@ -305,8 +323,8 @@ async def rank_undervalued(
     return {
         "조회시각": now.strftime("%Y-%m-%d %H:%M"),
         "재무기준": f"{year}년 사업보고서",
-        "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최소영업ROE": min_roe},
-        "결과": _rank(rows, market, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100))),
+        "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최소영업ROE": min_roe, "지주사제외": exclude_holdings},
+        "결과": _rank(rows, market, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100)), exclude_holdings),
     }
 
 
