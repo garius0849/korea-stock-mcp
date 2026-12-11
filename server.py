@@ -2,12 +2,15 @@
 
 환경변수
   ECOS_API_KEY  한국은행 ECOS 인증키 (경제지표 도구에만 필요, 없어도 서버는 뜸)
-  저평가 순위 도구는 인증키가 필요 없음
+  DART_API_KEY  OpenDART 인증키 (저평가 순위 도구, 주식 MCP와 같은 키)
 """
 import asyncio
+import io
 import os
 import re
 import time
+import zipfile
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -120,17 +123,19 @@ def get_series(
     ]
 
 
-# ─────────────────────────── 저평가 종목 순위 (인증키 불필요) ───────────────────────────
-# 네이버 금융 '시가총액' 페이지에서 전 종목의 시가총액·PER·ROE를 읽어 온다.
-# 공식 API가 아니라 웹페이지를 읽는 방식이라, 네이버가 화면 구조를 바꾸면 수정이 필요할 수 있다.
+# ─────────────────────────── 저평가 종목 순위 ───────────────────────────
+# 시가총액: 네이버 증권 모바일 API(키 불필요)
+# 순이익·자본: OpenDART 다중회사 주요계정 (DART_API_KEY 필요 — 주식 MCP와 같은 키)
 
-NAVER_URL = "https://finance.naver.com/sise/sise_market_sum.naver"
+NAVER_LIST = "https://m.stock.naver.com/api/stocks/marketValue/{market}"
+DART = "https://opendart.fss.or.kr/api"
+DART_KEY = os.environ.get("DART_API_KEY", "")
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                   "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Referer": "https://finance.naver.com/",
+    "Referer": "https://m.stock.naver.com/",
 }
-_cache: dict = {}  # {market: {"rows": [...], "at": epoch}}
+_cache: dict = {}
 
 
 def _num(s) -> float | None:
@@ -141,92 +146,133 @@ def _num(s) -> float | None:
         return None
 
 
-def _parse_page(html: str, market: str) -> list[dict]:
-    rows = []
-    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S):
-        m = re.search(r'code=(\d{6})"[^>]*>([^<]+)</a>', tr)
-        if not m:
-            continue
-        tds = [re.sub(r"<[^>]+>|\s+", " ", td).strip() for td in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
-        if len(tds) < 12:
-            continue
-        # N | 종목명 | 현재가 | 전일비 | 등락률 | 액면가 | 시가총액(억) | 상장주식수 | 외국인비율 | 거래량 | PER | ROE
-        rows.append({
-            "코드": m.group(1), "종목명": m.group(2).strip(), "시장": market,
-            "종가": _num(tds[2]), "시총억": _num(tds[6]),
-            "PER": _num(tds[10]), "ROE": _num(tds[11]),
-        })
+def _pick(d: dict, *keys):
+    for k in keys:
+        if d.get(k) not in (None, ""):
+            return d[k]
+    return None
+
+
+async def _naver_list(client: httpx.AsyncClient, market: str) -> list[dict]:
+    """시가총액 순 전 종목 목록. 시총 단위는 억원."""
+    rows, page = [], 1
+    while page <= 40:
+        r = await client.get(NAVER_LIST.format(market=market), params={"page": page, "pageSize": 100})
+        r.raise_for_status()
+        data = r.json()
+        items = data.get("stocks") if isinstance(data, dict) else data
+        if not items:
+            break
+        for it in items:
+            end_type = it.get("stockEndType", "stock")
+            if end_type not in ("stock", None):
+                continue  # ETF·ETN·리츠 등 제외
+            rows.append({
+                "코드": str(_pick(it, "itemCode", "reutersCode", "code") or ""),
+                "종목명": _pick(it, "stockName", "itemName", "name") or "",
+                "시장": market,
+                "종가": _num(_pick(it, "closePrice", "nowPrice", "price")),
+                "시총억": _num(_pick(it, "marketValue", "marketCap", "marketSum")),
+            })
+        total = data.get("totalCount") if isinstance(data, dict) else None
+        if len(items) < 100 or (total and page * 100 >= int(total)):
+            break
+        page += 1
     return rows
 
 
-def _last_page(html: str) -> int:
-    pages = [int(p) for p in re.findall(r"page=(\d+)", html)]
-    return max(pages) if pages else 1
+async def _corp_codes(client: httpx.AsyncClient) -> dict[str, str]:
+    r = await client.get(f"{DART}/corpCode.xml", params={"crtfc_key": DART_KEY})
+    try:
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+    except zipfile.BadZipFile:
+        raise RuntimeError(f"DART 고유번호 조회 실패(키 확인): {r.text[:200]}")
+    root = ET.fromstring(z.read(z.namelist()[0]))
+    return {(el.findtext("stock_code") or "").strip(): el.findtext("corp_code")
+            for el in root.iter("list") if (el.findtext("stock_code") or "").strip()}
 
 
-async def _load_market(market: str) -> list[dict]:
-    c = _cache.get(market)
+async def _financials(client, corp_codes: list[str], year: int) -> dict[str, dict]:
+    sem = asyncio.Semaphore(5)
+
+    async def batch(codes):
+        async with sem:
+            r = await client.get(f"{DART}/fnlttMultiAcnt.json", params={
+                "crtfc_key": DART_KEY, "corp_code": ",".join(codes),
+                "bsns_year": str(year), "reprt_code": "11011",
+            })
+        data = r.json()
+        if data.get("status") not in ("000", "013"):
+            raise RuntimeError(f"DART 오류 {data.get('status')}: {data.get('message')}")
+        return data.get("list", [])
+
+    chunks = [corp_codes[i:i + 100] for i in range(0, len(corp_codes), 100)]
+    raw: dict = {}
+    for rows in await asyncio.gather(*(batch(c) for c in chunks)):
+        for row in rows:
+            acc = row.get("account_nm", "")
+            key = "순이익" if acc.startswith("당기순이익") else "자본" if acc == "자본총계" else None
+            if key:
+                raw.setdefault(row["corp_code"], {}).setdefault(row.get("fs_div"), {})[key] = \
+                    _num(row.get("thstrm_amount"))
+    return {c: (d.get("CFS") or d.get("OFS") or {}) for c, d in raw.items()}
+
+
+async def _load(year: int) -> list[dict]:
+    if not DART_KEY:
+        raise RuntimeError("DART_API_KEY 환경변수가 없습니다. 주식 MCP 서비스에 넣은 DART 키를 이 서비스에도 넣어주세요.")
+    c = _cache.get(year)
     if c and time.time() - c["at"] < 3600:
         return c["rows"]
-    sosok = "0" if market == "KOSPI" else "1"
-    async with httpx.AsyncClient(timeout=30, headers=HEADERS) as client:
-        async def page(p: int) -> str:
-            r = await client.get(NAVER_URL, params={"sosok": sosok, "page": p})
-            r.raise_for_status()
-            return r.content.decode("euc-kr", errors="replace")
-
-        first = await page(1)
-        last = min(_last_page(first), 60)
-        sem = asyncio.Semaphore(6)
-
-        async def limited(p):
-            async with sem:
-                return await page(p)
-
-        rest = await asyncio.gather(*(limited(p) for p in range(2, last + 1)))
+    async with httpx.AsyncClient(timeout=60, headers=HEADERS, follow_redirects=True) as client:
+        kospi, kosdaq, corp = await asyncio.gather(
+            _naver_list(client, "KOSPI"), _naver_list(client, "KOSDAQ"), _corp_codes(client))
+        listed = [r for r in kospi + kosdaq if r["코드"] in corp]
+        if not listed:
+            raise RuntimeError("네이버 종목 목록을 읽지 못했습니다.")
+        fin = await _financials(client, [corp[r["코드"]] for r in listed], year)
     rows = []
-    for html in [first, *rest]:
-        rows += _parse_page(html, market)
-    if not rows:
-        raise RuntimeError("네이버 금융에서 데이터를 읽지 못했습니다(화면 구조 변경 또는 접속 차단 가능).")
-    _cache[market] = {"rows": rows, "at": time.time()}
+    for r in listed:
+        f = fin.get(corp[r["코드"]], {})
+        rows.append({**r, "순이익": f.get("순이익"), "자본": f.get("자본")})
+    _cache[year] = {"rows": rows, "at": time.time()}
     return rows
 
 
-def _rank(rows, min_cap_eok, min_roe, sort_by, top_n):
+def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n):
     cand = []
     for r in rows:
-        per, roe, cap, code, name = r["PER"], r["ROE"], r["시총억"], r["코드"], r["종목명"]
-        if per is None or roe is None or cap is None or per <= 0:
-            continue  # 적자·ETF·데이터 없음 제외
-        if code[-1] != "0" or "스팩" in name:
-            continue  # 우선주·스팩 제외
-        if cap < min_cap_eok or roe < min_roe:
+        cap, ni, eq, code, name = r["시총억"], r["순이익"], r["자본"], r["코드"], r["종목명"]
+        if not cap or not ni or not eq or ni <= 0 or eq <= 0:
             continue
-        cand.append({**r, "PBR": per * roe / 100})  # PBR = PER × ROE
+        if market != "ALL" and r["시장"] != market:
+            continue
+        if code[-1:] != "0" or "스팩" in name or cap < min_cap_eok:
+            continue
+        roe = ni / eq * 100
+        if roe < min_roe:
+            continue
+        cap_won = cap * 1e8
+        cand.append({**r, "PER": cap_won / ni, "PBR": cap_won / eq, "ROE": roe})
     if not cand:
         return []
-
     n = len(cand)
 
-    def pct(key, reverse=False):  # 0~100, 높을수록 좋음
+    def pct(key, reverse=False):
         order = sorted(range(n), key=lambda i: cand[i][key], reverse=reverse)
         for rank, i in enumerate(order):
             cand[i].setdefault("_s", []).append(100 * (1 - rank / max(n - 1, 1)))
 
-    pct("PER")
-    pct("PBR")
-    pct("ROE", reverse=True)
+    pct("PER"); pct("PBR"); pct("ROE", reverse=True)
     for c in cand:
         c["점수"] = sum(c.pop("_s")) / 3
-
     sort_key = {"score": (lambda c: -c["점수"]), "per": (lambda c: c["PER"]),
                 "pbr": (lambda c: c["PBR"]), "roe": (lambda c: -c["ROE"])}[sort_by]
     cand.sort(key=sort_key)
     return [{
         "순위": i + 1, "종목명": c["종목명"], "코드": c["코드"], "시장": c["시장"],
         "현재가": c["종가"], "시가총액(억)": c["시총억"],
-        "PER": c["PER"], "PBR(추정)": round(c["PBR"], 2), "ROE(%)": c["ROE"],
+        "PER": round(c["PER"], 2), "PBR": round(c["PBR"], 2), "ROE(%)": round(c["ROE"], 1),
         "종합점수": round(c["점수"], 1),
     } for i, c in enumerate(cand[:top_n])]
 
@@ -238,30 +284,42 @@ async def rank_undervalued(
     min_market_cap_eok: int = 500,
     min_roe: float = 5.0,
     top_n: int = 30,
+    fiscal_year: int = 0,
 ) -> dict:
-    """코스피·코스닥 전 종목을 PER·PBR·ROE로 비교해 저평가 순위를 매긴다(네이버 금융 데이터, 인증키 불필요).
-    market: ALL | KOSPI | KOSDAQ
-    sort_by: score(PER·PBR 낮고 ROE 높은 순 종합) | per | pbr | roe
+    """코스피·코스닥 전 종목을 PER·PBR·ROE로 비교해 저평가 순위를 매긴다.
+    시가총액(네이버, 실시간) ÷ 최근 사업보고서 순이익/자본총계(DART, 연결 우선).
+    market: ALL | KOSPI | KOSDAQ / sort_by: score | per | pbr | roe
     min_market_cap_eok: 최소 시가총액(억원). min_roe: 최소 ROE(%).
-    적자·ETF·우선주·스팩은 제외. PBR은 PER×ROE로 추정한 값.
-    첫 호출은 전 종목 페이지를 읽느라 10~30초 걸릴 수 있다(1시간 캐시).
-    단순 지표 순위이며 투자 권유가 아니다(일회성 이익, 업종 특성은 반영 안 됨)."""
+    fiscal_year: 0이면 자동(4월 이후 작년, 그 전엔 재작년).
+    적자·자본잠식·ETF·우선주·스팩 제외. 첫 호출은 30~60초 걸릴 수 있다(1시간 캐시).
+    단순 지표 순위이며 투자 권유가 아니다."""
+    now = datetime.now(KST)
+    year = fiscal_year or (now.year - 1 if now.month >= 4 else now.year - 2)
     market = market.upper()
     if market not in ("ALL", "KOSPI", "KOSDAQ"):
         raise ValueError("market은 ALL, KOSPI, KOSDAQ 중 하나")
     if sort_by not in ("score", "per", "pbr", "roe"):
         raise ValueError("sort_by는 score, per, pbr, roe 중 하나")
-    markets = ["KOSPI", "KOSDAQ"] if market == "ALL" else [market]
-    rows = []
-    for m in await asyncio.gather(*(_load_market(m) for m in markets)):
-        rows += m
+    rows = await _load(year)
     return {
-        "기준": datetime.now(KST).strftime("%Y-%m-%d %H:%M") + " 조회 (장중이면 실시간 가격 기준)",
+        "조회시각": now.strftime("%Y-%m-%d %H:%M"),
+        "재무기준": f"{year}년 사업보고서",
         "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최소ROE": min_roe},
-        "결과": _rank(rows, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100))),
+        "결과": _rank(rows, market, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100))),
     }
+
+
+@mcp.tool()
+async def naver_probe(path: str) -> str:
+    """(점검용) 네이버 증권 API 응답 앞부분을 그대로 보여준다. path 예: /api/stocks/marketValue/KOSPI?page=1&pageSize=2"""
+    if not path.startswith("/"):
+        raise ValueError("path는 /로 시작해야 합니다")
+    async with httpx.AsyncClient(timeout=30, headers=HEADERS) as client:
+        r = await client.get("https://m.stock.naver.com" + path)
+    return f"{r.status_code} {r.headers.get('location', '')}\n{r.text[:3000]}"
 
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
+
 
