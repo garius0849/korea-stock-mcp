@@ -288,6 +288,7 @@ def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n, exclude_holdings=T
     return [{
         "순위": i + 1, "종목명": c["종목명"], "코드": c["코드"], "시장": c["시장"],
         "현재가": c["종가"], "시가총액(억)": c["시총억"],
+        "영업이익(억)": round(c["영업이익"] / 1e8), "자본총계(억)": round(c["자본"] / 1e8),
         "POR": round(c["POR"], 2), "PBR": round(c["PBR"], 2), "영업ROE(%)": round(c["ROE"], 1),
         "종합점수": round(c["점수"], 1),
     } for i, c in enumerate(cand[:top_n])]
