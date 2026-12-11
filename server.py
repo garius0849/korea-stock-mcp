@@ -125,7 +125,7 @@ def get_series(
 
 # ─────────────────────────── 저평가 종목 순위 ───────────────────────────
 # 시가총액: 네이버 증권 모바일 API(키 불필요)
-# 순이익·자본: OpenDART 다중회사 주요계정 (DART_API_KEY 필요 — 주식 MCP와 같은 키)
+# 영업이익·자본: OpenDART 다중회사 주요계정 (DART_API_KEY 필요 — 주식 MCP와 같은 키)
 
 NAVER_LIST = "https://m.stock.naver.com/api/stocks/marketValue/{market}"
 DART = "https://opendart.fss.or.kr/api"
@@ -211,7 +211,7 @@ async def _financials(client, corp_codes: list[str], year: int) -> dict[str, dic
     for rows in await asyncio.gather(*(batch(c) for c in chunks)):
         for row in rows:
             acc = row.get("account_nm", "")
-            key = "순이익" if acc.startswith("당기순이익") else "자본" if acc == "자본총계" else None
+            key = "영업이익" if acc == "영업이익" else "자본" if acc == "자본총계" else None
             if key:
                 raw.setdefault(row["corp_code"], {}).setdefault(row.get("fs_div"), {})[key] = \
                     _num(row.get("thstrm_amount"))
@@ -234,7 +234,7 @@ async def _load(year: int) -> list[dict]:
     rows = []
     for r in listed:
         f = fin.get(corp[r["코드"]], {})
-        rows.append({**r, "순이익": f.get("순이익"), "자본": f.get("자본")})
+        rows.append({**r, "영업이익": f.get("영업이익"), "자본": f.get("자본")})
     _cache[year] = {"rows": rows, "at": time.time()}
     return rows
 
@@ -242,18 +242,18 @@ async def _load(year: int) -> list[dict]:
 def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n):
     cand = []
     for r in rows:
-        cap, ni, eq, code, name = r["시총억"], r["순이익"], r["자본"], r["코드"], r["종목명"]
-        if not cap or not ni or not eq or ni <= 0 or eq <= 0:
+        cap, op, eq, code, name = r["시총억"], r["영업이익"], r["자본"], r["코드"], r["종목명"]
+        if not cap or not op or not eq or op <= 0 or eq <= 0:
             continue
         if market != "ALL" and r["시장"] != market:
             continue
         if code[-1:] != "0" or "스팩" in name or cap < min_cap_eok:
             continue
-        roe = ni / eq * 100
+        roe = op / eq * 100
         if roe < min_roe:
             continue
         cap_won = cap * 1e8
-        cand.append({**r, "PER": cap_won / ni, "PBR": cap_won / eq, "ROE": roe})
+        cand.append({**r, "POR": cap_won / op, "PBR": cap_won / eq, "ROE": roe})
     if not cand:
         return []
     n = len(cand)
@@ -263,16 +263,16 @@ def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n):
         for rank, i in enumerate(order):
             cand[i].setdefault("_s", []).append(100 * (1 - rank / max(n - 1, 1)))
 
-    pct("PER"); pct("PBR"); pct("ROE", reverse=True)
+    pct("POR"); pct("PBR"); pct("ROE", reverse=True)
     for c in cand:
         c["점수"] = sum(c.pop("_s")) / 3
-    sort_key = {"score": (lambda c: -c["점수"]), "per": (lambda c: c["PER"]),
+    sort_key = {"score": (lambda c: -c["점수"]), "por": (lambda c: c["POR"]),
                 "pbr": (lambda c: c["PBR"]), "roe": (lambda c: -c["ROE"])}[sort_by]
     cand.sort(key=sort_key)
     return [{
         "순위": i + 1, "종목명": c["종목명"], "코드": c["코드"], "시장": c["시장"],
         "현재가": c["종가"], "시가총액(억)": c["시총억"],
-        "PER": round(c["PER"], 2), "PBR": round(c["PBR"], 2), "ROE(%)": round(c["ROE"], 1),
+        "POR": round(c["POR"], 2), "PBR": round(c["PBR"], 2), "영업ROE(%)": round(c["ROE"], 1),
         "종합점수": round(c["점수"], 1),
     } for i, c in enumerate(cand[:top_n])]
 
@@ -286,25 +286,26 @@ async def rank_undervalued(
     top_n: int = 30,
     fiscal_year: int = 0,
 ) -> dict:
-    """코스피·코스닥 전 종목을 PER·PBR·ROE로 비교해 저평가 순위를 매긴다.
-    시가총액(네이버, 실시간) ÷ 최근 사업보고서 순이익/자본총계(DART, 연결 우선).
-    market: ALL | KOSPI | KOSDAQ / sort_by: score | per | pbr | roe
-    min_market_cap_eok: 최소 시가총액(억원). min_roe: 최소 ROE(%).
+    """코스피·코스닥 전 종목을 영업이익 기준으로 저평가 순위를 매긴다(일회성 이익 배제 목적).
+    POR = 시가총액 ÷ 영업이익, PBR = 시가총액 ÷ 자본총계, 영업ROE = 영업이익 ÷ 자본총계.
+    시가총액은 네이버(실시간), 영업이익·자본은 최근 사업보고서(DART, 연결 우선).
+    market: ALL | KOSPI | KOSDAQ / sort_by: score(POR·PBR 낮고 영업ROE 높은 순) | por | pbr | roe
+    min_market_cap_eok: 최소 시가총액(억원). min_roe: 최소 영업ROE(%).
     fiscal_year: 0이면 자동(4월 이후 작년, 그 전엔 재작년).
-    적자·자본잠식·ETF·우선주·스팩 제외. 첫 호출은 30~60초 걸릴 수 있다(1시간 캐시).
+    영업적자·자본잠식·ETF·우선주·스팩 제외. 첫 호출은 30~60초 걸릴 수 있다(1시간 캐시).
     단순 지표 순위이며 투자 권유가 아니다."""
     now = datetime.now(KST)
     year = fiscal_year or (now.year - 1 if now.month >= 4 else now.year - 2)
     market = market.upper()
     if market not in ("ALL", "KOSPI", "KOSDAQ"):
         raise ValueError("market은 ALL, KOSPI, KOSDAQ 중 하나")
-    if sort_by not in ("score", "per", "pbr", "roe"):
-        raise ValueError("sort_by는 score, per, pbr, roe 중 하나")
+    if sort_by not in ("score", "por", "pbr", "roe"):
+        raise ValueError("sort_by는 score, por, pbr, roe 중 하나")
     rows = await _load(year)
     return {
         "조회시각": now.strftime("%Y-%m-%d %H:%M"),
         "재무기준": f"{year}년 사업보고서",
-        "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최소ROE": min_roe},
+        "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최소영업ROE": min_roe},
         "결과": _rank(rows, market, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100))),
     }
 
