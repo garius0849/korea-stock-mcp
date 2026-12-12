@@ -951,12 +951,18 @@ _UNIT = re.compile(r"단위\s*[:：]?\s*(백만원|천원|원)")
 _UNIT_MUL = {"원": 1, "천원": 1000, "백만원": 1000000}
 
 
+DA_DIAG = {}
+
+
 def da_from_notes(text, label):
     """보고서 원문 주석에서 감가상각비(당기, 전기) 찾기. label: '연결'/'별도'.
     현금흐름 주석의 '조정' 목록을 먼저, 없으면 '비용의 성격별 분류'를 씀. 반환 dict 또는 None"""
     con = [m.start() for m in re.finditer(r"\d\s*\.\s*연결\s*재무제표\s*주석", text)]
-    sep = [m.start() for m in re.finditer(r"\d\s*\.\s*(?<!연결)재무제표\s*주석", text)]
+    sep = [m.start() for m in re.finditer(r"\d\s*\.\s*(?:별도\s*)?재무제표\s*주석", text)]
     sep = [i for i in sep if "연결" not in text[max(0, i - 4):i + 6]]
+    DA_DIAG.clear()
+    DA_DIAG.update({"본문 길이": len(text), "연결 주석 제목": len(con), "별도 주석 제목": len(sep),
+                    "상각비 언급": len(re.findall(r"상각비", text))})
     if label == "연결":
         if not con:
             return None
@@ -989,6 +995,8 @@ def da_from_notes(text, label):
         mul = _UNIT_MUL[unit[-1]] if unit else None
         cands.append({"pos": m.start(), "name": _norm_acc(name), "cur": cur, "prev": prev, "pri": pri, "mul": mul,
                       "snip": re.sub(r"\s+", " ", sec[m.start():m.end()]).strip()[:120]})
+    DA_DIAG.update({"구간 길이": len(sec), "후보 행": len(cands),
+                    "후보 예시": [(c["snip"][:60], c["pri"], bool(c["mul"])) for c in cands[:4]]})
     cands = [c for c in cands if c["pri"] < 9 and c["mul"]]
     if not cands:
         return None
@@ -1008,12 +1016,21 @@ def da_from_notes(text, label):
 
 
 def _report_doc(corp, year, q):
-    """해당 기간 정기보고서 원문 텍스트(정정본이 있으면 최신)"""
+    """해당 기간 정기보고서 원문 텍스트(정정본이 있으면 최신). (텍스트, 보고서 제목)"""
     mm = {4: "12", 3: "09", 2: "06", 1: "03"}[q]
-    days = max(30, (date.today() - date(year, int(mm), 1)).days + 10)
-    docs = _list_disclosures(corp, min(days, 1500), ["사업보고서", "분기보고서", "반기보고서"], max_pages=10)
-    hit = next((d for d in docs if f"({year}.{mm})" in d["제목"]), None)
-    return _doc_text(hit["rcept_no"]) if hit else ""
+    start = date(year, int(mm), 1)
+    end = min(date.today(), _add_months(start, 6))
+    for page in range(1, 4):
+        data = _dart("list.json", corp_code=corp, bgn_de=start.strftime("%Y%m%d"), end_de=end.strftime("%Y%m%d"),
+                     pblntf_ty="A", page_no=page, page_count=100)
+        if not data:
+            break
+        for r in data["list"]:  # 최신순 → 정정본 우선
+            if f"({year}.{mm})" in r.get("report_nm", ""):
+                return _doc_text(r["rcept_no"]), re.sub(r"\s+", " ", r["report_nm"]).strip()
+        if page >= int(data.get("total_page", 1)):
+            break
+    return "", None
 
 
 def _pct(a, b):
@@ -1204,16 +1221,21 @@ def _profitability(name, corp, year, quarter, order):
             vals[i]["_DA"] = x
         da_note = {"출처": "현금흐름표 조정 항목", "항목": da_names}
     else:
+        found, rep = None, None
         try:
-            found = da_from_notes(_report_doc(corp, yy, q), label)
+            text, rep = _report_doc(corp, yy, q)
+            found = da_from_notes(text, label) if text else None
+            if not found:
+                da_note = {"출처": "현금흐름표와 주석에서 찾지 못함", "읽은 보고서": rep or "보고서를 찾지 못함",
+                           "진단": dict(DA_DIAG)}
         except Exception as ex:
-            found = None
-            da_note = {"출처": f"원문을 읽지 못함({ex})"}
+            da_note = {"출처": f"원문을 읽지 못함({type(ex).__name__}: {ex})", "읽은 보고서": rep}
         if found:
             vals[0]["_DA"] = found["당기"]
             if len(vals) > 1 and found["전기"] is not None:
                 vals[1]["_DA"] = found["전기"]
             da_note = {k: found[k] for k in ("출처", "항목", "근거")}
+            da_note["읽은 보고서"] = rep
             da_note["참고"] = "보고서 원문 주석에서 자동으로 읽은 값이라 근거를 확인하세요."
 
     periods = []
