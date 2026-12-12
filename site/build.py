@@ -73,6 +73,8 @@ def head(title, desc, path, depth=0):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2300a86b'/%3E%3C/svg%3E">
 {FONT}
 <link rel="stylesheet" href="{pre}assets/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="{pre}assets/app.js" defer></script>
 </head>
 <body>
 '''
@@ -99,11 +101,11 @@ def foot(depth=0):
 def bars(rows, key, fmt, href=None, mx=None, cls=""):
     mx = mx or max(r[key] for r in rows)
     out = []
-    for r in rows:
+    for i, r in enumerate(rows):
         w = max(2, r[key] / mx * 100)
         tag = "a" if href else "div"
         h = f' href="{href(r)}"' if href else ""
-        out.append(f'<{tag} class="bar{cls}"{h}><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{w:.1f}%"></i></span><span class="v num">{fmt(r[key])}</span></{tag}>')
+        out.append(f'<{tag} class="bar{cls}"{h} style="--i:{i}"><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{w:.1f}%"></i></span><span class="v num">{fmt(r[key])}</span></{tag}>')
     return '<div class="bars">' + "".join(out) + "</div>"
 
 # ---------- 그래픽 ----------
@@ -113,46 +115,63 @@ def nice_max(v):
     return math.ceil(v / 100) * 100, 100
 
 def scatter(rows):
-    """POR(가로) × 영업ROE(세로) 산점도. 점 크기 = 시가총액, 색 = 신호 유무."""
-    W, H, L, R, T, B = 1000, 440, 48, 20, 26, 44
+    """POR(가로) × 영업ROE 또는 PBR(세로) 산점도. 점 크기 = 시가총액, 색 = 신호 유무. 세로축은 버튼으로 전환."""
+    W, H, L, R, T, B = 1000, 440, 52, 20, 26, 44
     xm, xs = nice_max(max(r["por"] for r in rows) * 1.05)
-    ym, ys = nice_max(max(r["roe"] for r in rows) * 1.08)
     X = lambda v: L + v / xm * (W - L - R)
-    Y = lambda v: H - B - v / ym * (H - T - B)
-    g = []
+    modes = {}
+    for key, fmt, unit, hi_good in (("roe", f1, "%", True), ("pbr", f2, "배", False)):
+        ym, ys = nice_max(max(r[key] for r in rows) * 1.08)
+        Y = (lambda ym: lambda v: H - B - v / ym * (H - T - B))(ym)
+        g = []
+        v = 0
+        while v <= ym + 1e-9:
+            g.append(f'<line class="gl" x1="{L}" x2="{W-R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/><text class="ax" x="{L-8}" y="{Y(v)+4:.1f}" text-anchor="end">{v:g}{unit}</text>')
+            v += ys
+        mp, mv = st.median(r["por"] for r in rows), st.median(r[key] for r in rows)
+        if hi_good:
+            g.append(f'<rect class="sweet" x="{L}" y="{T}" width="{X(mp)-L:.1f}" height="{Y(mv)-T:.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{T+20}">싸고 잘 버는 구역</text>')
+        else:
+            g.append(f'<rect class="sweet" x="{L}" y="{Y(mv):.1f}" width="{X(mp)-L:.1f}" height="{H-B-Y(mv):.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{H-B-12}">영업이익·장부가 모두 싼 구역</text>')
+        g.append(f'<line class="med" x1="{L}" x2="{W-R}" y1="{Y(mv):.1f}" y2="{Y(mv):.1f}"/><text class="medt" x="{W-R-4}" y="{Y(mv)-6:.1f}" text-anchor="end">{"영업ROE" if key == "roe" else "PBR"} 중앙값 {fmt(mv)}{unit}</text>')
+        g.append(f'<text class="axt" x="{L}" y="{T-8}">{"영업ROE ↑ 높을수록 잘 범" if key == "roe" else "PBR ↑ 높을수록 비쌈"}</text>')
+        modes[key] = (Y, "".join(g))
+    xg = []
     v = 0
     while v <= xm + 1e-9:
-        g.append(f'<line class="gl" x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{H-B}"/><text class="ax" x="{X(v):.1f}" y="{H-B+18}" text-anchor="middle">{v:g}</text>')
+        xg.append(f'<line class="gl" x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{H-B}"/><text class="ax" x="{X(v):.1f}" y="{H-B+18}" text-anchor="middle">{v:g}</text>')
         v += xs
-    v = 0
-    while v <= ym + 1e-9:
-        g.append(f'<line class="gl" x1="{L}" x2="{W-R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/><text class="ax" x="{L-8}" y="{Y(v)+4:.1f}" text-anchor="end">{v:g}%</text>')
-        v += ys
-    # 좋은 구역(왼쪽 위) 표시
-    mp, mr = st.median(r["por"] for r in rows), st.median(r["roe"] for r in rows)
-    g.append(f'<rect class="sweet" x="{L}" y="{T}" width="{X(mp)-L:.1f}" height="{Y(mr)-T:.1f}" rx="6"/>')
-    g.append(f'<line class="med" x1="{X(mp):.1f}" x2="{X(mp):.1f}" y1="{T}" y2="{H-B}"/><line class="med" x1="{L}" x2="{W-R}" y1="{Y(mr):.1f}" y2="{Y(mr):.1f}"/>')
-    g.append(f'<text class="sweet-t" x="{L+10}" y="{T+20}">싸고 잘 버는 구역</text><text class="medt" x="{X(mp)+6:.1f}" y="{T+12}">POR 중앙값 {f2(mp)}</text><text class="medt" x="{W-R-4}" y="{Y(mr)-6:.1f}" text-anchor="end">영업ROE 중앙값 {f1(mr)}%</text>')
+    mp = st.median(r["por"] for r in rows)
+    xg.append(f'<line class="med" x1="{X(mp):.1f}" x2="{X(mp):.1f}" y1="{T}" y2="{H-B}"/><text class="medt" x="{X(mp)+6:.1f}" y="{T+12}">POR 중앙값 {f2(mp)}</text>')
+    xg.append(f'<text class="axt" x="{W-R}" y="{H-4}" text-anchor="end">POR(배) → 높을수록 비쌈</text>')
+    # 상위 5곳 이름: 두 축 모드 각각 겹치지 않는 위치
+    top = {r["code"] for r in sorted(rows, key=lambda r: r["rank"])[:5]}
+    off = {k: {} for k in modes}
+    for k, (Y, _) in modes.items():
+        boxes = []
+        for r in sorted(rows, key=lambda r: r["rank"])[:5]:
+            x, y = X(r["por"]), Y(r[k])
+            w = (len(r["name"]) + 3) * 13
+            for dy in (-16, 26, -34, 44, -52, 62):
+                bx = (x - w / 2, y + dy - 12, x + w / 2, y + dy + 2)
+                if all(bx[2] < o[0] or bx[0] > o[2] or bx[3] < o[1] or bx[1] > o[3] for o in boxes): break
+            boxes.append(bx); off[k][r["code"]] = dy
     mxcap = max(r["cap"] for r in rows)
-    dots = []
-    for r in sorted(rows, key=lambda r: -r["cap"]):
+    pts = []
+    for i, r in enumerate(sorted(rows, key=lambda r: -r["cap"])):
         rad = 5 + 9 * math.sqrt(r["cap"] / mxcap)
         cls = "dot fl" if r["flags"] else "dot"
-        dots.append(f'<a href="stocks/{r["code"]}.html"><circle class="{cls}" cx="{X(r["por"]):.1f}" cy="{Y(r["roe"]):.1f}" r="{rad:.1f}"><title>{E(r["name"])} · POR {f2(r["por"])} · 영업ROE {f1(r["roe"])}% · 시총 {f0(r["cap"])}억</title></circle></a>')
-    labs, boxes = [], []
-    for r in sorted(rows, key=lambda r: r["rank"])[:5]:
-        x, y = X(r["por"]), Y(r["roe"])
-        w = len(r["name"]) * 13 + 4
-        for dy in (-18, 22, -36, 40, -54, 58):
-            bx = (x - w / 2, y + dy - 12, x + w / 2, y + dy + 2)
-            if all(bx[2] < o[0] or bx[0] > o[2] or bx[3] < o[1] or bx[1] > o[3] for o in boxes): break
-        boxes.append(bx)
-        labs.append(f'<line class="ld" x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="{y+dy-(4 if dy>0 else -2):.1f}"/>'
-                    f'<text class="lab" x="{x:.1f}" y="{y+dy:.1f}" text-anchor="middle">{r["rank"]}. {E(r["name"])}</text>')
-    axes = (f'<text class="axt" x="{W-R}" y="{H-4}" text-anchor="end">POR(배) → 높을수록 비쌈</text>'
-            f'<text class="axt" x="{L}" y="{T-6}">영업ROE ↑</text>')
-    return (f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="POR과 영업ROE 산점도">'
-            + "".join(g) + "".join(dots) + "".join(labs) + axes + "</svg>")
+        lab = ""
+        if r["code"] in top:
+            lab = f'<text class="lab" style="--l1:{off["roe"][r["code"]]}px;--l2:{off["pbr"][r["code"]]}px" text-anchor="middle">{r["rank"]}. {E(r["name"])}</text>'
+        pts.append(
+            f'<g class="pt" style="--x:{X(r["por"]):.1f}px;--y1:{modes["roe"][0](r["roe"]):.1f}px;--y2:{modes["pbr"][0](r["pbr"]):.1f}px;--i:{i}"'
+            f' data-code="{r["code"]}" data-m="{r["mkt"]}" data-clean="{0 if r["flags"] else 1}" data-n="{E(r["name"])}" data-rank="{r["rank"]}"'
+            f' data-por="{f2(r["por"])}" data-roe="{f1(r["roe"])}" data-pbr="{f2(r["pbr"])}" data-cap="{f0(r["cap"])}" data-fl="{E(" · ".join(r["flags"]) or "특이 신호 없음")}">'
+            f'<a href="stocks/{r["code"]}.html" aria-label="{E(r["name"])}"><circle class="{cls}" r="{rad:.1f}"/></a>{lab}</g>')
+    return (f'<svg class="chart sc" id="sc" viewBox="0 0 {W} {H}" role="img" aria-label="POR과 영업ROE 산점도">'
+            + "".join(xg) + f'<g class="ym ym-roe">{modes["roe"][1]}</g><g class="ym ym-pbr">{modes["pbr"][1]}</g>'
+            + "".join(pts) + "</svg>")
 
 def spark(vals):
     """3년 영업이익 미니 막대."""
@@ -168,7 +187,7 @@ def spark(vals):
 
 def waffle(hit):
     """30칸 중 해당 종목 칸만 칠한 격자. hit = 순위 순서의 True/False 목록."""
-    cells = "".join(f'<i class="{"on" if h else ""}"></i>' for h in hit)
+    cells = "".join(f'<i class="{"on" if h else ""}" style="--i:{i}"></i>' for i, h in enumerate(hit))
     return f'<div class="waffle" aria-hidden="true">{cells}</div>'
 
 def strip(label, key, me, fmt, unit, low_good=True, tag=True):
@@ -177,12 +196,12 @@ def strip(label, key, me, fmt, unit, low_good=True, tag=True):
     lo, hi = min(vals), max(vals)
     span = (hi - lo) or 1
     P = lambda v: (v - lo) / span * 100
-    dots = "".join(f'<i style="left:{P(v):.1f}%"></i>' for v in vals)
+    dots = "".join(f'<i style="left:{P(v):.1f}%;--i:{i}"></i>' for i, v in enumerate(vals))
     better = sum(1 for v in vals if (v < me[key] if low_good else v > me[key]))
     pos = P(me[key])
     side = "r" if pos > 70 else ""
     return (f'<div class="strip"><div class="st-h"><b>{E(label)}</b><span>30곳 중 {better+1}번째로 {"낮음" if low_good else "높음"}</span></div>'
-            f'<div class="st-t">{dots}<em class="{side}" style="left:{pos:.1f}%"><span class="num">{fmt(me[key])}{unit}</span></em></div>'
+            f'<div class="st-t">{dots}<em class="{side}" style="--x:{pos:.1f}%"><span class="num">{fmt(me[key])}{unit}</span></em></div>'
             f'<div class="st-l num"><span>{fmt(lo)}{unit}{" · 쌈" if low_good and tag else ""}</span><span>{fmt(hi)}{unit}{" · 좋음" if not low_good and tag else ""}</span></div></div>')
 
 def grouped(y):
@@ -203,7 +222,7 @@ def grouped(y):
             h = max(2, y1 - y0)
             c = cls + (" neg" if v < 0 else "")
             ty = (y0 - 6) if v >= 0 else (y0 + h + 14)
-            out.append(f'<rect class="{c}" x="{x:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="4"/>'
+            out.append(f'<rect class="{c} gb" style="--i:{i*2+j}" x="{x:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="4"/>'
                        f'<text class="bv" x="{x+bw/2:.1f}" y="{ty:.1f}" text-anchor="middle">{f0(v)}</text>')
         out.append(f'<text class="ax" x="{cx:.1f}" y="{H-8}" text-anchor="middle">{r[0]}년</text>')
     return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="연도별 영업이익과 영업현금흐름">' + "".join(out) + "</svg>"
@@ -219,7 +238,7 @@ def home():
     for s in S:
         fl = "".join(f'<span class="flag">{E(x)}</span>' for x in s["flags"]) or '<span class="ok">특이 신호 없음</span>'
         rows.append(
-            f'<tr data-m="{s["mkt"]}" data-score="{s["score"]}" data-por="{s["por"]}" data-pbr="{s["pbr"]}" data-roe="{s["roe"]}" data-clean="{0 if s["flags"] else 1}">'
+            f'<tr data-code="{s["code"]}" data-m="{s["mkt"]}" data-score="{s["score"]}" data-por="{s["por"]}" data-pbr="{s["pbr"]}" data-roe="{s["roe"]}" data-clean="{0 if s["flags"] else 1}">'
             f'<td class="l rk num" data-l="순위">{s["rank"]}</td>'
             f'<td class="l nm"><a href="stocks/{s["code"]}.html">{E(s["name"])}</a><small class="num">{s["code"]} · {mk(s["mkt"])}</small></td>'
             f'<td class="num" data-l="시가총액(억)">{f0(s["cap"])}</td>'
@@ -255,9 +274,13 @@ def home():
 
 <section class="band"><div class="wrap">
 <h2>한눈에 보는 30곳</h2>
-<p class="lead">왼쪽으로 갈수록 영업이익에 비해 싸고, 위로 갈수록 자본 대비 본업에서 잘 법니다. 점이 클수록 시가총액이 크고, 주황 점은 점검할 신호가 있는 종목입니다. 점을 누르면 상세 페이지로 갑니다.</p>
+<p class="lead">왼쪽으로 갈수록 영업이익에 비해 쌉니다. 점이 클수록 시가총액이 크고, 주황 점은 점검할 신호가 있는 종목입니다. 점을 누르면 종목 정보가 뜹니다.</p>
+<div class="ctl">
+<div class="seg" role="group" aria-label="세로축"><button id="y-roe" aria-pressed="true">세로축 영업ROE</button><button id="y-pbr" aria-pressed="false">세로축 PBR</button></div>
 <div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span><span>종합점수 상위 5곳 이름 표시</span></div>
-<div class="scw">{scatter(S)}</div>
+</div>
+<div class="scw">{scatter(S)}<div class="tip" id="tip" hidden></div></div>
+<p class="ok">아래 순위표에서 시장·신호 필터를 바꾸면 점도 함께 걸러집니다. 표의 종목에 손가락이나 마우스를 올리면 해당 점이 표시됩니다.</p>
 </div></section>
 
 <section class="band alt" id="ranking"><div class="wrap">
@@ -298,6 +321,7 @@ function go(){{
  R.forEach(r=>r.hidden=true);
  v.forEach(r=>{{r.hidden=false;tb.appendChild(r);for(const k of ['por','pbr','roe','score'])r.querySelector('.c-'+k).classList.toggle('hi',k===s)}});
  document.getElementById('cnt').textContent=v.length+'개 종목 표시 중';
+ document.querySelectorAll('#sc .pt').forEach(p=>p.classList.toggle('dim',!((m==='ALL'||p.dataset.m===m)&&(c==='all'||p.dataset.clean==='1'))));
  for(const x of ['ALL','KOSPI','KOSDAQ'])document.getElementById('m-'+x).setAttribute('aria-pressed',x===m);
  for(const x of ['score','por','pbr','roe'])document.getElementById('s-'+x).setAttribute('aria-pressed',x===s);
  for(const x of ['all','clean'])document.getElementById('c-'+x).setAttribute('aria-pressed',x===c);
@@ -306,6 +330,30 @@ for(const x of ['ALL','KOSPI','KOSDAQ'])document.getElementById('m-'+x).onclick=
 for(const x of ['score','por','pbr','roe'])document.getElementById('s-'+x).onclick=()=>{{s=x;go()}};
 for(const x of ['all','clean'])document.getElementById('c-'+x).onclick=()=>{{c=x;go()}};
 go();
+const sc=document.getElementById('sc'),tip=document.getElementById('tip'),wrap=sc.parentNode;
+let cur=null;
+function show(p){{
+ cur=p;const d=p.dataset;
+ tip.innerHTML='<b>'+d.rank+'위 '+d.n+'</b><span>POR '+d.por+'배 · PBR '+d.pbr+'배</span><span>영업ROE '+d.roe+'% · 시총 '+d.cap+'억</span><span class="'+(d.clean==='1'?'g':'w')+'">'+d.fl+'</span><a href="stocks/'+d.code+'.html">상세 보기 →</a>';
+ tip.hidden=false;
+ const c=p.querySelector('circle').getBoundingClientRect(),w=wrap.getBoundingClientRect();
+ let x=c.left-w.left+wrap.scrollLeft+c.width/2,y=c.top-w.top+c.height+8;
+ tip.style.left=Math.max(4,Math.min(x-110,wrap.scrollWidth-228))+'px';tip.style.top=y+'px';
+ sc.querySelectorAll('.pt.on').forEach(o=>o.classList.remove('on'));p.classList.add('on');
+}}
+function hide(){{tip.hidden=true;cur=null;sc.querySelectorAll('.pt.on').forEach(o=>o.classList.remove('on'))}}
+sc.querySelectorAll('.pt').forEach(p=>{{
+ p.addEventListener('pointerenter',e=>{{if(e.pointerType==='mouse')show(p)}});
+ p.querySelector('a').addEventListener('click',e=>{{if(cur!==p){{e.preventDefault();show(p)}}}});
+}});
+sc.addEventListener('pointerleave',e=>{{if(e.pointerType==='mouse')hide()}});
+document.addEventListener('click',e=>{{if(!e.target.closest('.pt')&&!e.target.closest('.tip'))hide()}});
+for(const k of ['roe','pbr'])document.getElementById('y-'+k).onclick=()=>{{
+ hide();sc.classList.toggle('m-pbr',k==='pbr');
+ for(const x of ['roe','pbr'])document.getElementById('y-'+x).setAttribute('aria-pressed',x===k);
+}};
+R.forEach(r=>{{const p=sc.querySelector('.pt[data-code="'+r.dataset.code+'"]');if(!p)return;
+ r.addEventListener('pointerenter',()=>p.classList.add('hl'));r.addEventListener('pointerleave',()=>p.classList.remove('hl'))}});
 }}
 </script>
 '''
@@ -418,7 +466,7 @@ def market():
     def block(title, groups, key, fmt, unit):
         rows = [dict(name=f"{n} · {len(g)}곳", v=grp(g)[key], c=c) for n, g, c in groups]
         mx = max(r["v"] for r in rows)
-        inner = "".join(f'<div class="bar{r["c"]}"><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{r["v"]/mx*100:.1f}%"></i></span><span class="v num">{fmt(r["v"])}{unit}</span></div>' for r in rows)
+        inner = "".join(f'<div class="bar{r["c"]}" style="--i:{i}"><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{r["v"]/mx*100:.1f}%"></i></span><span class="v num">{fmt(r["v"])}{unit}</span></div>' for i, r in enumerate(rows))
         return f'<div><h3>{E(title)}</h3><div class="bars">{inner}</div></div>'
     nmicro = sum(1 for u in U if u["cap"] < MAXCAP)
     cheapest = min(bands, key=lambda x: grp(x[1])["por"])
@@ -431,7 +479,7 @@ def market():
 <p class="eyebrow">{ASOF} 기준 · 저평가 점수 상위 {len(U)}개 종목</p>
 <h1>저평가 상위 {len(U)}곳 중 {nmicro}곳이 시가총액 500억 미만입니다</h1>
 <p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 {len(U)}개 종목(영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
-<div class="dist" role="img" aria-label="크기별 종목 수 분포">{"".join(f'<span class="d{i}" style="flex:{len(g)}"><b class="num">{len(g)}</b></span>' for i, (n, g, _) in enumerate(bands))}</div>
+<div class="dist" role="img" aria-label="크기별 종목 수 분포">{"".join(f'<span class="d{i}" style="flex:{len(g)} 1 0;--g:{len(g)}"><b class="num">{len(g)}</b></span>' for i, (n, g, _) in enumerate(bands))}</div>
 <div class="kpis">
 {"".join(f'<div><b class="num"><i class="dk d{i}"></i>{len(g)}곳</b><span>{n} · {rng[n]}</span></div>' for i, (n, g, _) in enumerate(bands))}
 </div>
@@ -521,6 +569,7 @@ if os.path.isdir(f"{OUT}/stocks"): shutil.rmtree(f"{OUT}/stocks")
 os.makedirs(f"{OUT}/stocks", exist_ok=True)
 os.makedirs(f"{OUT}/assets", exist_ok=True)
 shutil.copy(os.path.join(HERE, "style.css"), f"{OUT}/assets/style.css")
+shutil.copy(os.path.join(HERE, "app.js"), f"{OUT}/assets/app.js")
 home(); market(); method()
 for i, s in enumerate(S): stock(i, s)
 open(f"{OUT}/.nojekyll", "w").write("")

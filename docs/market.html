@@ -15,6 +15,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2300a86b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="assets/app.js" defer></script>
 </head>
 <body>
 <header class="nav"><div class="wrap"><a class="logo" href="index.html"><i></i>소형주 저평가 레이더</a><nav class="menu" aria-label="주요 메뉴"><a href="index.html">순위</a><a href="market.html" aria-current="page">시장 비교</a><a href="method.html">선정 기준·용어</a></nav></div></header>
@@ -23,7 +25,7 @@
 <p class="eyebrow">2026년 12월 13일 기준 · 저평가 점수 상위 100개 종목</p>
 <h1>저평가 상위 100곳 중 27곳이 시가총액 500억 미만입니다</h1>
 <p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 100개 종목(영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
-<div class="dist" role="img" aria-label="크기별 종목 수 분포"><span class="d0" style="flex:27"><b class="num">27</b></span><span class="d1" style="flex:50"><b class="num">50</b></span><span class="d2" style="flex:18"><b class="num">18</b></span><span class="d3" style="flex:5"><b class="num">5</b></span></div>
+<div class="dist" role="img" aria-label="크기별 종목 수 분포"><span class="d0" style="flex:27 1 0;--g:27"><b class="num">27</b></span><span class="d1" style="flex:50 1 0;--g:50"><b class="num">50</b></span><span class="d2" style="flex:18 1 0;--g:18"><b class="num">18</b></span><span class="d3" style="flex:5 1 0;--g:5"><b class="num">5</b></span></div>
 <div class="kpis">
 <div><b class="num"><i class="dk d0"></i>27곳</b><span>초소형주 · 500억 미만</span></div><div><b class="num"><i class="dk d1"></i>50곳</b><span>소형주 · 500억~2,000억</span></div><div><b class="num"><i class="dk d2"></i>18곳</b><span>중형주 · 2,000억~1조</span></div><div><b class="num"><i class="dk d3"></i>5곳</b><span>대형주 · 1조 이상</span></div>
 </div>
@@ -33,9 +35,9 @@
 <h2>크기별 비교</h2>
 <p class="lead">모두 중앙값입니다. 초록 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 100곳 안에서 POR 중앙값이 가장 낮은 그룹은 소형주입니다. 대형주는 표본이 5곳 이하라 중앙값이 흔들리기 쉽습니다.</p>
 <div class="cmp">
-<div><h3>POR (시가총액 ÷ 영업이익, 낮을수록 쌈)</h3><div class="bars"><div class="bar me"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">2.26배</span></div><div class="bar"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:85.2%"></i></span><span class="v num">1.92배</span></div><div class="bar"><span class="n">중형주 · 18곳</span><span class="t"><i style="width:97.6%"></i></span><span class="v num">2.21배</span></div><div class="bar"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:87.2%"></i></span><span class="v num">1.97배</span></div></div></div>
-<div><h3>PBR (시가총액 ÷ 자본, 낮을수록 쌈)</h3><div class="bars"><div class="bar me"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.39배</span></div><div class="bar"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:79.5%"></i></span><span class="v num">0.31배</span></div><div class="bar"><span class="n">중형주 · 18곳</span><span class="t"><i style="width:96.2%"></i></span><span class="v num">0.38배</span></div><div class="bar"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:79.5%"></i></span><span class="v num">0.31배</span></div></div></div>
-<div><h3>영업ROE (영업이익 ÷ 자본, 높을수록 좋음)</h3><div class="bars"><div class="bar me"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:83.1%"></i></span><span class="v num">16.2%</span></div><div class="bar"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:81.0%"></i></span><span class="v num">15.8%</span></div><div class="bar"><span class="n">중형주 · 18곳</span><span class="t"><i style="width:87.4%"></i></span><span class="v num">17.1%</span></div><div class="bar"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">19.5%</span></div></div></div>
+<div><h3>POR (시가총액 ÷ 영업이익, 낮을수록 쌈)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">2.26배</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:85.2%"></i></span><span class="v num">1.92배</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 18곳</span><span class="t"><i style="width:97.6%"></i></span><span class="v num">2.21배</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:87.2%"></i></span><span class="v num">1.97배</span></div></div></div>
+<div><h3>PBR (시가총액 ÷ 자본, 낮을수록 쌈)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.39배</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:79.5%"></i></span><span class="v num">0.31배</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 18곳</span><span class="t"><i style="width:96.2%"></i></span><span class="v num">0.38배</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:79.5%"></i></span><span class="v num">0.31배</span></div></div></div>
+<div><h3>영업ROE (영업이익 ÷ 자본, 높을수록 좋음)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:83.1%"></i></span><span class="v num">16.2%</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:81.0%"></i></span><span class="v num">15.8%</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 18곳</span><span class="t"><i style="width:87.4%"></i></span><span class="v num">17.1%</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">19.5%</span></div></div></div>
 </div>
 </div></section>
 
@@ -43,9 +45,9 @@
 <h2>코스피 vs 코스닥</h2>
 <p class="lead">같은 100개 종목을 시장별로 나눈 중앙값입니다.</p>
 <div class="cmp">
-<div><h3>POR</h3><div class="bars"><div class="bar"><span class="n">코스피 · 51곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">2.15배</span></div><div class="bar"><span class="n">코스닥 · 49곳</span><span class="t"><i style="width:94.9%"></i></span><span class="v num">2.04배</span></div></div></div>
-<div><h3>PBR</h3><div class="bars"><div class="bar"><span class="n">코스피 · 51곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.34배</span></div><div class="bar"><span class="n">코스닥 · 49곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.34배</span></div></div></div>
-<div><h3>영업ROE</h3><div class="bars"><div class="bar"><span class="n">코스피 · 51곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">16.8%</span></div><div class="bar"><span class="n">코스닥 · 49곳</span><span class="t"><i style="width:92.9%"></i></span><span class="v num">15.6%</span></div></div></div>
+<div><h3>POR</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 51곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">2.15배</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 49곳</span><span class="t"><i style="width:94.9%"></i></span><span class="v num">2.04배</span></div></div></div>
+<div><h3>PBR</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 51곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.34배</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 49곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.34배</span></div></div></div>
+<div><h3>영업ROE</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 51곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">16.8%</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 49곳</span><span class="t"><i style="width:92.9%"></i></span><span class="v num">15.6%</span></div></div></div>
 </div>
 <p class="note">이 비교는 저평가 점수가 높은 100개 종목 안에서만 계산한 값이라 코스피·코스닥 전체 평균과는 다릅니다. 시가총액은 네이버 금융 시세, 영업이익·자본은 2025년 사업보고서 기준입니다.</p>
 </div></section>
