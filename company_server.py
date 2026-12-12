@@ -350,7 +350,7 @@ def parse_officer_report(text):
 
 def parse_bulk_report(text):
     """주식등의 대량보유상황보고서 → 보고자·특별관계자별 [{이름, 주권, 전환사채권, 합계, 기준일}]"""
-    base = re.findall(r"보고서작성기준일\s*:\s*\|?\s*(\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)", text)
+    base = re.findall(r"보고서작성기준일\s*:\s*\|?\s*(\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일|\d{4}[.\-]\d{2}[.\-]\d{2})", text)
     tokens = [t.strip() for t in text.split("|")]
     starts = [k for k, t in enumerate(tokens) if "종류별 보유내역" in t]
     if not starts:
@@ -368,6 +368,11 @@ def parse_bulk_report(text):
             continue
         k += 1
     return out
+
+
+def holder_key(name):
+    """'(주)디모아', '주식회사 디모아', '디모아(주)' → '디모아'"""
+    return re.sub(r"\(주\)|㈜|주식회사|\s", "", name or "")
 
 
 def match_series(cb_shares, rows):
@@ -714,6 +719,20 @@ def get_cb_holders(company: str, days: int = 1095) -> dict:
             else:
                 item["추정 회차"] = "미확인(전환가 이력과 일치하는 회차 없음)"
             holders.append(item)
+    # 같은 보유자가 여러 보고서에 나오면 가장 최근 것만 집계, 나머지는 '이전 보고' 목록으로
+    holders.sort(key=lambda h: h["제출일"] or "", reverse=True)
+    latest_by, older = {}, []
+    for h in holders:
+        k = holder_key(h["보유자"])
+        if k in latest_by:
+            older.append({k2: h[k2] for k2 in ("보유자", "보고서", "제출일", "CB 전환주식(보고서 기준)", "링크")})
+        else:
+            latest_by[k] = h
+    holders = list(latest_by.values())
+    cutoff = (date.today() - timedelta(days=365)).strftime("%Y%m%d")
+    for h in holders:
+        if (h["제출일"] or "") < cutoff:
+            h["주의"] = "1년 넘은 보고서입니다. 이후 감자·전환·매도로 바뀌었을 수 있습니다."
     per_series = []
     for r in rows:
         held = sum(h.get("추정 액면(원)", 0) for h in holders if h.get("추정 회차") == r["회차"])
@@ -724,6 +743,7 @@ def get_cb_holders(company: str, days: int = 1095) -> dict:
         "회사": name,
         "CB 보유자(공시 기준)": holders or "보고서에서 CB 보유를 찾지 못했습니다.",
         "회차별 정리": per_series,
+        "같은 보유자의 이전 보고(집계 제외)": older or None,
         "읽은 보고서": checked,
         "참고": ("보고서 기준일 이후 매매·전환은 반영되지 않습니다. 5% 미만이면서 임원·10% 주주가 아닌 보유자는 보고 의무가 없어 "
                "'보유자 미확인 잔액'에 남습니다. 회차는 보유 수량을 '액면 ÷ 당시 전환가'와 맞춰 추정한 것이라 "
