@@ -322,10 +322,16 @@ def get_disclosure_text(rcept_no: str, max_chars: int = 6000) -> dict:
                     continue
             else:
                 s = body.decode("utf-8", "ignore")
+            # 화면 꾸밈용 CSS 덩어리 지우기 (<style>…</style> 와 .xforms { … } 규칙)
+            s = re.sub(r"<style[^>]*>.*?</style>", "", s, flags=re.I | re.S)
+            s = re.sub(r"\.xforms[^{}<>]*\{[^{}]*\}", "", s)
+            s = s.replace("\r", "")
             s = re.sub(r"<(TD|TH|TE|TU)[^>]*>", " | ", s, flags=re.I)
             s = re.sub(r"<(P|BR|TR|TITLE)[^>]*>", "\n", s, flags=re.I)
             s = re.sub(r"<[^>]+>", "", s)
             s = re.sub(r"&nbsp;|&#160;", " ", s)
+            s = re.sub(r"&gt;", ">", s)
+            s = re.sub(r"&lt;", "<", s)
             s = re.sub(r"&amp;", "&", s)
             s = re.sub(r"[ \t]+", " ", s)
             s = re.sub(r"\n\s*\n+", "\n", s)
