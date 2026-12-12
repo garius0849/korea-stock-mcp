@@ -9,6 +9,7 @@
   4. calc_cb_buy_limits      5% 대량보유·최대주주 기준 CB 매수 한도
   5. estimate_issue_price    제3자배정 발행가 추정(증권발행공시규정 제5-18조 제2항 방식)
   6. get_cb_holders          임원·주요주주/대량보유 보고서로 CB 보유자와 회차 추정
+  7. get_profitability       매출총이익·판관비·영업현금흐름·FCF 등으로 수익성과 이익의 질 평가
 """
 import io
 import json
@@ -848,6 +849,248 @@ def estimate_issue_price(company: str, board_date: str = "", discount_pct: float
     out["참고"] = ("회사마다 호가단위 절상 또는 원단위 절상을 씁니다. 거래대금 기준이 아니면 수십 원 차이가 날 수 있습니다. "
                  "이사회결의일 전일이 휴장일이면 직전 거래일을 최근일로 썼습니다. " + LEGAL)
     return out
+
+
+# ================================================================ 7. 수익성 평가
+
+# 계정 찾기 규칙: (재무제표 종류, 표준 계정ID 목록, 계정명 목록). ID로 먼저 찾고 없으면 이름으로
+ACCOUNTS = {
+    "매출액": (("IS", "CIS"), ["ifrs-full_Revenue"], ["매출액", "매출", "수익(매출액)", "영업수익", "매출액(영업수익)"]),
+    "매출원가": (("IS", "CIS"), ["ifrs-full_CostOfSales"], ["매출원가", "영업비용"]),
+    "매출총이익": (("IS", "CIS"), ["ifrs-full_GrossProfit"], ["매출총이익"]),
+    "판관비": (("IS", "CIS"), ["dart_TotalSellingGeneralAdministrativeExpenses",
+                               "ifrs-full_SellingGeneralAndAdministrativeExpense"], ["판매비와관리비", "판매비및관리비"]),
+    "영업이익": (("IS", "CIS"), ["dart_OperatingIncomeLoss", "ifrs-full_ProfitLossFromOperatingActivities"], ["영업이익"]),
+    "금융비용": (("IS", "CIS"), ["ifrs-full_FinanceCosts"], ["금융비용", "금융원가"]),
+    "세전이익": (("IS", "CIS"), ["ifrs-full_ProfitLossBeforeTax"], ["법인세비용차감전순이익", "법인세차감전순이익"]),
+    "당기순이익": (("IS", "CIS"), ["ifrs-full_ProfitLoss"], ["당기순이익", "분기순이익", "반기순이익"]),
+    "지배주주순이익": (("IS", "CIS"), ["ifrs-full_ProfitLossAttributableToOwnersOfParent"], ["지배기업의소유주에게귀속되는당기순이익", "지배기업소유주지분"]),
+    "영업현금흐름": (("CF",), ["ifrs-full_CashFlowsFromUsedInOperatingActivities"], ["영업활동현금흐름", "영업활동으로인한현금흐름"]),
+    "투자현금흐름": (("CF",), ["ifrs-full_CashFlowsFromUsedInInvestingActivities"], ["투자활동현금흐름", "투자활동으로인한현금흐름"]),
+    "재무현금흐름": (("CF",), ["ifrs-full_CashFlowsFromUsedInFinancingActivities"], ["재무활동현금흐름", "재무활동으로인한현금흐름"]),
+    "유형자산취득": (("CF",), ["ifrs-full_PurchaseOfPropertyPlantAndEquipment"], ["유형자산의취득", "유형자산취득"]),
+    "무형자산취득": (("CF",), ["ifrs-full_PurchaseOfIntangibleAssets"], ["무형자산의취득", "무형자산취득"]),
+    "감가상각비": (("CF",), ["ifrs-full_AdjustmentsForDepreciationExpense"], ["감가상각비"]),
+    "무형자산상각비": (("CF",), ["ifrs-full_AdjustmentsForAmortisationExpense"], ["무형자산상각비"]),
+    "이자비용": (("CF", "IS", "CIS"), ["ifrs-full_AdjustmentsForFinanceCosts", "ifrs-full_InterestExpense"], ["이자비용"]),
+    "이자지급": (("CF",), ["ifrs-full_InterestPaidClassifiedAsOperatingActivities",
+                         "ifrs-full_InterestPaidClassifiedAsFinancingActivities"], ["이자의지급", "이자지급", "이자의지급액"]),
+    "자산총계": (("BS",), ["ifrs-full_Assets"], ["자산총계"]),
+    "부채총계": (("BS",), ["ifrs-full_Liabilities"], ["부채총계"]),
+    "자본총계": (("BS",), ["ifrs-full_Equity"], ["자본총계"]),
+    "지배주주자본": (("BS",), ["ifrs-full_EquityAttributableToOwnersOfParent"], ["지배기업의소유주에게귀속되는자본", "지배기업소유주지분"]),
+}
+
+
+def _norm_acc(name):
+    """'Ⅰ. 매출액', '영업이익(손실)', '당기순이익 (손실)' → '매출액', '영업이익', '당기순이익'"""
+    s = re.sub(r"\s", "", name or "")
+    s = re.sub(r"^[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩIVX\d]+[.)]", "", s)
+    s = re.sub(r"\((손실|이익)\)|\(손익\)", "", s)
+    return s
+
+
+def _amount(v):
+    """DART 금액 문자열('-1,234', '(1,234)', '') → int 또는 None"""
+    if v is None:
+        return None
+    s = str(v).replace(",", "").strip()
+    if not s or s == "-":
+        return None
+    neg = s.startswith("(") and s.endswith(")")
+    try:
+        n = int(float(s.strip("()")))
+    except ValueError:
+        return None
+    return -n if neg else n
+
+
+def pick_accounts(rows, columns):
+    """전체 재무제표 rows에서 ACCOUNTS 항목을 찾아 {항목: [기간별 금액]}. columns = 기간별로 읽을 필드명 목록"""
+    out = {}
+    for key, (sjs, ids, names) in ACCOUNTS.items():
+        cand = [r for r in rows if r.get("sj_div") in sjs]
+        row = next((r for i in ids for r in cand if r.get("account_id") == i), None)
+        if row is None:
+            nn = {_norm_acc(n) for n in names}
+            row = next((r for r in cand if _norm_acc(r.get("account_nm")) in nn), None)
+        if row is not None:
+            out[key] = [_amount(row.get(c)) for c in columns]
+    return out
+
+
+def _pct(a, b):
+    return round(a / b * 100, 1) if a is not None and b not in (None, 0) else None
+
+
+def _x(a, b):
+    return round(a / b, 2) if a is not None and b not in (None, 0) else None
+
+
+def profitability_metrics(v, annualize=1.0, prev_equity=None, prev_assets=None):
+    """한 기간 금액(dict, 원)으로 수익성 지표 계산. annualize: 분기 누적을 연환산할 배수.
+    prev_*가 있으면 ROE·ROA에 기초·기말 평균을 씀"""
+    g = lambda k: v.get(k)
+    rev = g("매출액")
+    gross = g("매출총이익")
+    if gross is None and rev is not None and g("매출원가") is not None:
+        gross = rev - abs(g("매출원가"))
+    ni = g("지배주주순이익") if g("지배주주순이익") is not None else g("당기순이익")
+    eq = g("지배주주자본") if g("지배주주자본") is not None else g("자본총계")
+    eq_avg = (eq + prev_equity) / 2 if eq is not None and prev_equity else eq
+    as_avg = (g("자산총계") + prev_assets) / 2 if g("자산총계") is not None and prev_assets else g("자산총계")
+    capex = sum(abs(g(k)) for k in ("유형자산취득", "무형자산취득") if g(k) is not None) if (
+        g("유형자산취득") is not None or g("무형자산취득") is not None) else None
+    ocf = g("영업현금흐름")
+    fcf = ocf - capex if ocf is not None and capex is not None else None
+    da = sum(abs(g(k)) for k in ("감가상각비", "무형자산상각비") if g(k) is not None) if g("감가상각비") is not None else None
+    ebitda = g("영업이익") + da if g("영업이익") is not None and da is not None else None
+    interest = abs(g("이자비용")) if g("이자비용") else (abs(g("이자지급")) if g("이자지급") else None)
+    return {
+        "매출총이익률(%)": _pct(gross, rev),
+        "판관비율(%)": _pct(abs(g("판관비")) if g("판관비") is not None else None, rev),
+        "영업이익률(%)": _pct(g("영업이익"), rev),
+        "순이익률(%)": _pct(g("당기순이익"), rev),
+        "EBITDA 마진(%)": _pct(ebitda, rev),
+        "ROE(%)": _pct(ni * annualize if ni is not None else None, eq_avg),
+        "ROA(%)": _pct(g("당기순이익") * annualize if g("당기순이익") is not None else None, as_avg),
+        "부채비율(%)": _pct(g("부채총계"), g("자본총계")),
+        "이자보상배율(배)": _x(g("영업이익"), interest),
+        "현금전환율(영업현금흐름÷순이익, 배)": _x(ocf, g("당기순이익")) if (g("당기순이익") or 0) > 0 else None,
+        "FCF 마진(%)": _pct(fcf, rev),
+        "_매출총이익": gross, "_EBITDA": ebitda, "_CAPEX": capex, "_FCF": fcf, "_이자": interest,
+    }
+
+
+def profitability_flags(periods):
+    """기간별 결과(최신이 앞) → 눈여겨볼 점 문장 목록"""
+    flags = []
+    cur = periods[0]
+    m, a = cur["지표"], cur["금액(억원)"]
+    if (a.get("영업이익") or 0) < 0:
+        flags.append("영업적자입니다.")
+    if m["현금전환율(영업현금흐름÷순이익, 배)"] is not None and m["현금전환율(영업현금흐름÷순이익, 배)"] < 0.5:
+        flags.append("순이익에 비해 영업현금흐름이 크게 적습니다(이익의 질 점검: 매출채권·재고 증가, 일회성 이익 여부).")
+    if (a.get("당기순이익") or 0) > 0 and (a.get("영업현금흐름") or 0) < 0:
+        flags.append("장부상 흑자지만 영업현금흐름은 마이너스입니다.")
+    if (a.get("영업이익") or 0) > 0 and (a.get("당기순이익") or 0) > (a.get("영업이익") or 0) * 1.5:
+        flags.append("순이익이 영업이익보다 훨씬 큽니다. 영업 외 일회성 이익(자산 매각·평가이익 등)이 있었는지 확인하세요.")
+    if m["이자보상배율(배)"] is not None and m["이자보상배율(배)"] < 1:
+        flags.append("이자보상배율이 1배 미만입니다(영업이익으로 이자를 감당하지 못함).")
+    if (a.get("FCF") or 0) < 0 and a.get("FCF") is not None:
+        flags.append("잉여현금흐름(FCF)이 마이너스입니다(투자 부담 또는 현금 창출력 부족).")
+    if m["부채비율(%)"] is not None and m["부채비율(%)"] > 200:
+        flags.append("부채비율이 200%를 넘습니다.")
+    if len(periods) > 1:
+        old = periods[-1]["지표"]
+        for k in ("매출총이익률(%)", "영업이익률(%)"):
+            if m[k] is not None and old[k] is not None and abs(m[k] - old[k]) >= 3:
+                flags.append(f"{k[:-3]}이 {periods[-1]['기간']} {old[k]}% → {cur['기간']} {m[k]}%로 "
+                             f"{'개선' if m[k] > old[k] else '악화'}됐습니다.")
+    return flags or ["특별히 경고할 만한 신호는 없습니다."]
+
+
+def _full_fs(corp, year, q):
+    """전체 재무제표(연결 우선, 없으면 별도). (rows, '연결'/'별도') 또는 (None, None)"""
+    code = REPORTS[q][0]
+    for fs, label in (("CFS", "연결"), ("OFS", "별도")):
+        data = _dart("fnlttSinglAcntAll.json", corp_code=corp, bsns_year=str(year), reprt_code=code, fs_div=fs)
+        if data and data.get("list"):
+            return data["list"], label
+    return None, None
+
+
+@mcp.tool()
+def get_profitability(company: str, year: int = 0, quarter: int = 4) -> dict:
+    """기업 수익성과 이익의 질을 평가합니다(DART 전체 재무제표, 연결 우선).
+    매출총이익률·판관비율·영업이익률·순이익률·EBITDA 마진·ROE·ROA·부채비율·이자보상배율,
+    영업현금흐름·CAPEX·잉여현금흐름(FCF)·현금전환율(영업현금흐름÷순이익)과 눈여겨볼 점을 보여줍니다.
+    quarter: 4=연간(기본, 3개년 비교), 3=3분기 누적, 2=반기 누적, 1=1분기(전년 같은 기간과 비교, ROE·ROA는 연환산).
+    year를 비우면 가장 최근 보고서를 찾습니다. 금액 단위 억 원."""
+    name, corp, _ = _find(company)
+    if not corp:
+        return _not_found(company)
+    q = quarter if quarter in REPORTS else 4
+    rows, label, yy = None, None, None
+    years = [year] if year else [date.today().year, date.today().year - 1, date.today().year - 2]
+    for y in years:
+        qs = [q] if (year or quarter != 4) else [4]
+        for qq in qs:
+            rows, label = _full_fs(corp, y, qq)
+            if rows:
+                yy = y
+                break
+        if rows:
+            break
+    if not rows:
+        return {"회사": name, "error": f"{'/'.join(map(str, years))}년 {REPORTS[q][1]} 전체 재무제표를 찾지 못했습니다. "
+                                      "year·quarter를 바꿔 보세요(금융업·최근 상장사는 없을 수 있습니다)."}
+
+    if q == 4:
+        cols = [("thstrm_amount", "thstrm_amount", f"{yy}년"), ("frmtrm_amount", "frmtrm_amount", f"{yy - 1}년"),
+                ("bfefrmtrm_amount", "bfefrmtrm_amount", f"{yy - 2}년")]
+        annualize = 1.0
+    else:
+        # 손익: 누적(thstrm_add_amount, 1분기는 thstrm_amount) / 현금흐름: thstrm_amount가 누적
+        cur_is = "thstrm_amount" if q == 1 else "thstrm_add_amount"
+        prev_is = "frmtrm_q_amount" if q == 1 else "frmtrm_add_amount"
+        cols = [(cur_is, "thstrm_amount", f"{yy}년 {REPORTS[q][1]} 누적"),
+                (prev_is, "frmtrm_amount", f"{yy - 1}년 {REPORTS[q][1]} 누적")]
+        annualize = 4 / q
+
+    # 손익·현금흐름은 기간 필드, 재무상태표는 기말 필드(분기 비교 시 전년 동기 BS는 없어 기말 자본만 씀)
+    flow = pick_accounts(rows, [c[0] for c in cols])
+    cf = pick_accounts(rows, [c[1] for c in cols])
+    bs_cols = ["thstrm_amount", "frmtrm_amount", "bfefrmtrm_amount"] if q == 4 else ["thstrm_amount", "frmtrm_amount"]
+    bs = pick_accounts(rows, bs_cols)
+    vals = []
+    for i in range(len(cols)):
+        v = {}
+        for k, (sjs, _, _) in ACCOUNTS.items():
+            if "BS" in sjs:
+                if k in bs and i < len(bs[k]):
+                    v[k] = bs[k][i]
+            elif k in flow:  # 손익 필드에 값이 없으면(현금흐름표 행) 현금흐름 필드로
+                v[k] = flow[k][i] if flow[k][i] is not None else cf[k][i]
+        if q != 4 and i > 0:  # 분기 비교: 전년 동기 재무상태표가 없으므로 BS 지표 생략
+            for k in ("자산총계", "부채총계", "자본총계", "지배주주자본"):
+                v.pop(k, None)
+        vals.append(v)
+
+    periods = []
+    for i, v in enumerate(vals):
+        if not any(x is not None for x in v.values()):
+            continue
+        prev = vals[i + 1] if q == 4 and i + 1 < len(vals) else {}
+        pe = prev.get("지배주주자본") if prev.get("지배주주자본") is not None else prev.get("자본총계")
+        mtr = profitability_metrics(v, annualize, pe, prev.get("자산총계"))
+        eok = lambda n: round(n / 1e8, 1) if n is not None else None
+        money = {k: eok(v.get(k)) for k in ("매출액", "매출원가", "판관비", "영업이익", "당기순이익", "지배주주순이익",
+                                            "영업현금흐름", "투자현금흐름", "재무현금흐름", "자산총계", "부채총계", "자본총계")}
+        money.update({"매출총이익": eok(mtr.pop("_매출총이익")), "EBITDA": eok(mtr.pop("_EBITDA")),
+                      "CAPEX(유·무형자산 취득)": eok(mtr.pop("_CAPEX")), "FCF": eok(mtr.pop("_FCF")),
+                      "이자비용(또는 이자지급)": eok(mtr.pop("_이자"))})
+        periods.append({"기간": cols[i][2], "금액(억원)": {k: x for k, x in money.items() if x is not None},
+                        "지표": mtr})
+    if not periods:
+        return {"회사": name, "error": "재무제표에서 필요한 계정을 찾지 못했습니다."}
+    money0 = periods[0]["금액(억원)"]
+    flags = profitability_flags(periods)
+    missing = [k for k in ("매출액", "매출총이익", "영업현금흐름", "CAPEX(유·무형자산 취득)", "EBITDA") if k not in money0]
+    currency = next((r.get("currency") for r in rows if r.get("currency")), "KRW")
+    return {
+        "회사": name,
+        "기준": f"{yy}년 {REPORTS[q][1]} ({label}재무제표)",
+        "통화": currency,
+        "기간별": periods,
+        "눈여겨볼 점": flags,
+        "못 찾은 항목": missing or None,
+        "참고": ("ROE는 지배주주 순이익 ÷ 지배주주 자본(기초·기말 평균, 없으면 기말)입니다. "
+               + ("분기 ROE·ROA는 누적 순이익을 연환산했습니다. " if q != 4 else "")
+               + "EBITDA는 현금흐름표에 감가상각비가 따로 나올 때만 계산됩니다(주석에만 있으면 빈칸). "
+               "이자보상배율은 이자비용, 없으면 현금흐름표의 이자지급액을 썼습니다. "
+               "금융업(은행·증권·보험)은 매출 구조가 달라 일부 지표가 맞지 않습니다. " + LEGAL),
+    }
 
 
 # ================================================================ 실행
