@@ -5,9 +5,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "docs")
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "소형주 저평가 레이더"
-MAXCAP = 2000
+MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
 
 RAW = json.load(open(os.path.join(HERE, "data", "rank.json"), encoding="utf-8"))
+UNIV_RAW = json.load(open(os.path.join(HERE, "data", "universe.json"), encoding="utf-8"))
 FIN = json.load(open(os.path.join(HERE, "data", "fin.json"), encoding="utf-8"))
 VER_P = os.path.join(HERE, "data", "verify.json")
 VER = json.load(open(VER_P, encoding="utf-8")) if os.path.exists(VER_P) else {}
@@ -16,10 +17,10 @@ _y, _m, _d = (int(x) for x in _t[:10].split("-"))
 ASOF = f"{_y}년 {_m}월 {_d}일"
 LASTMOD = _t[:10]
 FISCAL = RAW.get("재무기준", "최근 사업보고서")
-UNIV = RAW["결과"]
+UNIV = UNIV_RAW["결과"]
 RANK = []
-for r in UNIV:
-    if r["시가총액(억)"] <= MAXCAP and len(RANK) < 30:
+for r in RAW["결과"]:
+    if r["시가총액(억)"] < MAXCAP and len(RANK) < 30:
         RANK.append([r["종목명"], r["코드"], r["시장"], r["시가총액(억)"], r["영업이익(억)"], r["자본총계(억)"], r["POR"], r["PBR"], r["영업ROE(%)"], r["종합점수"]])
 missing = [f"{r[0]}({r[1]})" for r in RANK if r[1] not in FIN or FIN[r[1]].get("basis") != FISCAL]
 if missing:
@@ -126,15 +127,15 @@ def home():
             f'<td class="num c-roe" data-l="영업ROE">{f1(s["roe"])}%</td>'
             f'<td class="num c-score" data-l="점수">{f1(s["score"])}</td>'
             f'<td class="l fl" data-l="점검할 신호">{fl}</td></tr>')
-    desc = f"코스피·코스닥 소형주(시가총액 500억~2,000억 원) 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
+    desc = f"코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
     h = head(SITE, desc, "")
     h += nav("home")
     h += f'''<main>
 <section class="hero"><div class="wrap grid">
 <div>
 <p class="eyebrow">{ASOF} 기준 · {FISCAL} 실적</p>
-<h1>영업이익 {math.ceil(max(x["por"] for x in S))}년치도 안 되는 값에 거래되는 소형주 {len(S)}곳</h1>
-<p class="lead">시가총액 500억~2,000억 원인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤습니다.</p>
+<h1>영업이익 {math.ceil(max(x["por"] for x in S))}년치도 안 되는 값에 거래되는 시총 500억 미만 {len(S)}곳</h1>
+<p class="lead">시가총액 500억 원 미만인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤습니다.</p>
 <div class="figs">
 <div><b class="num">{f2(med_por)}배</b><span>POR 중앙값 · 시가총액 ÷ 영업이익</span></div>
 <div><b class="num">{f2(avg("pbr"))}배</b><span>평균 PBR · 장부가치의 1/3 수준</span></div>
@@ -288,34 +289,39 @@ def stock(i, s):
 def market():
     U = [dict(name=r["종목명"], mkt=r["시장"], cap=r["시가총액(억)"], por=r["POR"], pbr=r["PBR"], roe=r["영업ROE(%)"]) for r in UNIV]
     def grp(rows): return dict(n=len(rows), por=st.median(r["por"] for r in rows), pbr=st.median(r["pbr"] for r in rows), roe=st.median(r["roe"] for r in rows))
-    bands = [("소형주", [u for u in U if u["cap"] <= 2000], " me"),
-             ("중형주", [u for u in U if 2000 < u["cap"] < 10000], ""),
-             ("대형주", [u for u in U if u["cap"] >= 10000], "")]
+    B = [("초소형주", "500억 미만", lambda c: c < MAXCAP, " me"),
+         ("소형주", "500억~2,000억", lambda c: MAXCAP <= c < 2000, ""),
+         ("중형주", "2,000억~1조", lambda c: 2000 <= c < 10000, ""),
+         ("대형주", "1조 이상", lambda c: c >= 10000, "")]
+    bands = [(n, [u for u in U if f(u["cap"])], c) for n, _, f, c in B]
+    bands = [x for x in bands if x[1]]
+    rng = {n: r for n, r, _, _ in B}
     mkts = [("코스피", [u for u in U if u["mkt"] == "KOSPI"], ""), ("코스닥", [u for u in U if u["mkt"] == "KOSDAQ"], "")]
+    mkts = [x for x in mkts if x[1]]
     def block(title, groups, key, fmt, unit):
         rows = [dict(name=f"{n} · {len(g)}곳", v=grp(g)[key], c=c) for n, g, c in groups]
         mx = max(r["v"] for r in rows)
         inner = "".join(f'<div class="bar{r["c"]}"><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{r["v"]/mx*100:.1f}%"></i></span><span class="v num">{fmt(r["v"])}{unit}</span></div>' for r in rows)
         return f'<div><h3>{E(title)}</h3><div class="bars">{inner}</div></div>'
-    small = grp(bands[0][1]); mid = grp(bands[1][1]); big = grp(bands[2][1])
+    nmicro = sum(1 for u in U if u["cap"] < MAXCAP)
+    cheapest = min(bands, key=lambda x: grp(x[1])["por"])
+    small_bands = [x for x in bands if len(x[1]) < 6]
     desc = f"영업이익 기준 저평가 상위 {len(U)}개 종목을 시가총액 크기와 시장별로 나눠 POR, PBR, 영업ROE 중앙값을 비교합니다."
     h = head("시장 비교", desc, "market.html")
     h += nav("market")
     h += f'''<main>
 <section class="hero"><div class="wrap">
 <p class="eyebrow">{ASOF} 기준 · 저평가 점수 상위 {len(U)}개 종목</p>
-<h1>저평가 상위 {len(U)}곳 중 {len(bands[0][1])}곳이 소형주입니다</h1>
-<p class="lead">저평가 점수 상위 {len(U)}개 종목(시가총액 500억 원 이상, 영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목은 시가총액 2,000억 원 이하 소형주에 몰려 있습니다. 소형주(2,000억 이하) {len(bands[0][1])}곳, 중형주(2,000억~1조) {len(bands[1][1])}곳, 대형주(1조 이상) {len(bands[2][1])}곳입니다.</p>
+<h1>저평가 상위 {len(U)}곳 중 {nmicro}곳이 시가총액 500억 미만입니다</h1>
+<p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 {len(U)}개 종목(영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
 <div class="kpis">
-<div><b class="num">{len(bands[0][1])}곳</b><span>소형주 · 2,000억 이하</span></div>
-<div><b class="num">{len(bands[1][1])}곳</b><span>중형주 · 2,000억~1조</span></div>
-<div><b class="num">{len(bands[2][1])}곳</b><span>대형주 · 1조 이상</span></div>
+{"".join(f'<div><b class="num">{len(g)}곳</b><span>{n} · {rng[n]}</span></div>' for n, g, _ in bands)}
 </div>
 </div></section>
 
 <section class="band"><div class="wrap">
 <h2>크기별 비교</h2>
-<p class="lead">모두 중앙값입니다. 초록 막대가 이 사이트가 다루는 소형주입니다. 상위 {len(U)}곳 안에서는 소형주라고 POR이 가장 낮지는 않습니다. 대형주는 {"·".join(u["name"] for u in sorted(bands[2][1], key=lambda u: -u["cap"])[:3])} 등 {len(bands[2][1])}곳뿐이라 표본이 작습니다.</p>
+<p class="lead">모두 중앙값입니다. 초록 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 {len(U)}곳 안에서 POR 중앙값이 가장 낮은 그룹은 {cheapest[0]}입니다.{"" if not small_bands else " " + "·".join(n for n, _, _ in small_bands) + "는 표본이 5곳 이하라 중앙값이 흔들리기 쉽습니다."}</p>
 <div class="cmp">
 {block("POR (시가총액 ÷ 영업이익, 낮을수록 쌈)", bands, "por", f2, "배")}
 {block("PBR (시가총액 ÷ 자본, 낮을수록 쌈)", bands, "pbr", f2, "배")}
@@ -331,7 +337,7 @@ def market():
 {block("PBR", mkts, "pbr", f2, "배")}
 {block("영업ROE", mkts, "roe", f1, "%")}
 </div>
-<p class="note">이 비교는 저평가 점수가 높은 {len(U)}개 종목 안에서만 계산한 값이라 코스피·코스닥 전체 평균과는 다릅니다. 대형주는 {len(bands[2][1])}곳뿐이라 중앙값이 흔들리기 쉽습니다. 시가총액은 네이버 금융 시세, 영업이익·자본은 {FISCAL} 기준입니다.</p>
+<p class="note">이 비교는 저평가 점수가 높은 {len(U)}개 종목 안에서만 계산한 값이라 코스피·코스닥 전체 평균과는 다릅니다. 시가총액은 네이버 금융 시세, 영업이익·자본은 {FISCAL} 기준입니다.</p>
 </div></section>
 </main>
 '''
@@ -365,7 +371,7 @@ def method():
 <section class="band"><div class="wrap">
 <h2>선정 조건</h2>
 <div class="cards">
-<div class="card"><p class="big">500억~2,000억</p><h3>시가총액</h3><p>코스피·코스닥 소형주만 봅니다.</p></div>
+<div class="card"><p class="big">500억 미만</p><h3>시가총액</h3><p>코스피·코스닥의 아주 작은 회사만 봅니다.</p></div>
 <div class="card"><p class="big">5% 이상</p><h3>영업ROE</h3><p>자본 대비 본업 수익성이 너무 낮은 종목은 뺍니다.</p></div>
 <div class="card"><p class="big">제외</p><h3>영업적자·자본잠식</h3><p>ETF, 우선주, 스팩, 이름에 홀딩스·지주가 들어간 회사와 주요 지주회사도 뺍니다.</p></div>
 <div class="card"><p class="big">점수순 30곳</p><h3>정렬</h3><p>POR·PBR이 낮고 영업ROE가 높을수록 위로 올라갑니다.</p></div>
@@ -382,6 +388,7 @@ def method():
 <div class="cards">
 <div class="card"><h3>시가총액</h3><p>네이버 금융 시세, {ASOF} 조회.</p></div>
 <div class="card"><h3>재무 수치</h3><p>금융감독원 DART {FISCAL}. 결산월이 다른 회사는 가장 최근 사업보고서를 함께 보여줍니다.</p></div>
+<div class="card"><h3>작은 회사의 위험</h3><p>시가총액이 작으면 거래량이 적어 원하는 가격에 사고팔기 어렵고, 주가가 크게 흔들립니다. 시가총액이 상장 유지 기준 근처면 관리종목 지정 위험도 있습니다.</p></div>
 <div class="card"><h3>시차</h3><p>작년 실적 기준이라 올해 실적이 꺾였으면 실제로는 싸지 않을 수 있습니다.</p></div>
 <div class="card"><h3>지주회사 성격</h3><p>이름으로 거르지 못한 지주회사 성격의 회사가 남아 있을 수 있습니다. 확인된 경우 상세 페이지의 점검할 점에 적었습니다.</p></div>
 </div>

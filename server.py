@@ -253,7 +253,7 @@ def _is_holding(code: str, name: str) -> bool:
     return code in HOLDING_CODES or any(w in name for w in HOLDING_WORDS)
 
 
-def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n, exclude_holdings=True):
+def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n, exclude_holdings=True, max_cap_eok=0):
     cand = []
     for r in rows:
         cap, op, eq, code, name = r["시총억"], r["영업이익"], r["자본"], r["코드"], r["종목명"]
@@ -262,6 +262,8 @@ def _rank(rows, market, min_cap_eok, min_roe, sort_by, top_n, exclude_holdings=T
         if market != "ALL" and r["시장"] != market:
             continue
         if code[-1:] != "0" or "스팩" in name or cap < min_cap_eok:
+            continue
+        if max_cap_eok and cap >= max_cap_eok:
             continue
         if exclude_holdings and _is_holding(code, name):
             continue
@@ -303,12 +305,13 @@ async def rank_undervalued(
     top_n: int = 30,
     fiscal_year: int = 0,
     exclude_holdings: bool = True,
+    max_market_cap_eok: int = 0,
 ) -> dict:
     """코스피·코스닥 전 종목을 영업이익 기준으로 저평가 순위를 매긴다(일회성 이익 배제 목적).
     POR = 시가총액 ÷ 영업이익, PBR = 시가총액 ÷ 자본총계, 영업ROE = 영업이익 ÷ 자본총계.
     시가총액은 네이버(실시간), 영업이익·자본은 최근 사업보고서(DART, 연결 우선).
     market: ALL | KOSPI | KOSDAQ / sort_by: score(POR·PBR 낮고 영업ROE 높은 순) | por | pbr | roe
-    min_market_cap_eok: 최소 시가총액(억원). min_roe: 최소 영업ROE(%).
+    min_market_cap_eok: 최소 시가총액(억원). max_market_cap_eok: 최대 시가총액(억원, 이 값 미만만, 0이면 제한 없음). min_roe: 최소 영업ROE(%).
     fiscal_year: 0이면 자동(4월 이후 작년, 그 전엔 재작년).
     exclude_holdings: True면 지주사(이름에 홀딩스·지주 포함 + 주요 지주회사 목록) 제외.
     영업적자·자본잠식·ETF·우선주·스팩 제외. 첫 호출은 30~60초 걸릴 수 있다(1시간 캐시).
@@ -324,8 +327,8 @@ async def rank_undervalued(
     return {
         "조회시각": now.strftime("%Y-%m-%d %H:%M"),
         "재무기준": f"{year}년 사업보고서",
-        "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최소영업ROE": min_roe, "지주사제외": exclude_holdings},
-        "결과": _rank(rows, market, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100)), exclude_holdings),
+        "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최대시총(억)": max_market_cap_eok or None, "최소영업ROE": min_roe, "지주사제외": exclude_holdings},
+        "결과": _rank(rows, market, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100)), exclude_holdings, max_market_cap_eok),
     }
 
 
