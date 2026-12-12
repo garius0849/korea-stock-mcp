@@ -106,6 +106,108 @@ def bars(rows, key, fmt, href=None, mx=None, cls=""):
         out.append(f'<{tag} class="bar{cls}"{h}><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{w:.1f}%"></i></span><span class="v num">{fmt(r[key])}</span></{tag}>')
     return '<div class="bars">' + "".join(out) + "</div>"
 
+# ---------- 그래픽 ----------
+def nice_max(v):
+    for step in (0.5, 1, 2, 5, 10, 20, 25, 50, 100):
+        if v <= step * 5: return math.ceil(v / step) * step, step
+    return math.ceil(v / 100) * 100, 100
+
+def scatter(rows):
+    """POR(가로) × 영업ROE(세로) 산점도. 점 크기 = 시가총액, 색 = 신호 유무."""
+    W, H, L, R, T, B = 1000, 440, 48, 20, 26, 44
+    xm, xs = nice_max(max(r["por"] for r in rows) * 1.05)
+    ym, ys = nice_max(max(r["roe"] for r in rows) * 1.08)
+    X = lambda v: L + v / xm * (W - L - R)
+    Y = lambda v: H - B - v / ym * (H - T - B)
+    g = []
+    v = 0
+    while v <= xm + 1e-9:
+        g.append(f'<line class="gl" x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{H-B}"/><text class="ax" x="{X(v):.1f}" y="{H-B+18}" text-anchor="middle">{v:g}</text>')
+        v += xs
+    v = 0
+    while v <= ym + 1e-9:
+        g.append(f'<line class="gl" x1="{L}" x2="{W-R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/><text class="ax" x="{L-8}" y="{Y(v)+4:.1f}" text-anchor="end">{v:g}%</text>')
+        v += ys
+    # 좋은 구역(왼쪽 위) 표시
+    mp, mr = st.median(r["por"] for r in rows), st.median(r["roe"] for r in rows)
+    g.append(f'<rect class="sweet" x="{L}" y="{T}" width="{X(mp)-L:.1f}" height="{Y(mr)-T:.1f}" rx="6"/>')
+    g.append(f'<line class="med" x1="{X(mp):.1f}" x2="{X(mp):.1f}" y1="{T}" y2="{H-B}"/><line class="med" x1="{L}" x2="{W-R}" y1="{Y(mr):.1f}" y2="{Y(mr):.1f}"/>')
+    g.append(f'<text class="sweet-t" x="{L+10}" y="{T+20}">싸고 잘 버는 구역</text><text class="medt" x="{X(mp)+6:.1f}" y="{T+12}">POR 중앙값 {f2(mp)}</text><text class="medt" x="{W-R-4}" y="{Y(mr)-6:.1f}" text-anchor="end">영업ROE 중앙값 {f1(mr)}%</text>')
+    mxcap = max(r["cap"] for r in rows)
+    dots = []
+    for r in sorted(rows, key=lambda r: -r["cap"]):
+        rad = 5 + 9 * math.sqrt(r["cap"] / mxcap)
+        cls = "dot fl" if r["flags"] else "dot"
+        dots.append(f'<a href="stocks/{r["code"]}.html"><circle class="{cls}" cx="{X(r["por"]):.1f}" cy="{Y(r["roe"]):.1f}" r="{rad:.1f}"><title>{E(r["name"])} · POR {f2(r["por"])} · 영업ROE {f1(r["roe"])}% · 시총 {f0(r["cap"])}억</title></circle></a>')
+    labs, boxes = [], []
+    for r in sorted(rows, key=lambda r: r["rank"])[:5]:
+        x, y = X(r["por"]), Y(r["roe"])
+        w = len(r["name"]) * 13 + 4
+        for dy in (-18, 22, -36, 40, -54, 58):
+            bx = (x - w / 2, y + dy - 12, x + w / 2, y + dy + 2)
+            if all(bx[2] < o[0] or bx[0] > o[2] or bx[3] < o[1] or bx[1] > o[3] for o in boxes): break
+        boxes.append(bx)
+        labs.append(f'<line class="ld" x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="{y+dy-(4 if dy>0 else -2):.1f}"/>'
+                    f'<text class="lab" x="{x:.1f}" y="{y+dy:.1f}" text-anchor="middle">{r["rank"]}. {E(r["name"])}</text>')
+    axes = (f'<text class="axt" x="{W-R}" y="{H-4}" text-anchor="end">POR(배) → 높을수록 비쌈</text>'
+            f'<text class="axt" x="{L}" y="{T-6}">영업ROE ↑</text>')
+    return (f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="POR과 영업ROE 산점도">'
+            + "".join(g) + "".join(dots) + "".join(labs) + axes + "</svg>")
+
+def spark(vals):
+    """3년 영업이익 미니 막대."""
+    W, H, n = 66, 26, len(vals)
+    mx = max(abs(v) for v in vals) or 1
+    bw = (W - (n - 1) * 4) / n
+    out = []
+    for i, v in enumerate(vals):
+        h = max(2, abs(v) / mx * (H - 2))
+        cls = "sp neg" if v < 0 else ("sp last" if i == n - 1 else "sp")
+        out.append(f'<rect class="{cls}" x="{i*(bw+4):.1f}" y="{H-h:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="2"/>')
+    return f'<svg class="spark" viewBox="0 0 {W} {H}" width="{W}" height="{H}" aria-hidden="true">' + "".join(out) + "</svg>"
+
+def waffle(hit):
+    """30칸 중 해당 종목 칸만 칠한 격자. hit = 순위 순서의 True/False 목록."""
+    cells = "".join(f'<i class="{"on" if h else ""}"></i>' for h in hit)
+    return f'<div class="waffle" aria-hidden="true">{cells}</div>'
+
+def strip(label, key, me, fmt, unit, low_good=True, tag=True):
+    """30개 종목 사이에서 이 종목 위치."""
+    vals = [s[key] for s in S]
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1
+    P = lambda v: (v - lo) / span * 100
+    dots = "".join(f'<i style="left:{P(v):.1f}%"></i>' for v in vals)
+    better = sum(1 for v in vals if (v < me[key] if low_good else v > me[key]))
+    pos = P(me[key])
+    side = "r" if pos > 70 else ""
+    return (f'<div class="strip"><div class="st-h"><b>{E(label)}</b><span>30곳 중 {better+1}번째로 {"낮음" if low_good else "높음"}</span></div>'
+            f'<div class="st-t">{dots}<em class="{side}" style="left:{pos:.1f}%"><span class="num">{fmt(me[key])}{unit}</span></em></div>'
+            f'<div class="st-l num"><span>{fmt(lo)}{unit}{" · 쌈" if low_good and tag else ""}</span><span>{fmt(hi)}{unit}{" · 좋음" if not low_good and tag else ""}</span></div></div>')
+
+def grouped(y):
+    """연도별 영업이익·영업현금흐름 묶음 막대(음수는 기준선 아래)."""
+    W, H, T, B = 480, 270, 22, 58
+    vals = [v for r in y for v in (r[2], r[4]) if v is not None]
+    top = max(0, max(vals)); bot = min(0, min(vals))
+    rng = (top - bot) or 1
+    Y = lambda v: T + (top - v) / rng * (H - T - B)
+    n = len(y); gw = W / n; bw = min(46, gw * 0.3)
+    out = [f'<line class="zero" x1="0" x2="{W}" y1="{Y(0):.1f}" y2="{Y(0):.1f}"/>']
+    for i, r in enumerate(y):
+        cx = gw * i + gw / 2
+        for j, (v, cls) in enumerate(((r[2], "op"), (r[4], "cf"))):
+            if v is None: continue
+            x = cx - bw - 3 + j * (bw + 6)
+            y0, y1 = sorted((Y(0), Y(v)))
+            h = max(2, y1 - y0)
+            c = cls + (" neg" if v < 0 else "")
+            ty = (y0 - 6) if v >= 0 else (y0 + h + 14)
+            out.append(f'<rect class="{c}" x="{x:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="4"/>'
+                       f'<text class="bv" x="{x+bw/2:.1f}" y="{ty:.1f}" text-anchor="middle">{f0(v)}</text>')
+        out.append(f'<text class="ax" x="{cx:.1f}" y="{H-8}" text-anchor="middle">{r[0]}년</text>')
+    return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="연도별 영업이익과 영업현금흐름">' + "".join(out) + "</svg>"
+
 # ---------- 홈 ----------
 def home():
     avg = lambda k: sum(s[k] for s in S) / len(S)
@@ -122,10 +224,11 @@ def home():
             f'<td class="l nm"><a href="stocks/{s["code"]}.html">{E(s["name"])}</a><small class="num">{s["code"]} · {mk(s["mkt"])}</small></td>'
             f'<td class="num" data-l="시가총액(억)">{f0(s["cap"])}</td>'
             f'<td class="num" data-l="영업이익(억)">{f0(s["op"])}</td>'
+            f'<td class="sk" data-l="3년 영업이익">{spark([r[2] for r in s["y"]])}</td>'
             f'<td class="num c-por" data-l="POR">{f2(s["por"])}</td>'
             f'<td class="num c-pbr" data-l="PBR">{f2(s["pbr"])}</td>'
             f'<td class="num c-roe" data-l="영업ROE">{f1(s["roe"])}%</td>'
-            f'<td class="num c-score" data-l="점수">{f1(s["score"])}</td>'
+            f'<td class="num c-score" data-l="점수"><span class="meter"><i style="width:{s["score"]:.0f}%"></i></span>{f1(s["score"])}</td>'
             f'<td class="l fl" data-l="점검할 신호">{fl}</td></tr>')
     desc = f"코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
     h = head(SITE, desc, "")
@@ -150,7 +253,14 @@ def home():
 </div>
 </div></section>
 
-<section class="band" id="ranking"><div class="wrap">
+<section class="band"><div class="wrap">
+<h2>한눈에 보는 30곳</h2>
+<p class="lead">왼쪽으로 갈수록 영업이익에 비해 싸고, 위로 갈수록 자본 대비 본업에서 잘 법니다. 점이 클수록 시가총액이 크고, 주황 점은 점검할 신호가 있는 종목입니다. 점을 누르면 상세 페이지로 갑니다.</p>
+<div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span><span>종합점수 상위 5곳 이름 표시</span></div>
+<div class="scw">{scatter(S)}</div>
+</div></section>
+
+<section class="band alt" id="ranking"><div class="wrap">
 <h2>전체 순위</h2>
 <p class="lead">종목 이름을 누르면 3년 실적과 점검할 신호를 볼 수 있어요. "점검할 신호"는 최근 사업연도 기준 순손실, 영업현금흐름 마이너스, 부채비율 200% 초과, 영업이익 감소 여부입니다.</p>
 <div class="ctl">
@@ -159,21 +269,21 @@ def home():
 <div class="seg" role="group" aria-label="신호"><button id="c-all" aria-pressed="true">모두</button><button id="c-clean" aria-pressed="false">신호 없는 종목만</button></div>
 </div>
 <div class="tbl"><table class="stack">
-<thead><tr><th class="l">순위</th><th class="l">종목</th><th>시가총액(억)</th><th>영업이익(억)</th><th>POR</th><th>PBR</th><th>영업ROE</th><th>점수</th><th class="l">점검할 신호</th></tr></thead>
+<thead><tr><th class="l">순위</th><th class="l">종목</th><th>시가총액(억)</th><th>영업이익(억)</th><th>3년 영업이익</th><th>POR</th><th>PBR</th><th>영업ROE</th><th>점수</th><th class="l">점검할 신호</th></tr></thead>
 <tbody id="rows">
 {"".join(rows)}
 </tbody></table></div>
 <p class="ok" id="cnt"></p>
 </div></section>
 
-<section class="band alt"><div class="wrap">
+<section class="band"><div class="wrap">
 <h2>숫자만 보고 사면 안 되는 이유</h2>
-<p class="lead">싸 보이는 데는 대개 이유가 있습니다. 순위표 위쪽에도 아래 같은 경우가 섞여 있어요.</p>
+<p class="lead">싸 보이는 데는 대개 이유가 있습니다. 순위표 위쪽에도 아래 같은 경우가 섞여 있어요. 칸 하나가 한 종목이며, 왼쪽 위부터 순위 순서입니다.</p>
 <div class="cards">
-<div class="card"><p class="big num">{sum(1 for s in S if "순손실" in s["flags"])}곳</p><h3>영업이익은 흑자, 최종은 순손실</h3><p>이자·평가손실 등으로 주주 몫 이익이 마이너스인 종목입니다.</p></div>
-<div class="card"><p class="big num">{sum(1 for s in S if "영업현금흐름 마이너스" in s["flags"])}곳</p><h3>장부상 이익, 현금은 유출</h3><p>매출채권·재고가 늘면서 실제로 들어온 현금은 마이너스입니다.</p></div>
-<div class="card"><p class="big num">{sum(1 for s in S if "부채비율 200%+" in s["flags"])}곳</p><h3>부채가 자본의 2배 이상</h3><p>금리와 업황 변화에 실적이 크게 흔들릴 수 있습니다.</p></div>
-<div class="card"><p class="big num">{len(clean)}곳</p><h3>네 가지 신호가 모두 없는 종목</h3><p>순위표에서 "신호 없는 종목만"을 누르면 따로 볼 수 있어요.</p></div>
+<div class="card"><p class="big num">{sum(1 for s in S if "순손실" in s["flags"])}곳</p>{waffle(["순손실" in s["flags"] for s in S])}<h3>영업이익은 흑자, 최종은 순손실</h3><p>이자·평가손실 등으로 주주 몫 이익이 마이너스인 종목입니다.</p></div>
+<div class="card"><p class="big num">{sum(1 for s in S if "영업현금흐름 마이너스" in s["flags"])}곳</p>{waffle(["영업현금흐름 마이너스" in s["flags"] for s in S])}<h3>장부상 이익, 현금은 유출</h3><p>매출채권·재고가 늘면서 실제로 들어온 현금은 마이너스입니다.</p></div>
+<div class="card"><p class="big num">{sum(1 for s in S if "부채비율 200%+" in s["flags"])}곳</p>{waffle(["부채비율 200%+" in s["flags"] for s in S])}<h3>부채가 자본의 2배 이상</h3><p>금리와 업황 변화에 실적이 크게 흔들릴 수 있습니다.</p></div>
+<div class="card ok-card"><p class="big num">{len(clean)}곳</p>{waffle([not s["flags"] for s in S])}<h3>네 가지 신호가 모두 없는 종목</h3><p>순위표에서 "신호 없는 종목만"을 누르면 따로 볼 수 있어요.</p></div>
 </div>
 </div></section>
 </main>
@@ -207,10 +317,6 @@ def stock(i, s):
     y = s["y"]; last = y[-1]
     fsn = "별도" if s["fs"] == "별도" else "연결"
     ni_lbl = "당기순이익" if s["fs"] == "별도" else "지배주주순이익"
-    mx = max(abs(r[2]) for r in y) or 1
-    cols = "".join(
-        f'<div class="yr"><b class="num{" neg" if r[2] < 0 else ""}">{f0(r[2])}</b><span class="col{" neg" if r[2] < 0 else ""}" style="height:{max(3, abs(r[2]) / mx * 82):.1f}%"></span></div>' for r in y)
-    yl = "".join(f"<span>{r[0]}년</span>" for r in y)
     def cell(v, d=0, pct=False):
         if v is None: return '<td class="num">–</td>'
         t = (f1(v) + "%") if pct else (f0(v) if d == 0 else f1(v))
@@ -256,10 +362,10 @@ def stock(i, s):
 
 <section class="band"><div class="wrap two">
 <div>
-<h2>영업이익 3년 흐름</h2>
-<p class="lead">단위 억 원. 순위 계산에는 {FISCAL}의 영업이익 {f0(s["op"])}억 원을 썼습니다.</p>
-<div class="yrs" style="grid-template-columns:repeat({len(y)},minmax(0,1fr))">{cols}</div>
-<div class="yl" style="grid-template-columns:repeat({len(y)},minmax(0,1fr))">{yl}</div>
+<h2>영업이익과 현금, 3년 흐름</h2>
+<p class="lead">단위 억 원. 장부상 영업이익만큼 현금이 실제로 들어왔는지 나란히 봅니다. 순위 계산에는 {FISCAL}의 영업이익 {f0(s["op"])}억 원을 썼습니다.</p>
+<div class="legend"><span><i class="lg-op"></i>영업이익</span><span><i class="lg-cf"></i>영업현금흐름</span><span><i class="lg-fl"></i>마이너스</span></div>
+{grouped(y)}
 </div>
 <div>
 <h2>점검할 점</h2>
@@ -268,6 +374,17 @@ def stock(i, s):
 </div></section>
 
 <section class="band alt"><div class="wrap">
+<h2>30곳 사이에서 어디쯤인가</h2>
+<p class="lead">회색 점이 순위에 오른 30개 종목, 초록 점이 {E(s["name"])}입니다.</p>
+<div class="strips">
+{strip("POR", "por", s, f2, "배")}
+{strip("PBR", "pbr", s, f2, "배")}
+{strip("영업ROE", "roe", s, f1, "%", low_good=False)}
+{strip("시가총액", "cap", s, f0, "억", tag=False)}
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
 <h2>3년 재무 요약</h2>
 <p class="lead">단위 억 원. 금융감독원 DART 사업보고서 {fsn}재무제표 기준입니다.</p>
 <div class="tbl"><table>
@@ -279,7 +396,7 @@ def stock(i, s):
 </div>
 </div></section>
 
-<section class="band"><div class="wrap">{pg}</div></section>
+<section class="band alt"><div class="wrap">{pg}</div></section>
 </main>
 '''
     h += foot(1)
@@ -314,8 +431,9 @@ def market():
 <p class="eyebrow">{ASOF} 기준 · 저평가 점수 상위 {len(U)}개 종목</p>
 <h1>저평가 상위 {len(U)}곳 중 {nmicro}곳이 시가총액 500억 미만입니다</h1>
 <p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 {len(U)}개 종목(영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
+<div class="dist" role="img" aria-label="크기별 종목 수 분포">{"".join(f'<span class="d{i}" style="flex:{len(g)}"><b class="num">{len(g)}</b></span>' for i, (n, g, _) in enumerate(bands))}</div>
 <div class="kpis">
-{"".join(f'<div><b class="num">{len(g)}곳</b><span>{n} · {rng[n]}</span></div>' for n, g, _ in bands)}
+{"".join(f'<div><b class="num"><i class="dk d{i}"></i>{len(g)}곳</b><span>{n} · {rng[n]}</span></div>' for i, (n, g, _) in enumerate(bands))}
 </div>
 </div></section>
 
