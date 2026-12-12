@@ -964,25 +964,25 @@ def da_from_notes(text, label):
     DA_DIAG.update({"본문 길이": len(text), "연결 주석 제목": len(con), "별도 주석 제목": len(sep),
                     "상각비 언급": len(re.findall(r"상각비", text))})
     heads = sorted([(i, "연결") for i in con] + [(i, "별도") for i in sep])
-
-    def longest(kind):
-        best = None
-        for k, (i, h) in enumerate(heads):
-            if h != kind:
-                continue
-            j = heads[k + 1][0] if k + 1 < len(heads) else len(text)
-            if best is None or j - i > best[1] - best[0]:
-                best = (i, j)
-        return best
-
-    rng = longest(label)
-    if rng is None and label == "별도" and not con:  # 자회사 없는 회사: 주석이 하나뿐
+    segs = []
+    for k, (i, h) in enumerate(heads):
+        if h == label:
+            segs.append((i, heads[k + 1][0] if k + 1 < len(heads) else len(text)))
+    if not segs and label == "별도" and not con:  # 자회사 없는 회사: 주석이 하나뿐
         m = list(re.finditer(r"재무제표\s*주석", text))
-        rng = (m[-1].start(), len(text)) if m else None
-    if rng is None:
-        return None
-    start, end = rng
-    sec = text[start:end]
+        segs = [(m[-1].start(), len(text))] if m else []
+    # 상각비 언급이 가장 많은 구간부터 시도
+    segs.sort(key=lambda r: -len(re.findall(r"상각비", text[r[0]:r[1]])))
+    DA_DIAG["구간별 상각비 언급"] = [len(re.findall(r"상각비", text[a:b])) for a, b in segs[:6]]
+    for start, end in segs[:4]:
+        res = _da_in_section(text[start:end])
+        if res:
+            return res
+    return None
+
+
+def _da_in_section(sec):
+    """주석 한 구간에서 감가상각비 후보를 찾아 합계"""
     cands = []
     for m in re.finditer(r"(?:^|[|\n])\s*([^|\n]{2,30}?)\s*\|\s*(?:\|\s*)?([\-\(\)\d,]+)\s*\|\s*([\-\(\)\d,]*)", sec):
         name = m.group(1)
