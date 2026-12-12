@@ -990,10 +990,13 @@ def profitability_flags(periods):
     return flags or ["특별히 경고할 만한 신호는 없습니다."]
 
 
-def _full_fs(corp, year, q):
-    """전체 재무제표(연결 우선, 없으면 별도). (rows, '연결'/'별도') 또는 (None, None)"""
+FS_OPTIONS = {"자동": (("CFS", "연결"), ("OFS", "별도")), "연결": (("CFS", "연결"),), "별도": (("OFS", "별도"),)}
+
+
+def _full_fs(corp, year, q, order=FS_OPTIONS["자동"]):
+    """전체 재무제표(order 순서로 시도, 기본 연결 우선). (rows, '연결'/'별도') 또는 (None, None)"""
     code = REPORTS[q][0]
-    for fs, label in (("CFS", "연결"), ("OFS", "별도")):
+    for fs, label in order:
         data = _dart("fnlttSinglAcntAll.json", corp_code=corp, bsns_year=str(year), reprt_code=code, fs_div=fs)
         if data and data.get("list"):
             return data["list"], label
@@ -1001,29 +1004,69 @@ def _full_fs(corp, year, q):
 
 
 @mcp.tool()
-def get_profitability(company: str, year: int = 0, quarter: int = 4) -> dict:
-    """기업 수익성과 이익의 질을 평가합니다(DART 전체 재무제표, 연결 우선).
+def get_profitability(company: str, year: int = 0, quarter: int = 4, fs: str = "자동") -> dict:
+    """기업 수익성과 이익의 질을 평가합니다(DART 전체 재무제표).
     매출총이익률·판관비율·영업이익률·순이익률·EBITDA 마진·ROE·ROA·부채비율·이자보상배율,
     영업현금흐름·CAPEX·잉여현금흐름(FCF)·현금전환율(영업현금흐름÷순이익)과 눈여겨볼 점을 보여줍니다.
     quarter: 4=연간(기본, 3개년 비교), 3=3분기 누적, 2=반기 누적, 1=1분기(전년 같은 기간과 비교, ROE·ROA는 연환산).
+    fs: 자동(기본, 연결 우선·없으면 별도) | 연결 | 별도 | 둘다(연결과 별도를 나란히, 자회사 기여도 비교).
     year를 비우면 가장 최근 보고서를 찾습니다. 금액 단위 억 원."""
     name, corp, _ = _find(company)
     if not corp:
         return _not_found(company)
+    f = (fs or "자동").strip()
+    f = {"cfs": "연결", "ofs": "별도", "both": "둘다", "auto": "자동", "개별": "별도", "모두": "둘다"}.get(f.lower(), f)
+    if f != "둘다":
+        return _profitability(name, corp, year, quarter, FS_OPTIONS.get(f, FS_OPTIONS["자동"]))
+    con = _profitability(name, corp, year, quarter, FS_OPTIONS["연결"])
+    sep = _profitability(name, corp, year, quarter, FS_OPTIONS["별도"])
+    out = {"회사": name, "연결": con, "별도": sep}
+    if "error" in con:
+        out["참고"] = "연결재무제표가 없습니다(종속회사가 없거나 해당 기간 연결 대상이 아님). 별도 기준만 보세요."
+    elif "error" not in sep:
+        out["연결-별도 비교"] = compare_fs(con, sep)
+    return out
+
+
+def compare_fs(con, sep):
+    """두 결과에서 같은 기간끼리 주요 금액 차이(연결-별도 = 종속회사·연결조정 몫)"""
+    rows = []
+    sp = {p["기간"]: p for p in sep["기간별"]}
+    for p in con["기간별"]:
+        s = sp.get(p["기간"])
+        if not s:
+            continue
+        row = {"기간": p["기간"]}
+        for k in ("매출액", "영업이익", "당기순이익", "영업현금흐름", "부채총계", "자본총계"):
+            a, b = p["금액(억원)"].get(k), s["금액(억원)"].get(k)
+            if a is not None and b is not None:
+                row[k] = {"연결": a, "별도": b, "차이(종속회사 몫)": round(a - b, 1)}
+        for k in ("영업이익률(%)", "ROE(%)", "현금전환율(영업현금흐름÷순이익, 배)"):
+            row[k] = {"연결": p["지표"].get(k), "별도": s["지표"].get(k)}
+        rows.append(row)
+    if not rows:
+        return "두 기준의 기간이 달라 나란히 비교할 수 없습니다(한쪽만 최근 보고서가 있음)."
+    return {"기간별": rows,
+            "읽는 법": ("차이는 종속회사 실적과 내부거래 제거 효과입니다. 영업이익 차이가 마이너스면 자회사가 적자이거나 "
+                     "모회사→자회사 내부 이익이 제거된 것이고, 부채 차이가 크면 자회사에 빚이 몰려 있다는 뜻입니다.")}
+
+
+def _profitability(name, corp, year, quarter, order):
     q = quarter if quarter in REPORTS else 4
     rows, label, yy = None, None, None
     years = [year] if year else [date.today().year, date.today().year - 1, date.today().year - 2]
     for y in years:
         qs = [q] if (year or quarter != 4) else [4]
         for qq in qs:
-            rows, label = _full_fs(corp, y, qq)
+            rows, label = _full_fs(corp, y, qq, order)
             if rows:
                 yy = y
                 break
         if rows:
             break
     if not rows:
-        return {"회사": name, "error": f"{'/'.join(map(str, years))}년 {REPORTS[q][1]} 전체 재무제표를 찾지 못했습니다. "
+        kind = "/".join(l for _, l in order)
+        return {"회사": name, "error": f"{'/'.join(map(str, years))}년 {REPORTS[q][1]} {kind} 전체 재무제표를 찾지 못했습니다. "
                                       "year·quarter를 바꿔 보세요(금융업·최근 상장사는 없을 수 있습니다)."}
 
     if q == 4:
