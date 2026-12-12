@@ -984,7 +984,7 @@ def da_from_notes(text, label):
 def _da_in_section(sec):
     """주석 한 구간에서 감가상각비 후보를 찾아 합계"""
     cands = []
-    for m in re.finditer(r"(?:^|[|\n])\s*([^|\n]{2,30}?)\s*\|\s*(?:\|\s*)?([\-\(\)\d,]+)\s*\|\s*([\-\(\)\d,]*)", sec):
+    for m in re.finditer(r"(?:^|[|\n])\s*([^|\n]{2,30}?)\s*\|\s*(?:\|\s*)?([\-\(\)\d,]+)(?=\s*(?:\|\s*([\-\(\)\d,]*))?)", sec):
         name = m.group(1)
         if not is_da_name(name):
             continue
@@ -998,7 +998,7 @@ def _da_in_section(sec):
         unit = _UNIT.findall(sec[max(0, m.start() - 8000):m.start()])
         mul = _UNIT_MUL[unit[-1]] if unit else None
         cands.append({"pos": m.start(), "name": _norm_acc(name), "cur": cur, "prev": prev, "pri": pri, "mul": mul,
-                      "snip": re.sub(r"\s+", " ", sec[m.start():m.end()]).strip()[:120]})
+                      "snip": " | ".join(x for x in (_norm_acc(name), m.group(2), m.group(3)) if x)})
     DA_DIAG.update({"구간 길이": len(sec), "후보 행": len(cands),
                     "구간 안 상각비 주변": [re.sub(r"\s+", " ", sec[max(0, m.start() - 40):m.start() + 60])
                                        for m in list(re.finditer(r"상각비", sec))[:5]],
