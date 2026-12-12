@@ -8,6 +8,7 @@
   3. calc_dilution           유증·CB 전부 반영한 주식 수와 희석률
   4. calc_cb_buy_limits      5% 대량보유·최대주주 기준 CB 매수 한도
   5. estimate_issue_price    제3자배정 발행가 추정(증권발행공시규정 제5-18조 제2항 방식)
+  6. get_cb_holders          임원·주요주주/대량보유 보고서로 CB 보유자와 회차 추정
 """
 import io
 import json
@@ -161,7 +162,8 @@ def _list_disclosures(corp, days, title_has=None, max_pages=5):
         for r in data["list"]:
             title = re.sub(r"\s+", " ", r.get("report_nm", "")).strip()
             if title_has is None or any(t in title for t in ([title_has] if isinstance(title_has, str) else title_has)):
-                out.append({"날짜": r.get("rcept_dt"), "제목": title, "rcept_no": r.get("rcept_no")})
+                out.append({"날짜": r.get("rcept_dt"), "제목": title, "rcept_no": r.get("rcept_no"),
+                            "제출인": r.get("flr_nm")})
         if page >= int(data.get("total_page", 1)):
             break
     return out
@@ -319,6 +321,65 @@ def parse_rights_issue(text):
     return out
 
 
+_VAL = re.compile(r"^(-|[\d,]+(\.\d+)?)?$")
+_ID = re.compile(r"^([\d*]{3}-[\d*]{2}-[\d*]{5}|[\d*]{6}(-[\d*]{1,7})?|\d{4}[.\-]\d{2}[.\-]\d{2}|[\d*]{8,13})$")
+
+
+def parse_officer_report(text):
+    """임원ㆍ주요주주 특정증권등 소유상황보고서 → {이름, 주권, 전환사채권, 합계, 기준일}"""
+    name = re.search(r"보고자\s*:\s*\|?\s*([^|\n]+)", text)
+    base = re.search(r"보고서작성기준일\s*:\s*\|?\s*(\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일|\d{4}[.\-]\d{2}[.\-]\d{2})", text)
+    tokens = [t.strip() for t in text.split("|")]
+    i = next((k for k, t in enumerate(tokens) if "종류별 소유내역" in t), None)
+    if i is None:
+        return []
+    j = next((k for k in range(i, len(tokens)) if tokens[k].startswith("비율(%)")), None)
+    if j is None:
+        return []
+    vals = []
+    for t in tokens[j + 1:]:
+        if not _VAL.match(t):
+            break
+        vals.append(t)
+    if len(vals) < 9:
+        return []
+    return [{"이름": name.group(1).strip() if name else None, "주권": _num(vals[0]) or 0,
+             "전환사채권": _num(vals[2]) or 0, "합계": _num(vals[8]) or 0,
+             "기준일": str(_date(base.group(1))) if base else None}]
+
+
+def parse_bulk_report(text):
+    """주식등의 대량보유상황보고서 → 보고자·특별관계자별 [{이름, 주권, 전환사채권, 합계, 기준일}]"""
+    base = re.findall(r"보고서작성기준일\s*:\s*\|?\s*(\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)", text)
+    tokens = [t.strip() for t in text.split("|")]
+    starts = [k for k, t in enumerate(tokens) if "종류별 보유내역" in t]
+    if not starts:
+        return []
+    out, k = [], starts[-1]
+    while k < len(tokens) - 12:
+        if tokens[k] == "A":
+            break
+        nm, idt, vals = tokens[k], tokens[k + 1], tokens[k + 2:k + 13]
+        if (nm and not _VAL.match(nm) and nm not in ("보고자", "특별관계자") and _ID.match(idt)
+                and all(_VAL.match(v) for v in vals)):
+            out.append({"이름": nm, "주권": _num(vals[0]) or 0, "전환사채권": _num(vals[4]) or 0,
+                        "합계": _num(vals[9]) or 0, "기준일": str(_date(base[-1])) if base else None})
+            k += 13
+            continue
+        k += 1
+    return out
+
+
+def match_series(cb_shares, rows):
+    """보고서의 전환사채권 주식 수가 어느 회차·어느 전환가에서 나온 값인지 추정 → (회차, 액면, 당시 전환가) 또는 None"""
+    for r in rows:
+        for face in {r.get("발행액(원)"), r.get("미전환 잔액(원)")}:
+            for p in r.get("전환가 이력(원)", []):
+                if face and p and face // p == cb_shares:
+                    return r["회차"], face, p
+    return None
+
+
 def payment_deadline(first_payment):
     """최초 공시 납입일 기준 '6개월 이상 연기' 판단일 계산(공휴일은 반영 안 함)"""
     six = _add_months(first_payment, 6)
@@ -341,7 +402,8 @@ def payment_deadline(first_payment):
 # ================================================================ 1. CB 현황
 
 
-def _cb_status(corp):
+def _cb_status(corp, with_history=False):
+    """만기 남은 CB 회차별 현황. with_history=True면 최근 400일 전환가 조정 이력(원)도 담음(보유자 회차 추정용)"""
     end = date.today()
     issues = {}
     for back in (0, 1825):  # 최근 5년 + 그 전 5년
@@ -356,11 +418,12 @@ def _cb_status(corp):
                 issues[tm] = r
 
     adjust = _list_disclosures(corp, 400, "전환가액의조정")
-    latest_adj = {}
+    latest_adj, all_adj = {}, {}
     for d in adjust:  # 최신순
         m = re.search(r"제\s*(\d+)\s*회", d["제목"])
-        if m and int(m.group(1)) not in latest_adj:
-            latest_adj[int(m.group(1))] = d
+        if m:
+            all_adj.setdefault(int(m.group(1)), []).append(d)
+            latest_adj.setdefault(int(m.group(1)), d)
 
     rows = []
     today = date.today()
@@ -397,6 +460,16 @@ def _cb_status(corp):
             "전환가 기준": src,
             "전환가 적용일": adj_date,
         })
+        if with_history:
+            hist = {price, _num(r.get("cv_prc"))}
+            for d in all_adj.get(tm, [])[:8]:
+                try:
+                    q = parse_cb_adjustment(_doc_text(d["rcept_no"]))
+                except Exception:
+                    q = {}
+                hist.update({q.get("조정전 전환가액"), q.get("조정후 전환가액")})
+            rows[-1]["전환가 이력(원)"] = sorted(h for h in hist if h)
+            rows[-1]["발행액(원)"] = _num(r.get("bd_fta"))
     events = _list_disclosures(corp, 365, ["전환청구권행사", "만기전사채취득", "사채원리금"], max_pages=3)
     return rows, events
 
@@ -531,13 +604,14 @@ def calc_dilution(company: str, pending_new_shares: int = 0, issued_shares: int 
 @mcp.tool()
 def calc_cb_buy_limits(company: str, my_shares: int = 0, my_cb_shares: int = 0,
                        issued_shares: int = 0, largest_holder_shares: int = 0,
-                       incoming_holder_shares: int = 0) -> dict:
+                       incoming_holder_shares: int = 0, exclude_series: str = "") -> dict:
     """미전환 CB를 살 때 두 가지 한도를 계산합니다.
     ① 5% 대량보유 보고 의무가 생기지 않는 최대 CB(전환주식·액면) — 회차별 단독 매수와 회차별 같은 비율 매수
     ② 전부 전환해도 최대주주(특수관계인 합산)가 되지 않는 최대 CB
     my_shares: 이미 가진 주식(특수관계인 포함), my_cb_shares: 이미 가진 CB의 전환주식,
     issued_shares: 비우면 최근 정기보고서 값, largest_holder_shares: 비우면 최대주주+특수관계인 합계,
-    incoming_holder_shares: 납입 예정 유증 대상자의 신주(넣으면 '유증 납입 후' 기준도 계산)."""
+    incoming_holder_shares: 납입 예정 유증 대상자의 신주(넣으면 '유증 납입 후' 기준도 계산),
+    exclude_series: 살 수 없는 회차를 빼고 계산(예: "21" 또는 "21,23"). 누가 가진 회차인지는 get_cb_holders로 확인."""
     name, corp, _ = _find(company)
     if not corp:
         return _not_found(company)
@@ -550,7 +624,10 @@ def calc_cb_buy_limits(company: str, my_shares: int = 0, my_cb_shares: int = 0,
     if not largest_holder_shares:
         largest_holder_shares, holder_name, holder_src = _largest_holder_group(corp)
     rows, _ = _cb_status(corp)
-    rows = [r for r in rows if r["전환 가능 주식 수"]]
+    excluded = {int(x) for x in re.findall(r"\d+", exclude_series or "")}
+    rows = [r for r in rows if r["전환 가능 주식 수"] and r["회차"] not in excluded]
+    if not rows:
+        return {"error": "계산할 회차가 없습니다. exclude_series를 확인하세요."}
     total_cb_sh = sum(r["전환 가능 주식 수"] for r in rows)
     total_cb_face = sum(r["미전환 잔액(원)"] for r in rows)
 
@@ -580,7 +657,8 @@ def calc_cb_buy_limits(company: str, my_shares: int = 0, my_cb_shares: int = 0,
         "회사": name,
         "발행주식 기준": src,
         "최대주주 기준": f"{holder_name or ''} 특수관계인 합산 ({holder_src})",
-        "미전환 CB": {"전환 가능 주식 합계": total_cb_sh, "잔액 합계(원)": total_cb_face},
+        "미전환 CB": {"계산에 쓴 회차": [r["회차"] for r in rows], "제외한 회차": sorted(excluded) or None,
+                    "전환 가능 주식 합계": total_cb_sh, "잔액 합계(원)": total_cb_face},
         "지금 기준": block(issued_shares, "지금(유증 납입 전)"),
     }
     if incoming_holder_shares:
@@ -594,6 +672,63 @@ def calc_cb_buy_limits(company: str, my_shares: int = 0, my_cb_shares: int = 0,
         "최대주주 지분은 정기보고서 기준이라 이후 변동을 대량보유 공시로 확인하세요. " + LEGAL,
     ]
     return result
+
+
+# ================================================================ 6. CB 보유자
+
+
+@mcp.tool()
+def get_cb_holders(company: str, days: int = 1095) -> dict:
+    """임원·주요주주 소유상황보고서와 5% 대량보유상황보고서 원문을 읽어 CB(전환사채권) 보유자를 찾고,
+    보유 수량이 어느 회차에서 나온 것인지 추정합니다. 5% 미만·비임원 보유자는 보고 의무가 없어 나오지 않습니다."""
+    name, corp, _ = _find(company)
+    if not corp:
+        return _not_found(company)
+    rows, _ = _cb_status(corp, with_history=True)
+    docs = _list_disclosures(corp, max(90, min(days, 1825)), ["소유상황보고서", "대량보유상황보고서"])
+    latest = {}
+    for d in docs:  # 최신순 → 제출인·보고서 종류별 최신 1건
+        kind = "대량보유" if "대량보유" in d["제목"] else "임원·주요주주"
+        latest.setdefault((d.get("제출인"), kind), d)
+    holders, checked = [], []
+    for (filer, kind), d in list(latest.items())[:20]:
+        try:
+            text = _doc_text(d["rcept_no"])
+            parsed = parse_bulk_report(text) if kind == "대량보유" else parse_officer_report(text)
+        except Exception as ex:
+            parsed = []
+            checked.append({"제출인": filer, "보고서": kind, "제출일": d["날짜"], "오류": str(ex)})
+            continue
+        checked.append({"제출인": filer, "보고서": kind, "제출일": d["날짜"]})
+        for h in parsed:
+            if not h["전환사채권"]:
+                continue
+            m = match_series(h["전환사채권"], rows)
+            item = {"보유자": h["이름"], "보고서": kind, "제출일": d["날짜"], "보고서 기준일": h["기준일"],
+                    "보통주": h["주권"], "CB 전환주식(보고서 기준)": h["전환사채권"],
+                    "링크": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={d['rcept_no']}"}
+            if m:
+                cur = next(r for r in rows if r["회차"] == m[0])
+                item.update({"추정 회차": m[0], "추정 액면(원)": m[1], "보고서 당시 전환가(원)": m[2],
+                             "현재 전환가 기준 전환주식": m[1] // cur["현재 전환가(원)"] if cur["현재 전환가(원)"] else None})
+            else:
+                item["추정 회차"] = "미확인(전환가 이력과 일치하는 회차 없음)"
+            holders.append(item)
+    per_series = []
+    for r in rows:
+        held = sum(h.get("추정 액면(원)", 0) for h in holders if h.get("추정 회차") == r["회차"])
+        per_series.append({"회차": r["회차"], "미전환 잔액(원)": r["미전환 잔액(원)"],
+                           "공시로 확인된 보유 액면(원)": held,
+                           "보유자 미확인 잔액(원)": max(0, (r["미전환 잔액(원)"] or 0) - held)})
+    return {
+        "회사": name,
+        "CB 보유자(공시 기준)": holders or "보고서에서 CB 보유를 찾지 못했습니다.",
+        "회차별 정리": per_series,
+        "읽은 보고서": checked,
+        "참고": ("보고서 기준일 이후 매매·전환은 반영되지 않습니다. 5% 미만이면서 임원·10% 주주가 아닌 보유자는 보고 의무가 없어 "
+               "'보유자 미확인 잔액'에 남습니다. 회차는 보유 수량을 '액면 ÷ 당시 전환가'와 맞춰 추정한 것이라 "
+               "일부만 보유하면 미확인으로 나옵니다. " + LEGAL),
+    }
 
 
 # ================================================================ 5. 발행가 추정
