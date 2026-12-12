@@ -6,6 +6,7 @@ OUT = os.path.join(HERE, "..", "docs")
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "소형주 저평가 레이더"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
+API_BASE = "https://korea-stock-web-api.onrender.com"  # 종목 찾기 페이지가 부르는 web_api.py(Render) 주소
 
 RAW = json.load(open(os.path.join(HERE, "data", "rank.json"), encoding="utf-8"))
 UNIV_RAW = json.load(open(os.path.join(HERE, "data", "universe.json"), encoding="utf-8"))
@@ -81,7 +82,7 @@ def head(title, desc, path, depth=0):
 
 def nav(cur, depth=0):
     pre = "../" * depth
-    items = [("index.html", "순위", "home"), ("market.html", "시장 비교", "market"), ("method.html", "선정 기준·용어", "method")]
+    items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
     links = "".join(f'<a href="{pre}{h}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in items)
     return f'''<header class="nav"><div class="wrap"><a class="logo" href="{pre}index.html"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
 '''
@@ -565,16 +566,69 @@ def method():
     h += foot()
     open(f"{OUT}/method.html", "w", encoding="utf-8").write(h)
 
+
+# ---------- 종목 찾기 ----------
+def finder():
+    desc = "시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다."
+    h = head("조건으로 종목 찾기", desc, "finder.html")
+    h += nav("finder")
+    h += f'''<main id="fd" data-api="{API_BASE}">
+<section class="hero fd-hero" id="v-search"><div class="wrap">
+<p class="eyebrow">코스피·코스닥 전 종목 · 시가총액 실시간 · 재무 최근 사업보고서</p>
+<h1>조건으로 종목 찾기</h1>
+<p class="lead">조건을 넣고 찾기를 누르면 맞는 회사를 바로 골라 줍니다. 회사를 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
+<form class="fd-form" id="f" autocomplete="off">
+<fieldset><legend>시장</legend>
+<div class="seg dark" role="group"><button type="button" data-k="market" data-v="ALL" aria-pressed="true">전체</button><button type="button" data-k="market" data-v="KOSPI" aria-pressed="false">코스피</button><button type="button" data-k="market" data-v="KOSDAQ" aria-pressed="false">코스닥</button></div>
+</fieldset>
+<fieldset><legend>시가총액</legend>
+<div class="chips" id="capchips"><button type="button" data-min="" data-max="">전체</button><button type="button" data-min="" data-max="500">500억 미만</button><button type="button" data-min="500" data-max="2000">500억~2,000억</button><button type="button" data-min="2000" data-max="10000">2,000억~1조</button><button type="button" data-min="10000" data-max="">1조 이상</button></div>
+<div class="range"><label><span>최소</span><input name="cap_min" inputmode="numeric" placeholder="0"><em>억</em></label><i>~</i><label><span>최대</span><input name="cap_max" inputmode="numeric" placeholder="제한 없음"><em>억</em></label></div>
+</fieldset>
+<fieldset class="grid3"><legend>지표</legend>
+<label><span>POR 최대</span><input name="por_max" inputmode="decimal" placeholder="제한 없음"><em>배</em></label>
+<label><span>PBR 최대</span><input name="pbr_max" inputmode="decimal" placeholder="제한 없음"><em>배</em></label>
+<label><span>영업ROE 최소</span><input name="roe_min" inputmode="decimal" value="5"><em>%</em></label>
+</fieldset>
+<fieldset><legend>빼고 보기</legend>
+<div class="checks">
+<label><input type="checkbox" name="ex" value="loss"><span>순손실</span></label>
+<label><input type="checkbox" name="ex" value="debt"><span>부채비율 200% 초과</span></label>
+<label><input type="checkbox" name="ex" value="opdown"><span>영업이익 감소</span></label>
+<label><input type="checkbox" name="holding" checked><span>지주회사</span></label>
+</div>
+</fieldset>
+<div class="fd-go">
+<label class="sel"><span>정렬</span><select name="sort"><option value="score">종합점수 높은순</option><option value="por">POR 낮은순</option><option value="pbr">PBR 낮은순</option><option value="roe">영업ROE 높은순</option><option value="cap">시가총액 작은순</option><option value="cap_desc">시가총액 큰순</option></select></label>
+<button class="btn big-btn" type="submit">찾기</button>
+</div>
+<p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다.</p>
+</form>
+</div></section>
+
+<section class="band" id="v-result" hidden><div class="wrap">
+<div class="fd-status" id="st" role="status"></div>
+<div id="res"></div>
+</div></section>
+
+<div id="v-detail" hidden></div>
+</main>
+<script src="assets/finder.js" defer></script>
+'''
+    h += foot()
+    open(f"{OUT}/finder.html", "w", encoding="utf-8").write(h)
+
 if os.path.isdir(f"{OUT}/stocks"): shutil.rmtree(f"{OUT}/stocks")
 os.makedirs(f"{OUT}/stocks", exist_ok=True)
 os.makedirs(f"{OUT}/assets", exist_ok=True)
 shutil.copy(os.path.join(HERE, "style.css"), f"{OUT}/assets/style.css")
 shutil.copy(os.path.join(HERE, "app.js"), f"{OUT}/assets/app.js")
-home(); market(); method()
+shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
+home(); market(); method(); finder()
 for i, s in enumerate(S): stock(i, s)
 open(f"{OUT}/.nojekyll", "w").write("")
 open(f"{OUT}/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n")
-urls = ["", "market.html", "method.html"] + [f"stocks/{s['code']}.html" for s in S]
+urls = ["", "finder.html", "market.html", "method.html"] + [f"stocks/{s['code']}.html" for s in S]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{BASE}{u}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for u in urls) + "</urlset>\n"
 open(f"{OUT}/sitemap.xml", "w").write(sm)
 print("OK", ASOF, len(S), "stocks")

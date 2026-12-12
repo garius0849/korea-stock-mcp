@@ -30,6 +30,6 @@
   if (still || !('IntersectionObserver' in window)) { secs.forEach(go); return; }
   var io = new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { go(e.target); io.unobserve(e.target); } });
-  }, { threshold: 0.12 });
+  }, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
   secs.forEach(function (s) { s.classList.add('rev'); io.observe(s); });
 })();

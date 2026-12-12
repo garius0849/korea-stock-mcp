@@ -21,3 +21,10 @@
 - `data/verify.json`(선택): `{"google": "...", "naver": "..."}` 검색엔진 소유 확인 코드. 홈 페이지 head에 들어간다.
 - `style.css`: 사이트 스타일. build.py가 docs/assets/로 복사한다.
 - `app.js`: 화면에 들어올 때 그래프 움직임·숫자 카운트업. build.py가 docs/assets/로 복사한다.
+
+## 종목 찾기 페이지 (finder.html)
+
+- 화면: `site/finder.js`(build.py가 docs/assets/로 복사), 페이지 틀은 build.py의 `finder()`.
+- 데이터: 저장소 루트의 `web_api.py`(Render 별도 서비스)를 실시간으로 부른다. 주소는 build.py의 `API_BASE`.
+- web_api.py는 servser.py·company_server.py의 MCP 도구 함수를 그대로 불러 JSON으로 내보낸다.
+  Render 설정: Start Command `python web_api.py`, 환경변수 `DART_API_KEY`(필수), `ALLOW_ORIGIN=https://garius0849.github.io`(선택).

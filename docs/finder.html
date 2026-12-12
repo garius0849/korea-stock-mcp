@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>조건으로 종목 찾기 | 소형주 저평가 레이더</title>
+<meta name="description" content="시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다.">
+<link rel="canonical" href="https://garius0849.github.io/korea-stock-mcp/finder.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="조건으로 종목 찾기 | 소형주 저평가 레이더">
+<meta property="og:description" content="시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다.">
+<meta property="og:url" content="https://garius0849.github.io/korea-stock-mcp/finder.html">
+<meta name="theme-color" content="#0b2b22">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2300a86b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="logo" href="index.html"><i></i>소형주 저평가 레이더</a><nav class="menu" aria-label="주요 메뉴"><a href="index.html">순위</a><a href="finder.html" aria-current="page">종목 찾기</a><a href="market.html">시장 비교</a><a href="method.html">기준·용어</a></nav></div></header>
+<main id="fd" data-api="https://korea-stock-web-api.onrender.com">
+<section class="hero fd-hero" id="v-search"><div class="wrap">
+<p class="eyebrow">코스피·코스닥 전 종목 · 시가총액 실시간 · 재무 최근 사업보고서</p>
+<h1>조건으로 종목 찾기</h1>
+<p class="lead">조건을 넣고 찾기를 누르면 맞는 회사를 바로 골라 줍니다. 회사를 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
+<form class="fd-form" id="f" autocomplete="off">
+<fieldset><legend>시장</legend>
+<div class="seg dark" role="group"><button type="button" data-k="market" data-v="ALL" aria-pressed="true">전체</button><button type="button" data-k="market" data-v="KOSPI" aria-pressed="false">코스피</button><button type="button" data-k="market" data-v="KOSDAQ" aria-pressed="false">코스닥</button></div>
+</fieldset>
+<fieldset><legend>시가총액</legend>
+<div class="chips" id="capchips"><button type="button" data-min="" data-max="">전체</button><button type="button" data-min="" data-max="500">500억 미만</button><button type="button" data-min="500" data-max="2000">500억~2,000억</button><button type="button" data-min="2000" data-max="10000">2,000억~1조</button><button type="button" data-min="10000" data-max="">1조 이상</button></div>
+<div class="range"><label><span>최소</span><input name="cap_min" inputmode="numeric" placeholder="0"><em>억</em></label><i>~</i><label><span>최대</span><input name="cap_max" inputmode="numeric" placeholder="제한 없음"><em>억</em></label></div>
+</fieldset>
+<fieldset class="grid3"><legend>지표</legend>
+<label><span>POR 최대</span><input name="por_max" inputmode="decimal" placeholder="제한 없음"><em>배</em></label>
+<label><span>PBR 최대</span><input name="pbr_max" inputmode="decimal" placeholder="제한 없음"><em>배</em></label>
+<label><span>영업ROE 최소</span><input name="roe_min" inputmode="decimal" value="5"><em>%</em></label>
+</fieldset>
+<fieldset><legend>빼고 보기</legend>
+<div class="checks">
+<label><input type="checkbox" name="ex" value="loss"><span>순손실</span></label>
+<label><input type="checkbox" name="ex" value="debt"><span>부채비율 200% 초과</span></label>
+<label><input type="checkbox" name="ex" value="opdown"><span>영업이익 감소</span></label>
+<label><input type="checkbox" name="holding" checked><span>지주회사</span></label>
+</div>
+</fieldset>
+<div class="fd-go">
+<label class="sel"><span>정렬</span><select name="sort"><option value="score">종합점수 높은순</option><option value="por">POR 낮은순</option><option value="pbr">PBR 낮은순</option><option value="roe">영업ROE 높은순</option><option value="cap">시가총액 작은순</option><option value="cap_desc">시가총액 큰순</option></select></label>
+<button class="btn big-btn" type="submit">찾기</button>
+</div>
+<p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다.</p>
+</form>
+</div></section>
+
+<section class="band" id="v-result" hidden><div class="wrap">
+<div class="fd-status" id="st" role="status"></div>
+<div id="res"></div>
+</div></section>
+
+<div id="v-detail" hidden></div>
+</main>
+<script src="assets/finder.js" defer></script>
+<footer class="band"><div class="wrap">
+<b>소형주 저평가 레이더</b>
+<span>시가총액은 네이버 금융 시세(2026년 12월 13일 기준), 재무 수치는 금융감독원 DART 사업보고서에서 가져왔습니다.</span>
+<span>단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않습니다.</span>
+<span><a href="method.html">선정 기준과 용어 설명 보기</a></span>
+</div></footer>
+</body>
+</html>

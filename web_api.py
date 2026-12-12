@@ -1,0 +1,499 @@
+"""종목 찾기 웹사이트용 API 서버 (Render 배포용)
+
+MCP 서버(servser.py, company_server.py)의 도구 함수를 그대로 불러 써서
+웹페이지가 부를 수 있는 일반 주소(JSON)로 내보낸다.
+
+필요 환경변수: DART_API_KEY, (선택) PORT, ALLOW_ORIGIN(기본 *)
+Render 시작 명령: python web_api.py
+
+주소
+  GET /api/ping                     서버 깨우기·상태
+  GET /api/screen?...               조건 검색 (전 종목, 시가총액 실시간·재무 최근 사업보고서)
+  GET /api/stock/{code}/summary     종목 기본 정보와 지표
+  GET /api/stock/{code}/price       주가 3년치(일별)
+  GET /api/stock/{code}/fin         최근 5년 실적·현금흐름·이익률
+  GET /api/stock/{code}/capital     CB·유상증자·희석·주요사항 공시
+  GET /api/stock/{code}/holders     최대주주·5% 보고·임원 지분 변동·최근 공시
+"""
+import contextlib
+import json
+import os
+import re
+import threading
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+import uvicorn
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware import Middleware
+from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+import company_server as ca
+import servser as ks
+
+KST = timezone(timedelta(hours=9))
+DART = "https://opendart.fss.or.kr/api"
+NAVER_LIST = "https://m.stock.naver.com/api/stocks/marketValue/{market}"
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Referer": "https://m.stock.naver.com/",
+}
+POOL = ThreadPoolExecutor(max_workers=8)
+
+# 이름에 '홀딩스·지주'가 없는 주요 지주회사 (server.py와 같은 목록)
+HOLDING_CODES = {
+    "023590", "032190", "001040", "034730", "003550", "078930", "006260", "000880",
+    "000150", "004800", "002020", "267250", "180640", "000240",
+    "006040", "003090", "008930", "084110", "006120", "402340",
+}
+HOLDING_WORDS = ("홀딩스", "지주", "Holdings", "HOLDINGS")
+
+
+# ------------------------------------------------------------ 캐시
+
+class Cache:
+    """키별 유효시간 캐시. 같은 키를 동시에 요청하면 한 번만 계산한다."""
+
+    def __init__(self):
+        self.data, self.locks, self.guard = {}, {}, threading.Lock()
+
+    def get(self, key, ttl, fn):
+        hit = self.data.get(key)
+        if hit and time.time() - hit[0] < ttl:
+            return hit[1]
+        with self.guard:
+            lock = self.locks.setdefault(key, threading.Lock())
+        with lock:
+            hit = self.data.get(key)
+            if hit and time.time() - hit[0] < ttl:
+                return hit[1]
+            val = fn()
+            self.data[key] = (time.time(), val)
+            if len(self.data) > 600:  # 오래된 것부터 정리
+                for k, _ in sorted(self.data.items(), key=lambda kv: kv[1][0])[:200]:
+                    self.data.pop(k, None)
+            return val
+
+
+CACHE = Cache()
+
+
+# ------------------------------------------------------------ 전 종목 데이터
+
+def _get(url, params=None, timeout=30):
+    if params:
+        url = f"{url}?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def _f(v):
+    try:
+        return float(str(v).replace(",", "").replace("%", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _naver_page(market, page):
+    data = json.loads(_get(NAVER_LIST.format(market=market), {"page": page, "pageSize": 100}))
+    items = data.get("stocks") if isinstance(data, dict) else data
+    total = data.get("totalCount") if isinstance(data, dict) else None
+    rows = []
+    for it in items or []:
+        if it.get("stockEndType", "stock") not in ("stock", None):
+            continue  # ETF·ETN·리츠 제외
+        rows.append({
+            "code": str(it.get("itemCode") or it.get("reutersCode") or ""),
+            "name": it.get("stockName") or it.get("itemName") or "",
+            "market": market,
+            "price": _f(it.get("closePrice")),
+            "chg": _f(it.get("fluctuationsRatio")),
+            "cap": _f(it.get("marketValue")),  # 억 원
+        })
+    return rows, (int(total) if total else None), len(items or [])
+
+
+def _naver_all():
+    """코스피·코스닥 전 종목 시가총액 (5분 캐시)."""
+    def market_rows(m):
+        first, total, n = _naver_page(m, 1)
+        pages = range(2, (total + 99) // 100 + 1) if total else range(2, 41)
+        rows = list(first)
+        if total:
+            for r, _, _ in POOL.map(lambda p: _naver_page(m, p), pages):
+                rows += r
+        else:
+            for p in pages:
+                r, _, k = _naver_page(m, p)
+                rows += r
+                if k < 100:
+                    break
+        return rows
+    return market_rows("KOSPI") + market_rows("KOSDAQ")
+
+
+def _fiscal_year():
+    now = datetime.now(KST)
+    return now.year - 1 if now.month >= 4 else now.year - 2
+
+
+def _acc_key(name):
+    n = name.replace(" ", "")
+    if n in ("매출액", "수익(매출액)", "영업수익", "매출"):
+        return "sales"
+    if n in ("영업이익", "영업이익(손실)"):
+        return "op"
+    if n.startswith("당기순이익"):
+        return "ni"
+    if n == "부채총계":
+        return "debt"
+    if n == "자본총계":
+        return "eq"
+    return None
+
+
+def _dart_bulk(year):
+    """DART 다중회사 주요계정: 매출·영업이익(3년)·순이익·부채·자본 (12시간 캐시)."""
+    corp = {c[2]: c[1] for c in ks._corps()}
+    codes = list(corp.values())
+    chunks = [codes[i:i + 100] for i in range(0, len(codes), 100)]
+    key = os.environ["DART_API_KEY"].strip()
+
+    def batch(ch):
+        for attempt in range(3):
+            try:
+                d = json.loads(_get(f"{DART}/fnlttMultiAcnt.json", {
+                    "crtfc_key": key, "corp_code": ",".join(ch), "bsns_year": str(year), "reprt_code": "11011"}, 60))
+                if d.get("status") in ("000", "013"):
+                    return d.get("list", [])
+                if d.get("status") == "020":
+                    raise RuntimeError("DART 하루 조회 한도를 넘었습니다.")
+            except RuntimeError:
+                raise
+            except Exception:
+                time.sleep(1 + attempt)
+        return []
+
+    raw = {}
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        for rows in ex.map(batch, chunks):
+            for r in rows:
+                k = _acc_key(r.get("account_nm", ""))
+                if not k:
+                    continue
+                d = raw.setdefault(r["corp_code"], {}).setdefault(r.get("fs_div"), {})
+                d[k] = [_f(r.get("thstrm_amount")), _f(r.get("frmtrm_amount")), _f(r.get("bfefrmtrm_amount"))]
+    out = {}
+    for c, d in raw.items():
+        out[c] = d.get("CFS") or d.get("OFS") or {}
+        out[c]["fs"] = "연결" if d.get("CFS") else "별도"
+    return {"year": year, "corp": corp, "fin": out}
+
+
+def universe():
+    """전 종목 지표 목록."""
+    year = _fiscal_year()
+    caps = CACHE.get("naver", 300, _naver_all)
+    bulk = CACHE.get(f"dart{year}", 43200, lambda: _dart_bulk(year))
+    rows = []
+    for r in caps:
+        cc = bulk["corp"].get(r["code"])
+        f = bulk["fin"].get(cc) if cc else None
+        if not f:
+            continue
+        g = lambda k, i=0: (f.get(k) or [None, None, None])[i]
+        op, eq, ni, debt, sales = g("op"), g("eq"), g("ni"), g("debt"), g("sales")
+        row = dict(r)
+        row.update({
+            "fs": f.get("fs"),
+            "sales": round(sales / 1e8) if sales is not None else None,
+            "op": round(op / 1e8) if op is not None else None,
+            "op_prev": round(g("op", 1) / 1e8) if g("op", 1) is not None else None,
+            "ni": round(ni / 1e8) if ni is not None else None,
+            "eq": round(eq / 1e8) if eq is not None else None,
+            "debt_ratio": round(debt / eq * 100, 1) if debt is not None and eq and eq > 0 else None,
+        })
+        cap = r["cap"]
+        if cap and op and op > 0 and eq and eq > 0:
+            row["por"] = round(cap * 1e8 / op, 2)
+            row["pbr"] = round(cap * 1e8 / eq, 2)
+            row["roe"] = round(op / eq * 100, 1)
+        flags = []
+        if ni is not None and ni < 0:
+            flags.append("순손실")
+        if row["debt_ratio"] is not None and row["debt_ratio"] > 200:
+            flags.append("부채비율 200%+")
+        if op is not None and g("op", 1) is not None and op < g("op", 1):
+            flags.append("영업이익 감소")
+        row["flags"] = flags
+        row["holding"] = r["code"] in HOLDING_CODES or any(w in r["name"] for w in HOLDING_WORDS)
+        rows.append(row)
+    return rows, year
+
+
+# ------------------------------------------------------------ 요청 제한
+
+_hits, _hit_lock = {}, threading.Lock()
+
+
+def _limited(request, cost=1, per_min=90):
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+    now = time.time()
+    with _hit_lock:
+        q = [t for t in _hits.get(ip, []) if now - t < 60]
+        if len(q) + cost > per_min:
+            _hits[ip] = q
+            return True
+        q += [now] * cost
+        _hits[ip] = q
+        if len(_hits) > 5000:
+            _hits.clear()
+    return False
+
+
+def _ok(data, max_age=60):
+    return JSONResponse(data, headers={"Cache-Control": f"public, max-age={max_age}"})
+
+
+def _err(msg, status=502):
+    return JSONResponse({"error": msg}, status_code=status)
+
+
+async def _run(request, fn, cost=1):
+    if _limited(request, cost):
+        return None, _err("요청이 너무 많습니다. 1분 뒤 다시 시도해 주세요.", 429)
+    if not os.environ.get("DART_API_KEY"):
+        return None, _err("서버에 DART_API_KEY가 설정되지 않았습니다.", 500)
+    try:
+        return await run_in_threadpool(fn), None
+    except Exception as ex:  # 외부 API 오류는 메시지로 돌려준다
+        return None, _err(f"데이터를 가져오지 못했습니다: {type(ex).__name__}: {ex}")
+
+
+def _code(request):
+    c = request.path_params["code"].strip().upper()
+    return c if re.fullmatch(r"[0-9A-Z]{6}", c) else None
+
+
+# ------------------------------------------------------------ 주소별 처리
+
+async def ping(request):
+    ready = any(k.startswith("dart") for k in CACHE.data) and "naver" in CACHE.data
+    return JSONResponse({"ok": True, "ready": ready, "time": datetime.now(KST).strftime("%Y-%m-%d %H:%M")})
+
+
+def _qf(q, k, default=None):
+    v = q.get(k)
+    try:
+        return float(v) if v not in (None, "") else default
+    except ValueError:
+        return default
+
+
+async def screen(request):
+    q = request.query_params
+    market = (q.get("market") or "ALL").upper()
+    cap_min, cap_max = _qf(q, "cap_min", 0), _qf(q, "cap_max", 0)
+    por_max, pbr_max, roe_min = _qf(q, "por_max"), _qf(q, "pbr_max"), _qf(q, "roe_min", 0)
+    excl = set((q.get("exclude") or "").split(","))
+    holding = q.get("holding", "1") != "0"
+    sort = q.get("sort") or "score"
+    limit = int(max(1, min(_qf(q, "limit", 50), 100)))
+
+    def work():
+        rows, year = universe()
+        cand = []
+        for r in rows:
+            if "por" not in r:
+                continue  # 영업적자·자본잠식·시총 없음
+            if r["code"][-1:] != "0" or "스팩" in r["name"]:
+                continue  # 우선주·스팩
+            if market != "ALL" and r["market"] != market:
+                continue
+            if r["cap"] < cap_min or (cap_max and r["cap"] >= cap_max):
+                continue
+            if por_max is not None and r["por"] > por_max:
+                continue
+            if pbr_max is not None and r["pbr"] > pbr_max:
+                continue
+            if r["roe"] < roe_min:
+                continue
+            if holding and r["holding"]:
+                continue
+            if "loss" in excl and "순손실" in r["flags"]:
+                continue
+            if "debt" in excl and "부채비율 200%+" in r["flags"]:
+                continue
+            if "opdown" in excl and "영업이익 감소" in r["flags"]:
+                continue
+            cand.append(dict(r))
+        n = len(cand)
+        if n:
+            for key, rev in (("por", False), ("pbr", False), ("roe", True)):
+                order = sorted(range(n), key=lambda i: cand[i][key], reverse=rev)
+                for rank, i in enumerate(order):
+                    cand[i]["_s"] = cand[i].get("_s", 0) + 100 * (1 - rank / max(n - 1, 1)) / 3
+            for c in cand:
+                c["score"] = round(c.pop("_s"), 1)
+        keyf = {"score": lambda c: -c["score"], "por": lambda c: c["por"], "pbr": lambda c: c["pbr"],
+                "roe": lambda c: -c["roe"], "cap": lambda c: c["cap"], "cap_desc": lambda c: -c["cap"]}.get(sort, lambda c: -c["score"])
+        cand.sort(key=keyf)
+        for c in cand:
+            c.pop("holding", None)
+        return {"asof": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "fiscal": f"{year}년 사업보고서",
+                "total": n, "results": cand[:limit]}
+
+    data, err = await _run(request, work)
+    return err or _ok(data, 120)
+
+
+async def summary(request):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+
+    def work():
+        rows, year = universe()
+        r = next((x for x in rows if x["code"] == code), None)
+        if not r:
+            name, _, _ = ks._find(code)
+            if not name:
+                raise ValueError("해당 종목을 찾지 못했습니다.")
+            r = {"code": code, "name": name}
+        r = {k: v for k, v in r.items() if k != "holding"}
+        try:
+            p = ks.get_price(code)
+            r["price"] = _f(p.get("closePrice")) or r.get("price")
+            r["chg"] = _f(p.get("fluctuationsRatio"))
+            r["traded_at"] = p.get("localTradedAt")
+        except Exception:
+            pass
+        r["fiscal"] = f"{year}년 사업보고서"
+        return r
+
+    data, err = await _run(request, work)
+    return err or _ok(data, 60)
+
+
+async def price(request):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+    data, err = await _run(request, lambda: CACHE.get(f"px{code}", 600, lambda: ks.get_price_history(code, 750)))
+    if err:
+        return err
+    if "error" in data:
+        return _err(data["error"], 404)
+    rows = [[r["날짜"], r["종가"], r["거래량"], r["고가"], r["저가"]] for r in data["일별"] if r["종가"]]
+    return _ok({"name": data["회사"], "rows": rows, "note": data.get("참고")}, 600)
+
+
+def _fin(code):
+    a = ca.get_profitability(code)
+    if a.get("error") or not a.get("기간별"):
+        return a
+    m = re.match(r"(\d{4})년", a.get("기준", ""))
+    periods = list(a["기간별"])
+    if m:
+        try:
+            b = ca.get_profitability(code, year=int(m.group(1)) - 2)
+            have = {p["기간"] for p in periods}
+            periods += [p for p in b.get("기간별", []) if p["기간"] not in have]
+        except Exception:
+            pass
+    periods.sort(key=lambda p: p["기간"])
+    return {"name": a["회사"], "basis": a.get("기준"), "periods": periods, "notes": a.get("눈여겨볼 점")}
+
+
+async def fin(request):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+    data, err = await _run(request, lambda: CACHE.get(f"fin{code}", 43200, lambda: _fin(code)), cost=3)
+    if err:
+        return err
+    if data.get("error"):
+        return _err(data["error"], 404)
+    return _ok(data, 3600)
+
+
+def _capital(code):
+    jobs = {
+        "cb": POOL.submit(ca.get_cb_status, code),
+        "dilution": POOL.submit(ca.calc_dilution, code),
+        "rights": POOL.submit(ca.get_rights_issue_timeline, code, 1095),
+        "events": POOL.submit(ks.get_capital_events, code, 1095),
+    }
+    out = {}
+    for k, j in jobs.items():
+        try:
+            out[k] = j.result(timeout=120)
+        except Exception as ex:
+            out[k] = {"error": f"{type(ex).__name__}: {ex}"}
+    return out
+
+
+async def capital(request):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+    data, err = await _run(request, lambda: CACHE.get(f"cap{code}", 3600, lambda: _capital(code)), cost=5)
+    return err or _ok(data, 1800)
+
+
+def _holders(code):
+    a, b = POOL.submit(ks.get_major_shareholders, code), POOL.submit(ks.get_disclosures, code, 120)
+    out = {}
+    for k, j in (("holders", a), ("disclosures", b)):
+        try:
+            out[k] = j.result(timeout=90)
+        except Exception as ex:
+            out[k] = {"error": f"{type(ex).__name__}: {ex}"}
+    return out
+
+
+async def holders(request):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+    data, err = await _run(request, lambda: CACHE.get(f"hold{code}", 3600, lambda: _holders(code)), cost=2)
+    return err or _ok(data, 1800)
+
+
+def _warm():
+    """서버가 깨어나면 전 종목 데이터를 미리 받아 둔다."""
+    try:
+        if os.environ.get("DART_API_KEY"):
+            universe()
+    except Exception as ex:
+        print("warmup failed:", ex)
+
+
+@contextlib.asynccontextmanager
+async def _lifespan(app):
+    threading.Thread(target=_warm, daemon=True).start()
+    yield
+
+
+app = Starlette(
+    routes=[
+        Route("/", ping), Route("/api/ping", ping), Route("/api/screen", screen),
+        Route("/api/stock/{code}/summary", summary), Route("/api/stock/{code}/price", price),
+        Route("/api/stock/{code}/fin", fin), Route("/api/stock/{code}/capital", capital),
+        Route("/api/stock/{code}/holders", holders),
+    ],
+    middleware=[Middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.environ.get("ALLOW_ORIGIN", "*").split(",")],
+                           allow_methods=["GET"], allow_headers=["*"])],
+    lifespan=_lifespan,
+)
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
