@@ -307,7 +307,7 @@ def parse_rights_issue(text):
         return ms[-1].strip() if ms else None
 
     out = {
-        "최초제출일": last(r"최초제출일\s*:?\s*\|?\s*(\d{4}[.\-]\s?\d{1,2}[.\-]\s?\d{1,2})"),
+        "최초제출일": last(r"최초\s*제출일\s*:?\s*\|?\s*(\d{4}\s*[.\-년]\s*\d{1,2}\s*[.\-월]\s*\d{1,2})"),
         "신주수": _num(last(r"1\. 신주의 종류와 수\s*\|\s*보통주식\s*\(주\)\s*\|\s*([\d,]+)")),
         "발행가액": _num(last(r"6\. 신주 발행가액\s*\|\s*보통주식\s*\(원\)\s*\|\s*([\d,]+)")),
         "기준주가": _num(last(r"7\. 기준주가\s*\|\s*보통주식\s*\(원\)\s*\|\s*([\d,]+)")),
@@ -444,7 +444,11 @@ def get_rights_issue_timeline(company: str, days: int = 400) -> dict:
             p = parse_rights_issue(_doc_text(d["rcept_no"]))
         except Exception as ex:
             p = {"오류": str(ex)}
-        first = _date(p.get("최초제출일")) or _date(d["날짜"])
+        first = _date(p.get("최초제출일"))
+        if not first:  # 최초제출일을 못 읽으면 결의일·대상자가 같은 기존 건에 합침
+            first = next((k for k, its in groups.items()
+                          if p.get("이사회결의일") and its[-1].get("이사회결의일") == p.get("이사회결의일")
+                          and its[-1].get("배정대상자") == p.get("배정대상자")), None) or _date(d["날짜"])
         groups.setdefault(first, []).append({"제출일": d["날짜"], "제목": d["제목"], "rcept_no": d["rcept_no"], **p})
 
     result = []
@@ -475,7 +479,9 @@ def get_rights_issue_timeline(company: str, days: int = 400) -> dict:
             six = _add_months(_date(pay[0]), 6)
             if cur:
                 entry["납입 기한(공시변경 6개월 기준)"]["현재 납입일 판정"] = (
-                    "6개월 이상 연기 상태(공시변경 대상 가능)" if cur >= six else f"6개월 미만 (여유 {(six - cur).days - 1}일)")
+                    "납입일 지남 — 납입 완료 여부는 '증권발행결과' 공시로 확인" if cur < date.today() else
+                    "6개월 이상 연기 상태(공시변경 대상 가능)" if cur >= six else
+                    f"6개월 미만 (마감까지 {(six - cur).days - 1}일 더 미룰 수 있음)")
         result.append(entry)
     return {
         "회사": name,
