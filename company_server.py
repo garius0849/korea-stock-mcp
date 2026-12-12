@@ -1468,6 +1468,188 @@ def get_working_capital(company: str, year: int = 0, quarter: int = 4, fs: str =
     }
 
 
+# ================================================================ 9. EV/EBITDA (기업가치 대비 현금 창출력)
+
+# 이자부부채: 이름에 이 말이 들어가면 차입성 부채로 봄
+DEBT_WORDS = ("차입금", "사채", "리스부채", "유동성장기부채")
+# 이런 말이 들어가면 제외(미지급이자·사채할인발행차금·전환권조정·파생상품 등)
+DEBT_EXCLUDE = ("이자", "미지급", "파생", "할인", "할증", "조정", "충당", "손실", "상환권", "전환권", "보증",
+                "대여", "선급", "미수", "수익", "자산")
+# 다른 차입금 계정의 합계일 수 있는 이름(아래 세부 계정 합과 같으면 중복이라 뺌)
+DEBT_GENERIC = {"차입금", "유동차입금", "비유동차입금", "차입금및사채", "사채및차입금", "단기차입금및사채",
+                "장기차입금및사채", "단기차입금및유동성장기부채", "유동성장기부채및사채"}
+CASH_IDS = {"ifrs-full_CashAndCashEquivalents"}
+CASH_NAMES = {"현금및현금성자산", "단기금융상품", "단기예금", "정기예금", "단기투자자산", "단기금융자산", "단기예치금"}
+NCI_IDS = {"ifrs-full_NoncontrollingInterests"}
+NCI_NAMES = {"비지배지분", "비지배주주지분"}
+
+
+def pick_net_debt(rows, column="thstrm_amount", include_lease=True):
+    """재무상태표 rows에서 이자부부채·현금성자산·비지배지분(원). 계정별 내역도 함께 돌려줌"""
+    bs = [r for r in rows if r.get("sj_div") == "BS"]
+    debt, seen = [], set()
+    for r in bs:
+        n = _norm_acc(r.get("account_nm"))
+        if n in seen or not any(w in n for w in DEBT_WORDS) or any(x in n for x in DEBT_EXCLUDE):
+            continue
+        if not include_lease and "리스" in n:
+            continue
+        v = _amount(r.get(column))
+        if v:
+            seen.add(n)
+            debt.append((n, abs(v)))
+    # 합계 계정이 세부 계정과 함께 잡혔으면(세부 합 ≥ 합계의 95%) 합계 계정을 뺌
+    for g in [d for d in debt if d[0] in DEBT_GENERIC]:
+        rest = sum(v for n, v in debt if n != g[0] and n not in DEBT_GENERIC)
+        if rest >= g[1] * 0.95:
+            debt.remove(g)
+    cash, cseen = [], set()
+    for r in bs:
+        n = _norm_acc(r.get("account_nm"))
+        if n in cseen or not (r.get("account_id") in CASH_IDS or n in CASH_NAMES):
+            continue
+        v = _amount(r.get(column))
+        if v:
+            cseen.add(n)
+            cash.append((n, v))
+    nci = next((_amount(r.get(column)) for r in bs
+                if r.get("account_id") in NCI_IDS or _norm_acc(r.get("account_nm")) in NCI_NAMES), None)
+    return debt, cash, nci
+
+
+def _naver_market_cap(stock):
+    """네이버 종목 정보에서 (현재가, 시가총액 억 원). 못 읽으면 None"""
+    price, cap = None, None
+    try:
+        price = _num(json.loads(_http(f"https://m.stock.naver.com/api/stock/{stock}/basic")).get("closePrice"))
+    except Exception:
+        pass
+    try:
+        integ = json.loads(_http(f"https://m.stock.naver.com/api/stock/{stock}/integration"))
+        for info in integ.get("totalInfos", []):
+            if info.get("code") == "marketValue":
+                txt = info.get("value", "").replace(",", "")
+                jo, eok = re.search(r"(\d+)조", txt), re.search(r"(\d+)억", txt)
+                if jo or eok:
+                    cap = (int(jo.group(1)) * 10000 if jo else 0) + (int(eok.group(1)) if eok else 0)
+                break
+    except Exception:
+        pass
+    return price, cap
+
+
+def ev_metrics(cap, debt, cash, nci, ebitda, op):
+    """억 원 단위 숫자로 EV와 배수 계산"""
+    net_debt = round(debt - cash, 1)
+    ev = round(cap + net_debt + (nci or 0), 1)
+    return {
+        "순차입금(억원)": net_debt,
+        "EV(억원)": ev,
+        "EV/EBITDA(배)": round(ev / ebitda, 2) if ebitda and ebitda > 0 else None,
+        "EV/영업이익(배)": round(ev / op, 2) if op and op > 0 else None,
+        "순차입금/EBITDA(배)": round(net_debt / ebitda, 2) if ebitda and ebitda > 0 else None,
+        "시가총액/EBITDA(배)": round(cap / ebitda, 2) if ebitda and ebitda > 0 else None,
+    }
+
+
+def _ltm_ebitda(name, corp, order):
+    """최근 4개 분기(LTM) EBITDA·영업이익(억 원). 분기 보고서가 없으면 최근 연간.
+    반환: dict(EBITDA, 영업이익, 감가상각비, 기간, 재무기준, 감가상각비 출처, 재무상태표 연·분기) 또는 error"""
+    y = date.today().year
+    # 최신순: 올해 3분기·반기·1분기(LTM) → 작년 연간 → 재작년 연간
+    for q in (3, 2, 1):
+        cur = _profitability(name, corp, y, q, order)
+        if "error" in cur or len(cur["기간별"]) < 2:
+            continue
+        a, b = cur["기간별"][0]["금액(억원)"], cur["기간별"][1]["금액(억원)"]
+        label = "연결" if "연결" in cur["기준"] else "별도"
+        ann = _profitability(name, corp, y - 1, 4, FS_OPTIONS[label])
+        if "error" in ann:
+            break
+        z = ann["기간별"][0]["금액(억원)"]
+        ltm = lambda k: round(z[k] + a[k] - b[k], 1) if all(k in d for d in (z, a, b)) else None
+        return {"EBITDA": ltm("EBITDA"), "영업이익": ltm("영업이익"), "감가상각비": ltm("감가상각비"),
+                "기간": f"LTM({y - 1}년 연간 + {y}년 {REPORTS[q][1]} 누적 − {y - 1}년 {REPORTS[q][1]} 누적)",
+                "재무기준": label, "감가상각비 출처": [cur.get("감가상각비 출처"), ann.get("감가상각비 출처")],
+                "bs": (y, q), "order": FS_OPTIONS[label]}
+    for yy in (y - 1, y - 2):  # 분기 LTM을 못 만들면 최근 연간
+        ann = _profitability(name, corp, yy, 4, order)
+        if "error" not in ann:
+            z = ann["기간별"][0]["금액(억원)"]
+            label = "연결" if "연결" in ann["기준"] else "별도"
+            return {"EBITDA": z.get("EBITDA"), "영업이익": z.get("영업이익"), "감가상각비": z.get("감가상각비"),
+                    "기간": f"{yy}년 연간", "재무기준": label, "감가상각비 출처": [ann.get("감가상각비 출처")],
+                    "bs": (yy, 4), "order": FS_OPTIONS[label]}
+    return {"error": "최근 재무제표에서 EBITDA를 계산하지 못했습니다."}
+
+
+@mcp.tool()
+def get_ev_ebitda(company: str, fs: str = "자동", include_lease: bool = True) -> dict:
+    """EV/EBITDA 계산: 시가총액(네이버 실시간) + 순차입금(이자부부채 − 현금성자산, 최근 분기 말) + 비지배지분 = EV를
+    최근 4개 분기(LTM) EBITDA로 나눕니다. EV/영업이익, 순차입금/EBITDA(빚을 몇 년 벌어 갚는지)도 함께 보여줍니다.
+    빚이 많아 시가총액만 보면 싸 보이는 회사를 거를 때 씁니다.
+    fs: 자동(연결 우선) | 연결 | 별도. include_lease: 리스부채를 차입금에 넣을지(기본 넣음 — EBITDA에 사용권자산 상각이 들어가므로).
+    금액 단위 억 원."""
+    name, corp, stock = _find(company)
+    if not corp:
+        return _not_found(company)
+    f = {"cfs": "연결", "ofs": "별도", "auto": "자동", "개별": "별도"}.get((fs or "자동").strip().lower(), (fs or "자동").strip())
+    e = _ltm_ebitda(name, corp, FS_OPTIONS.get(f, FS_OPTIONS["자동"]))
+    if "error" in e:
+        return {"회사": name, **e}
+
+    yy, q = e["bs"]
+    rows, _ = _full_fs(corp, yy, q, e["order"])
+    if not rows:
+        return {"회사": name, "error": f"{yy}년 {REPORTS[q][1]} 재무상태표를 찾지 못했습니다."}
+    debt, cash, nci = pick_net_debt(rows, "thstrm_amount", include_lease)
+    eok = lambda n: round(n / 1e8, 1)
+    debt_eok, cash_eok = eok(sum(v for _, v in debt)), eok(sum(v for _, v in cash))
+    nci_eok = eok(nci) if nci and e["재무기준"] == "연결" else None
+
+    price, cap = _naver_market_cap(stock)
+    cap_src = "네이버 시가총액(실시간)"
+    if not cap:
+        shares, rep = _issued_shares(corp)
+        if price and shares:
+            cap, cap_src = round(price * shares / 1e8, 1), f"현재가 × 발행주식수({rep}) — 이후 증자·병합은 빠졌을 수 있음"
+    if not cap:
+        return {"회사": name, "error": "시가총액을 가져오지 못했습니다(네이버 응답 없음)."}
+
+    m = ev_metrics(cap, debt_eok, cash_eok, nci_eok, e["EBITDA"], e["영업이익"])
+    flags = []
+    if e["EBITDA"] is None:
+        flags.append("감가상각비를 찾지 못해 EBITDA를 계산하지 못했습니다. EV/영업이익만 참고하세요.")
+    elif e["EBITDA"] <= 0:
+        flags.append("EBITDA가 0 이하라 EV/EBITDA가 의미 없습니다.")
+    if m["순차입금(억원)"] < 0:
+        flags.append(f"순현금 {abs(m['순차입금(억원)'])}억 원 — 현금이 빚보다 많아 EV가 시가총액보다 작습니다.")
+    elif m["순차입금(억원)"] > cap:
+        flags.append(f"순차입금이 시가총액의 {m['순차입금(억원)'] / cap:.1f}배입니다. 시가총액만 보면 실제보다 훨씬 싸 보입니다.")
+    nd = m["순차입금/EBITDA(배)"]
+    if nd is not None and nd > 4:
+        flags.append(f"순차입금/EBITDA {nd}배 — 4배를 넘으면 빚 부담이 큰 편입니다.")
+    if e["EBITDA"] and e["영업이익"] and e["EBITDA"] > 0 and e["영업이익"] < e["EBITDA"] * 0.3:
+        flags.append("EBITDA의 70% 이상이 감가상각비입니다. 설비 유지 투자(CAPEX)가 계속 들어가는지 함께 보세요.")
+    if any(isinstance(s, dict) and "주석" in str(s.get("출처", "")) for s in e["감가상각비 출처"]):
+        flags.append("감가상각비 일부를 보고서 주석에서 자동으로 읽었습니다. 근거 숫자를 확인하세요.")
+
+    return {
+        "회사": name,
+        "기준": {"EBITDA": e["기간"], "재무상태표": f"{yy}년 {REPORTS[q][1]} 말", "재무제표": e["재무기준"],
+               "시가총액": cap_src},
+        "금액(억원)": {"시가총액": cap, "이자부부채": debt_eok, "현금성자산": cash_eok,
+                    **({"비지배지분": nci_eok} if nci_eok else {}),
+                    "EBITDA": e["EBITDA"], "영업이익": e["영업이익"], "감가상각비": e["감가상각비"]},
+        "지표": m,
+        "눈여겨볼 점": flags or ["특별한 신호는 없습니다."],
+        "찾은 계정": {"이자부부채": {n: eok(v) for n, v in debt}, "현금성자산": {n: eok(v) for n, v in cash}},
+        "참고": ("EV = 시가총액 + 이자부부채(차입금·사채·전환사채" + ("·리스부채" if include_lease else "") + ") − 현금성자산"
+               "(현금및현금성자산·단기금융상품 등) + 비지배지분(연결일 때). 장기금융상품·투자주식은 현금에 넣지 않았습니다. "
+               "LTM = 직전 연간 + 올해 누적 − 작년 같은 기간 누적. 우선주 시가총액은 포함하지 않습니다. " + LEGAL),
+    }
+
+
 # ================================================================ 실행
 
 if __name__ == "__main__":
