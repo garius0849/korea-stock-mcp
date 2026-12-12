@@ -870,8 +870,6 @@ ACCOUNTS = {
     "재무현금흐름": (("CF",), ["ifrs-full_CashFlowsFromUsedInFinancingActivities"], ["재무활동현금흐름", "재무활동으로인한현금흐름"]),
     "유형자산취득": (("CF",), ["ifrs-full_PurchaseOfPropertyPlantAndEquipment"], ["유형자산의취득", "유형자산취득"]),
     "무형자산취득": (("CF",), ["ifrs-full_PurchaseOfIntangibleAssets"], ["무형자산의취득", "무형자산취득"]),
-    "감가상각비": (("CF",), ["ifrs-full_AdjustmentsForDepreciationExpense"], ["감가상각비"]),
-    "무형자산상각비": (("CF",), ["ifrs-full_AdjustmentsForAmortisationExpense"], ["무형자산상각비"]),
     "이자비용": (("CF", "IS", "CIS"), ["ifrs-full_AdjustmentsForFinanceCosts", "ifrs-full_InterestExpense"], ["이자비용"]),
     "이자지급": (("CF",), ["ifrs-full_InterestPaidClassifiedAsOperatingActivities",
                          "ifrs-full_InterestPaidClassifiedAsFinancingActivities"], ["이자의지급", "이자지급", "이자의지급액"]),
@@ -919,6 +917,105 @@ def pick_accounts(rows, columns):
     return out
 
 
+DA_IDS = {"ifrs-full_AdjustmentsForDepreciationExpense", "ifrs-full_AdjustmentsForAmortisationExpense",
+          "ifrs-full_AdjustmentsForDepreciationAndAmortisationExpense",
+          "ifrs-full_AdjustmentsForDepreciationOfRightofuseAssets"}
+DA_EXCLUDE = ("누계", "손상", "환입", "대손", "처분", "사채", "할인", "할증", "이연", "현재가치", "충당")
+
+
+def is_da_name(name):
+    """감가상각·상각비 계정명인지(대손상각비·사채할인발행차금상각 등은 제외)"""
+    n = _norm_acc(name)
+    return ("상각비" in n or n.endswith("감가상각")) and not any(x in n for x in DA_EXCLUDE) and len(n) <= 20
+
+
+def da_from_statements(rows, columns):
+    """현금흐름표 조정 항목에서 감가상각비 합계(기간별). 못 찾으면 None 목록과 빈 항목명"""
+    picked = {}
+    for r in rows:
+        if r.get("sj_div") != "CF":
+            continue
+        if r.get("account_id") in DA_IDS or is_da_name(r.get("account_nm")):
+            picked.setdefault(_norm_acc(r.get("account_nm")), r)
+    if not picked:
+        return [None] * len(columns), []
+    out = []
+    for c in columns:
+        vals = [_amount(r.get(c)) for r in picked.values()]
+        vals = [abs(v) for v in vals if v is not None]
+        out.append(sum(vals) if vals else None)
+    return out, list(picked)
+
+
+_UNIT = re.compile(r"단위\s*[:：]?\s*(백만원|천원|원)")
+_UNIT_MUL = {"원": 1, "천원": 1000, "백만원": 1000000}
+
+
+def da_from_notes(text, label):
+    """보고서 원문 주석에서 감가상각비(당기, 전기) 찾기. label: '연결'/'별도'.
+    현금흐름 주석의 '조정' 목록을 먼저, 없으면 '비용의 성격별 분류'를 씀. 반환 dict 또는 None"""
+    con = [m.start() for m in re.finditer(r"\d\s*\.\s*연결\s*재무제표\s*주석", text)]
+    sep = [m.start() for m in re.finditer(r"\d\s*\.\s*(?<!연결)재무제표\s*주석", text)]
+    sep = [i for i in sep if "연결" not in text[max(0, i - 4):i + 6]]
+    if label == "연결":
+        if not con:
+            return None
+        start = con[-1]
+        end = min([i for i in sep if i > start] or [len(text)])
+    else:
+        if sep:
+            start, end = sep[-1], len(text)
+        elif not con:  # 연결 자회사가 없는 회사: 주석이 하나뿐
+            m = list(re.finditer(r"재무제표\s*주석", text))
+            if not m:
+                return None
+            start, end = m[-1].start(), len(text)
+        else:
+            return None
+    sec = text[start:end]
+    cands = []
+    for m in re.finditer(r"(?:^|[|\n])\s*([^|\n]{2,30}?)\s*\|\s*([\-\(\)\d,]+)\s*\|\s*([\-\(\)\d,]*)", sec):
+        name = m.group(1)
+        if not is_da_name(name):
+            continue
+        cur, prev = _amount(m.group(2)), _amount(m.group(3))
+        if cur is None:
+            continue
+        back = sec[max(0, m.start() - 5000):m.start()]
+        adj, nat = back.rfind("조정"), back.rfind("성격별")
+        is_cf = adj >= 0 and "현금" in back[max(0, adj - 3000):]
+        pri = 2 if nat > adj else (1 if is_cf else 9)
+        unit = _UNIT.findall(sec[max(0, m.start() - 8000):m.start()])
+        mul = _UNIT_MUL[unit[-1]] if unit else None
+        cands.append({"pos": m.start(), "name": _norm_acc(name), "cur": cur, "prev": prev, "pri": pri, "mul": mul,
+                      "snip": re.sub(r"\s+", " ", sec[m.start():m.end()]).strip()[:120]})
+    cands = [c for c in cands if c["pri"] < 9 and c["mul"]]
+    if not cands:
+        return None
+    best = min(c["pri"] for c in cands)
+    first = min(c["pos"] for c in cands if c["pri"] == best)
+    group, seen = [], set()
+    for c in sorted(cands, key=lambda c: c["pos"]):
+        if c["pri"] == best and first <= c["pos"] <= first + 3000 and c["name"] not in seen:
+            seen.add(c["name"])
+            group.append(c)
+    cur = sum(abs(c["cur"]) * c["mul"] for c in group)
+    prev_vals = [abs(c["prev"]) * c["mul"] for c in group if c["prev"] is not None]
+    return {"당기": cur, "전기": sum(prev_vals) if len(prev_vals) == len(group) else None,
+            "항목": [c["name"] for c in group],
+            "출처": ("현금흐름 주석(조정)" if best == 1 else "비용의 성격별 분류 주석"),
+            "근거": [c["snip"] for c in group][:4]}
+
+
+def _report_doc(corp, year, q):
+    """해당 기간 정기보고서 원문 텍스트(정정본이 있으면 최신)"""
+    mm = {4: "12", 3: "09", 2: "06", 1: "03"}[q]
+    days = max(30, (date.today() - date(year, int(mm), 1)).days + 10)
+    docs = _list_disclosures(corp, min(days, 1500), ["사업보고서", "분기보고서", "반기보고서"], max_pages=10)
+    hit = next((d for d in docs if f"({year}.{mm})" in d["제목"]), None)
+    return _doc_text(hit["rcept_no"]) if hit else ""
+
+
 def _pct(a, b):
     return round(a / b * 100, 1) if a is not None and b not in (None, 0) else None
 
@@ -943,7 +1040,7 @@ def profitability_metrics(v, annualize=1.0, prev_equity=None, prev_assets=None):
         g("유형자산취득") is not None or g("무형자산취득") is not None) else None
     ocf = g("영업현금흐름")
     fcf = ocf - capex if ocf is not None and capex is not None else None
-    da = sum(abs(g(k)) for k in ("감가상각비", "무형자산상각비") if g(k) is not None) if g("감가상각비") is not None else None
+    da = g("_DA")
     ebitda = g("영업이익") + da if g("영업이익") is not None and da is not None else None
     interest = abs(g("이자비용")) if g("이자비용") else (abs(g("이자지급")) if g("이자지급") else None)
     return {
@@ -1100,6 +1197,25 @@ def _profitability(name, corp, year, quarter, order):
                 v.pop(k, None)
         vals.append(v)
 
+    da_note = None
+    da_vals, da_names = da_from_statements(rows, [c[1] for c in cols])
+    if any(x is not None for x in da_vals):
+        for i, x in enumerate(da_vals):
+            vals[i]["_DA"] = x
+        da_note = {"출처": "현금흐름표 조정 항목", "항목": da_names}
+    else:
+        try:
+            found = da_from_notes(_report_doc(corp, yy, q), label)
+        except Exception as ex:
+            found = None
+            da_note = {"출처": f"원문을 읽지 못함({ex})"}
+        if found:
+            vals[0]["_DA"] = found["당기"]
+            if len(vals) > 1 and found["전기"] is not None:
+                vals[1]["_DA"] = found["전기"]
+            da_note = {k: found[k] for k in ("출처", "항목", "근거")}
+            da_note["참고"] = "보고서 원문 주석에서 자동으로 읽은 값이라 근거를 확인하세요."
+
     periods = []
     for i, v in enumerate(vals):
         if not any(x is not None for x in v.values()):
@@ -1110,7 +1226,7 @@ def _profitability(name, corp, year, quarter, order):
         eok = lambda n: round(n / 1e8, 1) if n is not None else None
         money = {k: eok(v.get(k)) for k in ("매출액", "매출원가", "판관비", "영업이익", "당기순이익", "지배주주순이익",
                                             "영업현금흐름", "투자현금흐름", "재무현금흐름", "자산총계", "부채총계", "자본총계")}
-        money.update({"매출총이익": eok(mtr.pop("_매출총이익")), "EBITDA": eok(mtr.pop("_EBITDA")),
+        money.update({"감가상각비": eok(v.get("_DA")), "매출총이익": eok(mtr.pop("_매출총이익")), "EBITDA": eok(mtr.pop("_EBITDA")),
                       "CAPEX(유·무형자산 취득)": eok(mtr.pop("_CAPEX")), "FCF": eok(mtr.pop("_FCF")),
                       "이자비용(또는 이자지급)": eok(mtr.pop("_이자"))})
         periods.append({"기간": cols[i][2], "금액(억원)": {k: x for k, x in money.items() if x is not None},
@@ -1128,9 +1244,10 @@ def _profitability(name, corp, year, quarter, order):
         "기간별": periods,
         "눈여겨볼 점": flags,
         "못 찾은 항목": missing or None,
+        "감가상각비 출처": da_note or "현금흐름표와 주석에서 찾지 못함",
         "참고": ("ROE는 지배주주 순이익 ÷ 지배주주 자본(기초·기말 평균, 없으면 기말)입니다. "
                + ("분기 ROE·ROA는 누적 순이익을 연환산했습니다. " if q != 4 else "")
-               + "EBITDA는 현금흐름표에 감가상각비가 따로 나올 때만 계산됩니다(주석에만 있으면 빈칸). "
+               + "EBITDA = 영업이익 + 감가상각비(유형·무형·사용권자산). 감가상각비는 현금흐름표에서, 없으면 보고서 주석에서 찾습니다. "
                "이자보상배율은 이자비용, 없으면 현금흐름표의 이자지급액을 썼습니다. "
                "금융업(은행·증권·보험)은 매출 구조가 달라 일부 지표가 맞지 않습니다. " + LEGAL),
     }
