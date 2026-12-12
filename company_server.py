@@ -10,6 +10,7 @@
   5. estimate_issue_price    제3자배정 발행가 추정(증권발행공시규정 제5-18조 제2항 방식)
   6. get_cb_holders          임원·주요주주/대량보유 보고서로 CB 보유자와 회차 추정
   7. get_profitability       매출총이익·판관비·영업현금흐름·FCF 등으로 수익성과 이익의 질 평가
+  8. get_working_capital     매출채권·재고·선수금·매입채무 변동과 회수기간, 현금이 묶인 곳 분석
 """
 import io
 import json
@@ -1278,6 +1279,192 @@ def _profitability(name, corp, year, quarter, order):
                + "EBITDA = 영업이익 + 감가상각비(유형·무형·사용권자산). 감가상각비는 현금흐름표에서, 없으면 보고서 주석에서 찾습니다. "
                "이자보상배율은 이자비용, 없으면 현금흐름표의 이자지급액을 썼습니다. "
                "금융업(은행·증권·보험)은 매출 구조가 달라 일부 지표가 맞지 않습니다. " + LEGAL),
+    }
+
+
+# ================================================================ 8. 운전자본 분석
+
+# (항목, 영업자산=+1 / 영업부채=-1, 표준ID, 계정명). 위에서부터 찾고, '및기타'가 붙은 합산 계정을 찾으면 같은 그룹의 개별 기타 항목은 건너뜀
+WC_ITEMS = [
+    ("매출채권", 1, ["ifrs-full_TradeAndOtherCurrentReceivables", "ifrs-full_CurrentTradeReceivables",
+                    "dart_ShortTermTradeReceivable"],
+     ["매출채권및기타채권", "매출채권및기타유동채권", "매출채권", "단기매출채권", "매출채권및기타수취채권"]),
+    ("미수금·기타채권", 1, [], ["미수금", "기타채권", "기타유동채권", "단기미수금", "기타수취채권"]),
+    ("계약자산", 1, ["ifrs-full_CurrentContractAssets"], ["계약자산", "유동계약자산"]),
+    ("재고자산", 1, ["ifrs-full_Inventories"], ["재고자산"]),
+    ("선급금·선급비용", 1, [], ["선급금", "선급비용"]),
+    ("매입채무", -1, ["ifrs-full_TradeAndOtherCurrentPayables", "ifrs-full_TradeAndOtherCurrentPayablesToTradeSuppliers"],
+     ["매입채무및기타채무", "매입채무및기타유동채무", "매입채무", "단기매입채무", "매입채무및기타지급채무"]),
+    ("미지급금·기타채무", -1, [], ["미지급금", "기타채무", "기타유동채무", "미지급비용", "단기미지급금"]),
+    ("선수금·계약부채", -1, ["ifrs-full_CurrentContractLiabilities"], ["계약부채", "유동계약부채", "선수금", "선수수익"]),
+]
+PERIOD_DAYS = {1: 90, 2: 181, 3: 273, 4: 365}
+
+
+def pick_wc(rows, columns):
+    """재무상태표에서 운전자본 항목 금액 {항목: ([기간별 금액], 계정명)}"""
+    bs = [r for r in rows if r.get("sj_div") == "BS"]
+    out, combined = {}, set()
+    for key, sign, ids, names in WC_ITEMS:
+        if key == "미수금·기타채권" and "receivable_other" in combined:
+            continue
+        if key == "미지급금·기타채무" and "payable_other" in combined:
+            continue
+        found = []
+        row = next((r for i in ids for r in bs if r.get("account_id") == i), None)
+        if row is not None:
+            found = [row]
+        else:
+            nn = [_norm_acc(n) for n in names]
+            # 선급금·선수금처럼 여러 계정을 합치는 항목은 이름이 맞는 행을 모두 더함
+            multi = key in ("선급금·선급비용", "선수금·계약부채", "미수금·기타채권", "미지급금·기타채무")
+            seen = set()
+            for n in nn:
+                for r in bs:
+                    rn = _norm_acc(r.get("account_nm"))
+                    if rn == n and rn not in seen:
+                        found.append(r)
+                        seen.add(rn)
+                        break
+                if found and not multi:
+                    break
+        if not found:
+            continue
+        label_names = [_norm_acc(r.get("account_nm")) for r in found]
+        if key == "매출채권" and any("기타" in n for n in label_names):
+            combined.add("receivable_other")
+        if key == "매입채무" and any("기타" in n for n in label_names):
+            combined.add("payable_other")
+        vals = []
+        for c in columns:
+            xs = [_amount(r.get(c)) for r in found]
+            xs = [x for x in xs if x is not None]
+            vals.append(sum(xs) if xs else None)
+        out[key] = (vals, sign, "+".join(label_names))
+    return out
+
+
+def wc_metrics(bal, sales, cogs, days):
+    """한 시점 잔액(원)과 기간 매출·매출원가로 회수·회전 일수와 순운전자본"""
+    g = lambda k: bal.get(k)
+    rec = sum(v for k, v in bal.items() if k in ("매출채권", "계약자산") and v is not None) or None
+    inv = g("재고자산")
+    pay = g("매입채무")
+    adv = g("선수금·계약부채")
+    base_cost = cogs if cogs and cogs > sales * 0.05 else None  # 원가가 거의 없는 회사는 매입·재고 일수 의미 없음
+    dso = round(rec / sales * days, 1) if rec is not None and sales else None
+    dio = round(inv / base_cost * days, 1) if inv is not None and base_cost else None
+    dpo = round(pay / base_cost * days, 1) if pay is not None and base_cost else None
+    ccc = round((dso or 0) + (dio or 0) - (dpo or 0), 1) if dso is not None and (dio is not None or dpo is not None) else None
+    nwc = sum(v * dict((k, s) for k, s in bal.get("_sign", {}).items()).get(k, 0)
+              for k, v in bal.items() if k != "_sign" and v is not None)
+    return {"매출채권 회수일수(일)": dso, "재고 보유일수(일)": dio, "매입채무 지급일수(일)": dpo,
+            "현금전환주기(일)": ccc,
+            "선수금÷매출(%)": round(adv / sales * 100, 1) if adv is not None and sales else None,
+            "_순운전자본": nwc}
+
+
+@mcp.tool()
+def get_working_capital(company: str, year: int = 0, quarter: int = 4, fs: str = "자동") -> dict:
+    """운전자본 분석: 매출채권·미수금·계약자산·재고·선급금(영업자산)과 매입채무·미지급금·선수금·계약부채(영업부채)의
+    기간별 잔액과 변동, 매출채권 회수일수·재고일수·매입채무 지급일수·현금전환주기, 순운전자본 증감을 계산하고,
+    'EBITDA − 영업현금흐름' 차이 중 얼마가 운전자본에 묶였는지 보여줍니다.
+    quarter: 4=연간(3개년), 3·2·1=해당 분기 말 vs 직전 연도 말. fs: 자동 | 연결 | 별도. 금액 단위 억 원."""
+    name, corp, _ = _find(company)
+    if not corp:
+        return _not_found(company)
+    f = {"cfs": "연결", "ofs": "별도", "auto": "자동", "개별": "별도"}.get((fs or "자동").strip().lower(), (fs or "자동").strip())
+    order = FS_OPTIONS.get(f, FS_OPTIONS["자동"])
+    q = quarter if quarter in REPORTS else 4
+    rows, label, yy = None, None, None
+    for y in ([year] if year else [date.today().year, date.today().year - 1, date.today().year - 2]):
+        rows, label = _full_fs(corp, y, q, order)
+        if rows:
+            yy = y
+            break
+    if not rows:
+        return {"회사": name, "error": f"{REPORTS[q][1]} 전체 재무제표를 찾지 못했습니다. year·quarter·fs를 바꿔 보세요."}
+
+    if q == 4:
+        bs_cols = ["thstrm_amount", "frmtrm_amount", "bfefrmtrm_amount"]
+        names = [f"{yy}년 말", f"{yy - 1}년 말", f"{yy - 2}년 말"]
+        flow_cols = ["thstrm_amount", "frmtrm_amount", "bfefrmtrm_amount"]
+    else:
+        bs_cols = ["thstrm_amount", "frmtrm_amount"]
+        names = [f"{yy}년 {REPORTS[q][1]} 말", f"{yy - 1}년 말"]
+        flow_cols = ["thstrm_amount" if q == 1 else "thstrm_add_amount"]
+    wc = pick_wc(rows, bs_cols)
+    if not wc:
+        return {"회사": name, "error": "재무상태표에서 운전자본 항목을 찾지 못했습니다."}
+    fl = pick_accounts(rows, flow_cols)
+    cfv = pick_accounts(rows, ["thstrm_amount", "frmtrm_amount", "bfefrmtrm_amount"][:len(flow_cols)])
+    val = lambda k, i: (fl.get(k, [None] * 3)[i] if fl.get(k, [None] * 3)[i] is not None
+                        else cfv.get(k, [None] * 3)[i]) if i < len(flow_cols) else None
+    days = PERIOD_DAYS[q]
+    eok = lambda n: round(n / 1e8, 1) if n is not None else None
+
+    snaps = []
+    for i, nm in enumerate(names):
+        bal = {k: v[0][i] for k, v in wc.items() if i < len(v[0])}
+        if not any(x is not None for x in bal.values()):
+            continue
+        bal["_sign"] = {k: v[1] for k, v in wc.items()}
+        sales, cogs = val("매출액", i), val("매출원가", i)
+        m = wc_metrics(bal, sales, abs(cogs) if cogs else None, days) if sales else {"_순운전자본": wc_metrics(bal, 1, None, days)["_순운전자본"]}
+        snaps.append({"시점": nm, "잔액(억원)": {k: eok(x) for k, x in bal.items() if k != "_sign" and x is not None},
+                      "순운전자본(억원)": eok(m.pop("_순운전자본")),
+                      **({"지표(해당 기간 매출 기준)": m} if sales else {})})
+
+    # 기간 중 변동 = 최신 시점 - 직전 시점 (영업자산 증가·영업부채 감소 = 현금 묶임)
+    changes, bridge = [], None
+    if len(snaps) >= 2:
+        a, b = snaps[0]["잔액(억원)"], snaps[1]["잔액(억원)"]
+        for k in a:
+            if k in b and a[k] is not None and b[k] is not None:
+                d = round(a[k] - b[k], 1)
+                sign = wc[k][1]
+                if d:
+                    changes.append({"항목": k, "변동(억원)": d,
+                                    "현금 영향(억원)": round(-d * sign, 1),
+                                    "해석": ("현금 묶임" if -d * sign < 0 else "현금 유입")})
+        changes.sort(key=lambda c: c["현금 영향(억원)"])
+        d_nwc = (snaps[0]["순운전자본(억원)"] or 0) - (snaps[1]["순운전자본(억원)"] or 0)
+        op, ocf = val("영업이익", 0), val("영업현금흐름", 0)
+        bridge = {"기간": f"{snaps[1]['시점']} → {snaps[0]['시점']}",
+                  "순운전자본 증가(억원)": round(d_nwc, 1),
+                  "운전자본이 영업현금흐름에 준 영향(억원)": round(-d_nwc, 1),
+                  "영업이익(억원)": eok(op), "영업현금흐름(억원)": eok(ocf)}
+        if op is not None and ocf is not None:
+            gap = eok(op) - eok(ocf)
+            bridge["영업이익 − 영업현금흐름(억원)"] = round(gap, 1)
+            if gap > 0:
+                bridge["차이 중 운전자본으로 설명되는 비율(%)"] = round(min(max(d_nwc, 0) / gap * 100, 100), 0)
+
+    flags = []
+    if bridge and bridge["순운전자본 증가(억원)"] > 0 and (bridge.get("차이 중 운전자본으로 설명되는 비율(%)") or 0) >= 50:
+        pct = bridge["차이 중 운전자본으로 설명되는 비율(%)"]
+        flags.append("영업이익보다 현금이 적게 들어온 차이는 운전자본 증가만으로 모두 설명됩니다." if pct >= 100 else
+                     f"영업이익보다 현금이 적게 들어온 차이의 {pct:.0f}%가 운전자본 증가 때문입니다.")
+    for c in changes[:3]:
+        if c["현금 영향(억원)"] < 0:
+            flags.append(f"{c['항목']} {'증가' if c['변동(억원)'] > 0 else '감소'}로 현금 {abs(c['현금 영향(억원)'])}억 원이 묶였습니다.")
+    if len(snaps) >= 2 and "지표(해당 기간 매출 기준)" in snaps[0] and "지표(해당 기간 매출 기준)" in snaps[1] and q == 4:
+        d0 = snaps[0]["지표(해당 기간 매출 기준)"]["매출채권 회수일수(일)"]
+        d1 = snaps[1]["지표(해당 기간 매출 기준)"]["매출채권 회수일수(일)"]
+        if d0 and d1 and d0 > d1 * 1.3:
+            flags.append(f"매출채권 회수일수가 {d1}일 → {d0}일로 길어졌습니다(외상 회수가 느려짐).")
+    return {
+        "회사": name,
+        "기준": f"{yy}년 {REPORTS[q][1]} ({label}재무제표)",
+        "시점별": snaps,
+        "변동 내역(현금이 묶인 순)": changes or None,
+        "영업현금흐름 연결": bridge,
+        "눈여겨볼 점": flags or ["운전자본에서 특별한 신호는 없습니다."],
+        "찾은 계정": {k: v[2] for k, v in wc.items()},
+        "참고": ("순운전자본 = 영업자산(매출채권·미수금·계약자산·재고·선급금) − 영업부채(매입채무·미지급금·선수금·계약부채). "
+               "순운전자본이 늘면 그만큼 현금이 영업에 묶입니다. 일수는 기말 잔액 ÷ 해당 기간 매출(또는 원가) × 기간 일수"
+               + ("(분기는 누적 기간 일수)" if q != 4 else "") + "로 계산했고, 원가가 매출의 5% 미만이면 재고·매입 일수는 생략합니다. "
+               "재무상태표 계정 기준이라 '기타채권' 등에 비영업 항목이 섞일 수 있고, 인수·매각한 자회사 잔액도 변동에 포함됩니다. " + LEGAL),
     }
 
 
