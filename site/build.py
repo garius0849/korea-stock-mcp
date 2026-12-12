@@ -627,6 +627,8 @@ shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
 home(); market(); method(); finder()
 for i, s in enumerate(S): stock(i, s)
 open(f"{OUT}/.nojekyll", "w").write("")
+if VER.get("google_file"):  # 구글 Search Console 소유 확인 파일 (지우면 확인이 풀림)
+    open(f"{OUT}/{VER['google_file']}", "w").write(f"google-site-verification: {VER['google_file']}")
 open(f"{OUT}/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n")
 urls = ["", "finder.html", "market.html", "method.html"] + [f"stocks/{s['code']}.html" for s in S]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{BASE}{u}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for u in urls) + "</urlset>\n"
