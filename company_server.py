@@ -42,9 +42,31 @@ def _http(url, params=None, timeout=20, headers=None):
         return r.read()
 
 
+def _key():
+    """DART 인증키. 복사하다 섞인 공백·따옴표·줄바꿈은 제거"""
+    k = os.environ.get("DART_API_KEY", "").strip().strip("'\"").strip()
+    if not k:
+        raise RuntimeError("Render 환경변수 DART_API_KEY가 비어 있습니다.")
+    return k
+
+
+def _dart_error(raw):
+    """DART가 zip 대신 보낸 오류 응답을 읽기 쉬운 문장으로"""
+    txt = raw[:500].decode("utf-8", "ignore")
+    code = re.search(r"<status>(\d+)</status>|\"status\"\s*:\s*\"(\d+)\"", txt)
+    msg = re.search(r"<message>([^<]+)</message>|\"message\"\s*:\s*\"([^\"]+)\"", txt)
+    c = next((g for g in (code.groups() if code else ()) if g), "?")
+    m = next((g for g in (msg.groups() if msg else ()) if g), txt.strip()[:200])
+    hint = {"010": "등록되지 않은 인증키입니다. Render의 DART_API_KEY 값을 다시 확인하세요.",
+            "011": "사용할 수 없는 인증키입니다.", "012": "접근할 수 없는 IP입니다.",
+            "020": "DART 하루 요청 한도를 넘었습니다. 내일 다시 시도하세요.",
+            "800": "DART 시스템 점검 중입니다.", "901": "인증키 기간이 만료됐습니다."}.get(c, "")
+    return f"DART 오류 {c}: {m} {hint}".strip()
+
+
 def _dart(path, **params):
     """OpenDART JSON 호출. 데이터 없으면 None"""
-    params["crtfc_key"] = os.environ["DART_API_KEY"]
+    params["crtfc_key"] = _key()
     data = json.loads(_http(f"{DART}/{path}", params))
     if data.get("status") != "000":
         return None
@@ -58,7 +80,9 @@ def _corps():
     """상장사 목록 [(회사명, corp_code, 종목코드)] — 첫 호출 때 한 번만 내려받음"""
     global _CORPS
     if _CORPS is None:
-        raw = _http(f"{DART}/corpCode.xml", {"crtfc_key": os.environ["DART_API_KEY"]}, timeout=60)
+        raw = _http(f"{DART}/corpCode.xml", {"crtfc_key": _key()}, timeout=60)
+        if not raw.startswith(b"PK"):
+            raise RuntimeError(_dart_error(raw))
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             root = ET.fromstring(z.read(z.namelist()[0]))
         _CORPS = [
@@ -146,7 +170,7 @@ def _list_disclosures(corp, days, title_has=None, max_pages=5):
 def _doc_text(rcept_no):
     """공시 원문 전체 텍스트(표는 ' | '로 구분)"""
     rn = re.sub(r"\D", "", rcept_no)
-    raw = _http(f"{DART}/document.xml", {"crtfc_key": os.environ["DART_API_KEY"], "rcept_no": rn}, timeout=60)
+    raw = _http(f"{DART}/document.xml", {"crtfc_key": _key(), "rcept_no": rn}, timeout=60)
     if not raw.startswith(b"PK"):
         return ""
     texts = []
