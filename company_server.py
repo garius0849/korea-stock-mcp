@@ -963,24 +963,28 @@ def da_from_notes(text, label):
     DA_DIAG.clear()
     DA_DIAG.update({"본문 길이": len(text), "연결 주석 제목": len(con), "별도 주석 제목": len(sep),
                     "상각비 언급": len(re.findall(r"상각비", text))})
-    if label == "연결":
-        if not con:
-            return None
-        start = con[-1]
-        end = min([i for i in sep if i > start] or [len(text)])
-    else:
-        if sep:
-            start, end = sep[-1], len(text)
-        elif not con:  # 연결 자회사가 없는 회사: 주석이 하나뿐
-            m = list(re.finditer(r"재무제표\s*주석", text))
-            if not m:
-                return None
-            start, end = m[-1].start(), len(text)
-        else:
-            return None
+    heads = sorted([(i, "연결") for i in con] + [(i, "별도") for i in sep])
+
+    def longest(kind):
+        best = None
+        for k, (i, h) in enumerate(heads):
+            if h != kind:
+                continue
+            j = heads[k + 1][0] if k + 1 < len(heads) else len(text)
+            if best is None or j - i > best[1] - best[0]:
+                best = (i, j)
+        return best
+
+    rng = longest(label)
+    if rng is None and label == "별도" and not con:  # 자회사 없는 회사: 주석이 하나뿐
+        m = list(re.finditer(r"재무제표\s*주석", text))
+        rng = (m[-1].start(), len(text)) if m else None
+    if rng is None:
+        return None
+    start, end = rng
     sec = text[start:end]
     cands = []
-    for m in re.finditer(r"(?:^|[|\n])\s*([^|\n]{2,30}?)\s*\|\s*([\-\(\)\d,]+)\s*\|\s*([\-\(\)\d,]*)", sec):
+    for m in re.finditer(r"(?:^|[|\n])\s*([^|\n]{2,30}?)\s*\|\s*(?:\|\s*)?([\-\(\)\d,]+)\s*\|\s*([\-\(\)\d,]*)", sec):
         name = m.group(1)
         if not is_da_name(name):
             continue
@@ -996,6 +1000,8 @@ def da_from_notes(text, label):
         cands.append({"pos": m.start(), "name": _norm_acc(name), "cur": cur, "prev": prev, "pri": pri, "mul": mul,
                       "snip": re.sub(r"\s+", " ", sec[m.start():m.end()]).strip()[:120]})
     DA_DIAG.update({"구간 길이": len(sec), "후보 행": len(cands),
+                    "구간 안 상각비 주변": [re.sub(r"\s+", " ", sec[max(0, m.start() - 40):m.start() + 60])
+                                       for m in list(re.finditer(r"상각비", sec))[:5]],
                     "후보 예시": [(c["snip"][:60], c["pri"], bool(c["mul"])) for c in cands[:4]]})
     cands = [c for c in cands if c["pri"] < 9 and c["mul"]]
     if not cands:
