@@ -1471,7 +1471,7 @@ def get_working_capital(company: str, year: int = 0, quarter: int = 4, fs: str =
 # ================================================================ 9. EV/EBITDA (기업가치 대비 현금 창출력)
 
 # 이자부부채: 이름에 이 말이 들어가면 차입성 부채로 봄
-DEBT_WORDS = ("차입금", "사채", "리스부채", "유동성장기부채")
+DEBT_WORDS = ("차입금", "차입부채", "사채", "리스부채", "유동성장기부채")
 # 이런 말이 들어가면 제외(미지급이자·사채할인발행차금·전환권조정·파생상품 등)
 DEBT_EXCLUDE = ("이자", "미지급", "파생", "할인", "할증", "조정", "충당", "손실", "상환권", "전환권", "보증",
                 "대여", "선급", "미수", "수익", "자산")
@@ -1515,6 +1515,23 @@ def pick_net_debt(rows, column="thstrm_amount", include_lease=True):
     nci = next((_amount(r.get(column)) for r in bs
                 if r.get("account_id") in NCI_IDS or _norm_acc(r.get("account_nm")) in NCI_NAMES), None)
     return debt, cash, nci
+
+
+def liability_accounts(rows, column="thstrm_amount"):
+    """점검용: 재무상태표에서 부채 관련 계정명과 금액(원). 이자부부채를 못 찾았을 때 보여줌"""
+    out, seen = [], set()
+    for r in rows:
+        if r.get("sj_div") != "BS":
+            continue
+        n = _norm_acc(r.get("account_nm"))
+        if n in seen or n in ("부채총계", "유동부채", "비유동부채", "부채와자본총계", "자본과부채총계"):
+            continue
+        if any(w in n for w in ("부채", "차입", "사채", "채무")) or "Liabilit" in (r.get("account_id") or ""):
+            v = _amount(r.get(column))
+            if v:
+                seen.add(n)
+                out.append((n, r.get("account_id"), v))
+    return out
 
 
 def _naver_market_cap(stock):
@@ -1633,6 +1650,11 @@ def get_ev_ebitda(company: str, fs: str = "자동", include_lease: bool = True) 
         flags.append("EBITDA의 70% 이상이 감가상각비입니다. 설비 유지 투자(CAPEX)가 계속 들어가는지 함께 보세요.")
     if any(isinstance(s, dict) and "주석" in str(s.get("출처", "")) for s in e["감가상각비 출처"]):
         flags.append("감가상각비 일부를 보고서 주석에서 자동으로 읽었습니다. 근거 숫자를 확인하세요.")
+    diag = None
+    if not debt:
+        flags.insert(0, "이자부부채 계정을 하나도 찾지 못했습니다. 차입금이 정말 없는지 '부채 계정(점검용)'을 확인하세요. "
+                        "차입금이 있다면 EV가 실제보다 작게 계산된 것입니다.")
+        diag = {f"{n} [{i or '-'}]": eok(v) for n, i, v in liability_accounts(rows)}
 
     return {
         "회사": name,
@@ -1644,6 +1666,7 @@ def get_ev_ebitda(company: str, fs: str = "자동", include_lease: bool = True) 
         "지표": m,
         "눈여겨볼 점": flags or ["특별한 신호는 없습니다."],
         "찾은 계정": {"이자부부채": {n: eok(v) for n, v in debt}, "현금성자산": {n: eok(v) for n, v in cash}},
+        **({"부채 계정(점검용)": diag} if diag is not None else {}),
         "참고": ("EV = 시가총액 + 이자부부채(차입금·사채·전환사채" + ("·리스부채" if include_lease else "") + ") − 현금성자산"
                "(현금및현금성자산·단기금융상품 등) + 비지배지분(연결일 때). 장기금융상품·투자주식은 현금에 넣지 않았습니다. "
                "LTM = 직전 연간 + 올해 누적 − 작년 같은 기간 누적. 우선주 시가총액은 포함하지 않습니다. " + LEGAL),
