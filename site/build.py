@@ -69,6 +69,7 @@ def head(title, desc, path, depth=0):
 <meta property="og:title" content="{E(full)}">
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{BASE}{path}">
+<meta property="og:site_name" content="{E(SITE)}">
 <meta name="theme-color" content="#0b2b22">
 {ver}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2300a86b'/%3E%3C/svg%3E">
@@ -250,7 +251,7 @@ def home():
             f'<td class="num c-roe" data-l="영업ROE">{f1(s["roe"])}%</td>'
             f'<td class="num c-score" data-l="점수"><span class="meter"><i style="width:{s["score"]:.0f}%"></i></span>{f1(s["score"])}</td>'
             f'<td class="l fl" data-l="점검할 신호">{fl}</td></tr>')
-    desc = f"코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
+    desc = f"소형주 레이더 — 코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
     h = head(SITE, desc, "")
     h += nav("home")
     h += f'''<main>
