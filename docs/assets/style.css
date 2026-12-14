@@ -81,7 +81,7 @@ h3{font-weight:600}
 .figs div+div{padding-left:14px;border-left:1px solid var(--line)}
 .figs b{display:block;font-family:var(--serif);font-size:clamp(28px,3.4vw,40px);font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 .figs span{display:block;font-size:13px;color:var(--mut);line-height:1.45;margin-top:4px}
-@media(max-width:640px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs div:nth-child(3){padding-left:0;border-left:0}.figs div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:1100px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs div:nth-child(3){padding-left:0;border-left:0}.figs div:nth-child(n+3){border-top:1px solid var(--line)}}
 /* 장부 낱장 */
 .panel{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:22px 22px 14px;position:relative;box-shadow:0 1px 0 var(--line),0 3px 0 -1px var(--card),0 4px 0 -1px var(--line)}
 .panel h3{font-family:var(--serif);font-size:19px;font-weight:700}
@@ -183,8 +183,8 @@ td.fl .ok{font-size:13px}
 .card p{margin:0;color:var(--mut);font-size:15px}
 .big{font-family:var(--serif);font-size:clamp(30px,4vw,42px);font-weight:700;line-height:1.15;color:var(--ink)}
 .card p.big{color:var(--ink);margin-bottom:2px}
-.cards .card:not(.ok-card){border-top-color:var(--warn)}
-.cards .card:not(.ok-card) .big{color:var(--warn)}
+.cards .card:has(.waffle):not(.ok-card){border-top-color:var(--warn)}
+.cards .card:has(.waffle):not(.ok-card) .big{color:var(--warn)}
 .note{font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:16px;margin-top:28px}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:4px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:700;font-size:15px;border:1px solid var(--ink)}
 .btn:hover{background:var(--em)}
