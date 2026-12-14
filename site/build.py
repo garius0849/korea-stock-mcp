@@ -47,7 +47,7 @@ def f1(n): return f"{n:,.1f}"
 def f2(n): return f"{n:,.2f}"
 def mk(m): return "코스피" if m == "KOSPI" else "코스닥"
 
-FONT = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">'
+FONT = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">'
 
 def head(title, desc, path, depth=0):
     pre = "../" * depth
@@ -70,10 +70,10 @@ def head(title, desc, path, depth=0):
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{BASE}{path}">
 <meta property="og:site_name" content="{E(SITE)}">
-<meta name="theme-color" content="#0b2b22">
+<meta name="theme-color" content="#1240e0">
 <meta name="format-detection" content="telephone=no">
 {ver}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2300a86b'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' rx='1' fill='%231240e0'/%3E%3C/svg%3E">
 {FONT}
 <link rel="stylesheet" href="{pre}assets/style.css">
 <script>document.documentElement.classList.add('js')</script>
