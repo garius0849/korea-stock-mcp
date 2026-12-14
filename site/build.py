@@ -461,6 +461,15 @@ def stock(i, s):
 </div></section>
 
 <section class="band"><div class="wrap">
+<p class="fd-note ins-live" id="ins" data-api="{API_BASE}" data-code="{s["code"]}">여기부터 다섯 묶음은 열 때마다 서버에서 새로 계산합니다. 무료 서버라 처음엔 1분쯤 걸릴 수 있어요.</p>
+<div data-ins="position"></div>
+</div></section>
+<section class="band alt"><div class="wrap" data-ins="peers"></div></section>
+<section class="band"><div class="wrap" data-ins="trend"></div></section>
+<section class="band alt"><div class="wrap" data-ins="anomaly"></div></section>
+<section class="band"><div class="wrap" data-ins="pstats"></div></section>
+
+<section class="band alt"><div class="wrap">
 <h2>3년 재무 요약</h2>
 <p class="lead">단위 억 원. 금융감독원 DART 사업보고서 {fsn}재무제표 기준입니다.</p>
 <div class="tbl"><table>
@@ -472,8 +481,9 @@ def stock(i, s):
 </div>
 </div></section>
 
-<section class="band alt"><div class="wrap"><nav aria-label="이전·다음 종목">{pg}</nav></div></section>
+<section class="band"><div class="wrap"><nav aria-label="이전·다음 종목">{pg}</nav></div></section>
 </main>
+<script src="../assets/insight.js" defer></script>
 '''
     h += foot(1)
     open(f"{OUT}/stocks/{s['code']}.html", "w", encoding="utf-8").write(h)
@@ -639,6 +649,7 @@ def finder():
 
 <div id="v-detail" hidden></div>
 </main>
+<script src="assets/insight.js" defer></script>
 <script src="assets/finder.js" defer></script>
 '''
     h += foot()
@@ -650,6 +661,7 @@ os.makedirs(f"{OUT}/assets", exist_ok=True)
 shutil.copy(os.path.join(HERE, "style.css"), f"{OUT}/assets/style.css")
 shutil.copy(os.path.join(HERE, "app.js"), f"{OUT}/assets/app.js")
 shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
+shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
 home(); market(); method(); finder()
 for i, s in enumerate(S): stock(i, s)
 open(f"{OUT}/.nojekyll", "w").write("")

@@ -227,16 +227,22 @@
     v.innerHTML =
       '<section class="hero fd-dh"><div class="wrap">' + back + '<div id="dhead">' + skel(2) + '</div></div></section>' +
       '<section class="band"><div class="wrap"><div class="fd-ch"><h2>주가</h2><div class="seg sm" id="per"></div></div><div id="px">' + skel(3) + '</div></div></section>' +
-      '<section class="band alt"><div class="wrap"><h2>최근 5년 실적과 현금</h2><p class="lead" id="finb">DART 사업보고서 기준, 단위 억 원</p><div id="fin">' + skel(4) + '</div></div></section>' +
-      '<section class="band"><div class="wrap"><h2>전환사채·유상증자·희석</h2><p class="lead">미전환 CB가 모두 주식으로 바뀌면 주식 수가 얼마나 늘어나는지, 최근 3년 자금조달 공시가 언제 있었는지 봅니다.</p><div id="cap">' + skel(4) + '</div></div></section>' +
-      '<section class="band alt"><div class="wrap"><h2>대주주 지분과 최근 공시</h2><div id="hold">' + skel(4) + '</div></div></section>' +
-      '<section class="band"><div class="wrap"><p class="note">DART·네이버 금융 데이터를 자동으로 읽어 만든 화면이라 틀린 값이 있을 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다. <a href="https://finance.naver.com/item/main.naver?code=' + code + '" rel="noopener">네이버 금융</a> · <a href="https://dart.fss.or.kr/dsab007/main.do" rel="noopener">DART 공시 검색</a></p></div></section>';
+      '<section class="band alt"><div class="wrap" data-ins="pstats"></div></section>' +
+      '<section class="band"><div class="wrap"><h2>최근 5년 실적과 현금</h2><p class="lead" id="finb">DART 사업보고서 기준, 단위 억 원</p><div id="fin">' + skel(4) + '</div></div></section>' +
+      '<section class="band alt"><div class="wrap" data-ins="trend"></div></section>' +
+      '<section class="band"><div class="wrap" data-ins="anomaly"></div></section>' +
+      '<section class="band alt"><div class="wrap" data-ins="position"></div></section>' +
+      '<section class="band"><div class="wrap" data-ins="peers"></div></section>' +
+      '<section class="band alt"><div class="wrap"><h2>전환사채·유상증자·희석</h2><p class="lead">미전환 CB가 모두 주식으로 바뀌면 주식 수가 얼마나 늘어나는지, 최근 3년 자금조달 공시가 언제 있었는지 봅니다.</p><div id="cap">' + skel(4) + '</div></div></section>' +
+      '<section class="band"><div class="wrap"><h2>대주주 지분과 최근 공시</h2><div id="hold">' + skel(4) + '</div></div></section>' +
+      '<section class="band alt"><div class="wrap"><p class="note">DART·네이버 금융 데이터를 자동으로 읽어 만든 화면이라 틀린 값이 있을 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다. <a href="https://finance.naver.com/item/main.naver?code=' + code + '" rel="noopener">네이버 금융</a> · <a href="https://dart.fss.or.kr/dsab007/main.do" rel="noopener">DART 공시 검색</a></p></div></section>';
     var b = $('#back'); if (b) b.onclick = function (e) { e.preventDefault(); history.back(); };
     load1('summary', code, '#dhead', renderHead, function (s) { return s > 4 ? waitMsg(s) : ''; });
     load1('price', code, '#px', renderPrice);
     load1('fin', code, '#fin', renderFin);
     load1('capital', code, '#cap', renderCapital);
     load1('holders', code, '#hold', renderHolders);
+    if (window.KSInsight) window.KSInsight.mount(v, code, API); // 깊이 보기(insight.js)
   }
   function load1(kind, code, sel, fn, slowMsg) {
     var box = $(sel);
