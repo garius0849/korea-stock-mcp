@@ -250,7 +250,7 @@
     }
     var big = (d['큰 가격 변동일(상위 10)'] || []).slice(0, 5);
     if (big.length) html += '<h3 class="fd-h3">평소와 크게 다른 날 ' + big.length + '곳</h3><ul class="tl-list days">' + big.map(function (b) {
-      var c = num(b['등락률(%)']); return '<li><i class="' + (c < 0 ? 'k1' : 'k0') + '"></i><span class="num">' + ymd(b['날짜']) + '</span><span><b class="num ' + (c < 0 ? 'dn' : 'up') + '">' + sg(c, 1) + '%</b> <small>' + (b['거래량 배수(직전 20일 중앙값 대비)'] ? '거래량 평소의 ' + fmt(b['거래량 배수(직전 20일 중앙값 대비)'], 1) + '배' : '') + '</small></span></li>';
+      var c = num(b['등락률(%)']); return '<li><i class="' + (c < 0 ? 'kd' : 'ku') + '"></i><span class="num">' + ymd(b['날짜']) + '</span><span><b class="num ' + (c < 0 ? 'dn' : 'up') + '">' + sg(c, 1) + '%</b> <small>' + (b['거래량 배수(직전 20일 중앙값 대비)'] ? '거래량 평소의 ' + fmt(b['거래량 배수(직전 20일 중앙값 대비)'], 1) + '배' : '') + '</small></span></li>';
     }).join('') + '</ul><p class="ok">이런 날은 공시와 날짜를 맞춰 보세요.</p>';
     var chk = (d['데이터 점검'] || []).filter(function (x) { return x !== '이상 없음'; });
     if (chk.length) html += '<ul class="list">' + chk.map(function (x) { return '<li class="w">' + esc(x) + '</li>'; }).join('') + '</ul>';

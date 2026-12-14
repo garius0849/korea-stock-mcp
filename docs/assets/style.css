@@ -652,3 +652,5 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .mab.in .ma-t i{transition:transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*90ms)}
 .tl-list.days li{grid-template-columns:10px 6.4em minmax(0,1fr)}
 .ins-live{margin-bottom:18px;padding:8px 12px;border-left:3px solid var(--hl);background:var(--card)}
+.trc .gb.mneg{fill-opacity:1}
+.tl-list.days i.ku{background:#d63a2f}.tl-list.days i.kd{background:#2456b8}
