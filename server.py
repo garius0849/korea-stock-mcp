@@ -1,8 +1,8 @@
-"""한국은행 ECOS 경제지표 + 저평가 종목 순위 MCP 서버 (Render 배포용)
+"""KOSIS(국가통계포털) 경제지표 + 저평가 종목 순위 MCP 서버 (Render 배포용)
 
 환경변수
-  ECOS_API_KEY  한국은행 ECOS 인증키 (경제지표 도구에만 필요, 없어도 서버는 뜸)
-  DART_API_KEY  OpenDART 인증키 (저평가 순위 도구, 주식 MCP와 같은 키)
+  KOSIS_API_KEY  KOSIS 공유서비스(OpenAPI) 인증키 (경제지표 도구에만 필요, 없어도 서버는 뜸)
+  DART_API_KEY   OpenDART 인증키 (저평가 순위 도구, 주식 MCP와 같은 키)
 """
 import asyncio
 import io
@@ -19,8 +19,8 @@ from mcp.server.fastmcp import FastMCP
 
 import datastats as ds
 
-ECOS_KEY = os.environ.get("ECOS_API_KEY", "")
-BASE = "https://ecos.bok.or.kr/api"
+KOSIS_KEY = os.environ.get("KOSIS_API_KEY", "")
+KOSIS = "https://kosis.kr/openapi"
 KST = timezone(timedelta(hours=9))
 
 mcp = FastMCP(
@@ -30,100 +30,277 @@ mcp = FastMCP(
 )
 
 
-def _call(service: str, *parts: str, start: int = 1, end: int = 1000) -> list[dict]:
-    """ECOS API 호출 후 row 목록을 돌려준다. 오류면 예외를 던진다."""
-    if not ECOS_KEY:
-        raise RuntimeError("ECOS_API_KEY 환경변수가 설정되지 않았습니다.")
-    path = "/".join([service, ECOS_KEY, "json", "kr", str(start), str(end), *[p for p in parts if p]])
-    r = httpx.get(f"{BASE}/{path}", timeout=30)
+# ─────────────────────────── KOSIS 기본 호출 ───────────────────────────
+
+class KosisError(RuntimeError):
+    def __init__(self, code, msg):
+        super().__init__(f"KOSIS 오류 {code}: {msg}")
+        self.code = str(code)
+
+
+_ERR_HELP = {
+    "10": "인증키가 없다(KOSIS_API_KEY 확인)", "11": "인증키 기간 만료", "20": "필수 요청변수 누락",
+    "21": "잘못된 요청변수", "30": "조회 결과 없음", "31": "결과가 너무 많다(기간·항목을 좁혀라)",
+    "40": "호출 횟수 제한(분당)", "41": "조회 건수 제한", "42": "사용자 이용 제한", "50": "KOSIS 서버 오류",
+}
+
+# 수록주기: 입력은 Y/H/Q/M/D/IR, 응답은 A/S/Q/M/D/IR
+_CYCLE_IN = {"A": "Y", "Y": "Y", "S": "H", "H": "H", "Q": "Q", "M": "M", "D": "D", "IR": "IR",
+             "년": "Y", "연": "Y", "반기": "H", "분기": "Q", "월": "M", "일": "D", "부정기": "IR"}
+_CYCLE_NAME = {"Y": "연", "H": "반기", "Q": "분기", "M": "월", "D": "일", "IR": "부정기"}
+_CYCLE_OUT = {"Y": "A", "H": "S", "Q": "Q", "M": "M", "D": "D", "IR": "IR"}
+
+
+async def _kget(client: httpx.AsyncClient, path: str, params: dict) -> list[dict]:
+    """KOSIS 호출 → 행 목록. 오류면 KosisError."""
+    if not KOSIS_KEY:
+        raise RuntimeError("KOSIS_API_KEY 환경변수가 설정되지 않았습니다. Render 서비스 Environment에 넣어주세요.")
+    q = {"apiKey": KOSIS_KEY, "format": "json", "jsonVD": "Y", **{k: v for k, v in params.items() if v not in (None, "")}}
+    r = await client.get(f"{KOSIS}/{path}", params=q)
     r.raise_for_status()
-    data = r.json()
-    if service in data:
-        return data[service].get("row", [])
-    result = data.get("RESULT", {})
-    if result.get("CODE") == "INFO-200":  # 데이터 없음
+    try:
+        data = r.json()
+    except ValueError:
+        raise RuntimeError(f"KOSIS 응답을 읽지 못했다: {r.text[:200]}")
+    if isinstance(data, dict):
+        code = data.get("err") or data.get("errCd") or data.get("ERR_CODE")
+        if code is not None:
+            code = str(code)
+            if code == "30":
+                return []
+            raise KosisError(code, data.get("errMsg") or _ERR_HELP.get(code, ""))
+        for v in data.values():  # 혹시 {"list":[...]} 형태면
+            if isinstance(v, list):
+                return v
+        return [data]
+    return data or []
+
+
+def _client():
+    return httpx.AsyncClient(timeout=40, follow_redirects=True)
+
+
+async def _search(client, keyword: str, n: int = 20) -> list[dict]:
+    rows = await _kget(client, "statisticsSearch.do", {
+        "method": "getList", "searchNm": keyword, "sort": "RANK", "startCount": 1, "resultCount": n})
+    return rows
+
+
+async def _cycles(client, org_id: str, tbl_id: str) -> list[str]:
+    """통계표에 수록된 주기(입력 형식 Y/H/Q/M/D/IR). 못 읽으면 빈 목록."""
+    try:
+        rows = await _kget(client, "statisticsData.do", {"method": "getMeta", "type": "PRD", "orgId": org_id, "tblId": tbl_id})
+    except Exception:
         return []
-    raise RuntimeError(f"ECOS 오류 {result.get('CODE')}: {result.get('MESSAGE')}")
+    out = []
+    for r in rows:
+        c = _CYCLE_IN.get(str(r.get("PRD_SE", "")).strip())
+        if c and c not in out:
+            out.append(c)
+    return out
 
 
-@mcp.tool()
-def key_statistics(keyword: str = "") -> list[dict]:
-    """한국은행 100대 통계지표의 최신값(기준금리, 환율, 물가, GDP, 실업률 등).
-    keyword를 주면 지표명/분류에 그 단어가 들어간 것만 돌려준다. 가장 먼저 써볼 도구."""
-    rows = _call("KeyStatisticList")
-    out = [
-        {
-            "분류": r.get("CLASS_NAME"),
-            "지표": r.get("KEYSTAT_NAME"),
-            "값": r.get("DATA_VALUE"),
-            "단위": r.get("UNIT_NAME"),
-            "시점": r.get("CYCLE"),
-        }
-        for r in rows
-    ]
-    if keyword:
-        out = [o for o in out if keyword in (o["지표"] or "") or keyword in (o["분류"] or "")]
+async def _data(client, org_id, tbl_id, cycle="", start="", end="", recent=0, item_ids="", objs=()):
+    """통계표 자료 조회. 분류 단계 수를 몰라도 되도록 objL1부터 하나씩 늘려가며 시도한다.
+    cycle을 비우면 통계표 수록주기에서 고른다(월→분기→연 순 선호). 돌려주는 값: (행 목록, 사용한 주기)"""
+    cands = [_CYCLE_IN.get(cycle.upper() if cycle.isascii() else cycle, cycle.upper())] if cycle else []
+    if not cands:
+        have = await _cycles(client, org_id, tbl_id)
+        cands = [c for c in ("M", "Q", "Y", "H", "D", "IR") if c in have] or ["M", "Q", "Y"]
+    period = {"startPrdDe": start, "endPrdDe": end} if (start or end) else {"newEstPrdCnt": recent or 1}
+    last_err = None
+    for cyc in cands:
+        for levels in range(max(1, len(objs)), 9):
+            objp = {f"objL{i + 1}": (objs[i] if i < len(objs) and objs[i] else "ALL") for i in range(levels)}
+            try:
+                rows = await _kget(client, "Param/statisticsParameterData.do", {
+                    "method": "getList", "orgId": org_id, "tblId": tbl_id, "itmId": item_ids or "ALL",
+                    "prdSe": cyc, **objp, **period})
+                return rows, cyc
+            except KosisError as e:
+                last_err = e
+                if e.code == "20":      # 분류 단계가 더 있다 → 한 단계 늘려서 다시
+                    continue
+                if e.code == "21":      # 주기·시점이 안 맞을 수 있다 → 다음 주기
+                    break
+                raise
+    if last_err:
+        raise last_err
+    return [], cands[0]
+
+
+def _label(r: dict) -> str:
+    cls = [r.get(f"C{i}_NM") for i in range(1, 9) if r.get(f"C{i}_NM")]
+    return " / ".join([*cls, r.get("ITM_NM") or ""]).strip(" /")
+
+
+def _match(r: dict, keyword: str) -> bool:
+    """keyword의 단어(공백으로 구분)가 모두 분류명·항목명에 들어 있으면 True. '!'로 시작하는 단어는 제외."""
+    text = _label(r)
+    for w in keyword.split():
+        if w.startswith("!"):
+            if w[1:] and w[1:] in text:
+                return False
+        elif w not in text:
+            return False
+    return True
+
+
+def _num(s) -> float | None:
+    s = str(s).replace(",", "").replace("%", "").strip()
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+# ─────────────────────────── 주요 지표 ───────────────────────────
+# (분류, 지표명, 검색어(표를 못 찾을 때), orgId, tblId, 항목·분류 이름 필터)
+# 표 번호가 바뀌거나 틀려도 검색어로 다시 찾는다. 필터는 _match 규칙(공백=AND, !=제외).
+KEY_INDICATORS = [
+    ("물가", "소비자물가지수(총지수)", "소비자물가지수", "101", "DT_1J22003", "총지수"),
+    ("물가", "생산자물가지수(총지수)", "생산자물가지수", "301", "DT_404Y014", "총지수"),
+    ("고용", "실업률", "경제활동인구 실업률", "101", "DT_1DA7002S", "실업률 계"),
+    ("고용", "고용률", "경제활동인구 고용률", "101", "DT_1DA7002S", "고용률 계"),
+    ("생산", "전산업생산지수", "전산업생산지수", "101", "DT_1JH20201", "전산업생산지수 원지수"),
+    ("소비", "소매판매액지수", "소매판매액지수", "101", "DT_1K31012", "총지수 불변"),
+    ("경기", "경기종합지수 동행지수 순환변동치", "경기종합지수", "101", "DT_1C8016", "동행지수순환변동치"),
+    ("무역", "수출액", "수출입 총괄", "134", "DT_1R11006_FRM101", "수출"),
+    ("무역", "수입액", "수출입 총괄", "134", "DT_1R11006_FRM101", "수입"),
+    ("금리", "한국은행 기준금리", "한국은행 기준금리", "301", "DT_722Y001", "기준금리"),
+    ("환율", "원/달러 환율", "원달러 환율", "301", "DT_731Y003", "미국달러"),
+    ("인구", "주민등록인구", "주민등록인구", "101", "DT_1B040A3", "전국 총인구수"),
+]
+
+
+async def _one_indicator(client, sem, ind):
+    cls, name, kw, org, tbl, flt = ind
+    async with sem:
+        tries = [(org, tbl)]
+        rows, cyc, err = [], "", None
+        for i in range(2):
+            for o, t in tries:
+                try:
+                    rows, cyc = await _data(client, o, t, recent=13)
+                    rows = [r for r in rows if _match(r, flt)] if flt else rows
+                    if rows:
+                        org, tbl = o, t
+                        break
+                except Exception as e:  # noqa: BLE001
+                    err = e
+            if rows or i == 1:
+                break
+            # 표를 못 찾았으면 검색해서 상위 3개 표로 다시
+            try:
+                found = await _search(client, kw, 5)
+                tries = [(f.get("ORG_ID"), f.get("TBL_ID")) for f in found[:3] if f.get("TBL_ID")]
+            except Exception as e:  # noqa: BLE001
+                err = e
+                break
+    if not rows:
+        return {"분류": cls, "지표": name, "오류": str(err) if err else "값을 찾지 못함(search_tables로 직접 찾기)"}
+    # 첫 번째 계열(이름이 같은 행들)만 사용
+    first = _label(rows[0])
+    series = sorted((r for r in rows if _label(r) == first), key=lambda r: r.get("PRD_DE", ""))
+    last = series[-1]
+    out = {"분류": cls, "지표": name, "값": last.get("DT"), "단위": last.get("UNIT_NM"),
+           "시점": last.get("PRD_DE"), "세부": first, "org_id": org, "tbl_id": tbl}
+    lag = {"M": 12, "Q": 4, "H": 2, "Y": 1}.get(cyc)
+    if lag and len(series) > lag:
+        a, b = _num(last.get("DT")), _num(series[-1 - lag].get("DT"))
+        if a is not None and b:
+            out["전년동기 대비(%)"] = round((a - b) / abs(b) * 100, 2)
     return out
 
 
 @mcp.tool()
-def search_tables(keyword: str) -> list[dict]:
-    """통계표 이름으로 검색해 통계표코드(stat_code)를 찾는다. 예: '기준금리', '환율', '소비자물가'.
-    결과의 stat_code를 list_items, get_series에 넘긴다."""
-    rows = _call("StatisticTableList", end=10000)
-    out = [
-        {"stat_code": r.get("STAT_CODE"), "이름": r.get("STAT_NAME"), "주기": r.get("CYCLE")}
-        for r in rows
-        if r.get("SRCH_YN") == "Y" and keyword in (r.get("STAT_NAME") or "")
-    ]
-    return out[:50]
+async def key_statistics(keyword: str = "") -> list[dict]:
+    """주요 경제지표 최신값(KOSIS): 소비자·생산자물가, 실업률·고용률, 산업생산, 소매판매, 경기동행지수,
+    수출·수입, 기준금리, 원/달러 환율, 인구. 전년동기 대비 변화율도 준다.
+    keyword를 주면 지표명/분류에 그 단어가 들어간 것만 조회한다. 가장 먼저 써볼 도구.
+    결과의 org_id·tbl_id를 get_series, series_stats에 넘기면 시계열을 볼 수 있다."""
+    inds = [i for i in KEY_INDICATORS if not keyword or keyword in i[0] or keyword in i[1]]
+    if not inds:
+        return [{"안내": f"'{keyword}'에 맞는 주요지표가 없다. search_tables로 검색하라."}]
+    sem = asyncio.Semaphore(4)
+    async with _client() as client:
+        return list(await asyncio.gather(*(_one_indicator(client, sem, i) for i in inds)))
 
 
 @mcp.tool()
-def list_items(stat_code: str) -> list[dict]:
-    """통계표 안의 세부 항목코드(item_code)와 조회 가능한 주기·기간을 보여준다."""
-    rows = _call("StatisticItemList", stat_code)
-    return [
-        {
-            "item_code": r.get("ITEM_CODE"),
-            "항목": r.get("ITEM_NAME"),
-            "그룹": r.get("GRP_NAME"),
-            "주기": r.get("CYCLE"),
-            "시작": r.get("START_TIME"),
-            "끝": r.get("END_TIME"),
-        }
-        for r in rows
-    ][:200]
+async def search_tables(keyword: str, count: int = 20) -> list[dict]:
+    """KOSIS 통계표 검색. 예: '소비자물가지수', '실업률', '가계부채', '주택가격'.
+    결과의 org_id·tbl_id를 list_items, get_series, series_stats에 넘긴다."""
+    async with _client() as client:
+        rows = await _search(client, keyword, max(1, min(count, 50)))
+    return [{
+        "org_id": r.get("ORG_ID"), "tbl_id": r.get("TBL_ID"), "통계표": r.get("TBL_NM"),
+        "기관": r.get("ORG_NM"), "통계명": r.get("STAT_NM"),
+        "수록기간": f"{r.get('STRT_PRD_DE', '')} ~ {r.get('END_PRD_DE', '')}",
+        "링크": r.get("TBL_VIEW_URL") or r.get("LINK_URL"),
+    } for r in rows]
 
 
 @mcp.tool()
-def get_series(
-    stat_code: str,
-    cycle: str,
-    start: str,
-    end: str,
-    item_code1: str = "",
-    item_code2: str = "",
-    item_code3: str = "",
+async def list_items(org_id: str, tbl_id: str) -> dict:
+    """통계표의 분류·항목 목록(코드와 이름)과 수록주기를 보여준다.
+    get_series의 item_ids(항목코드)·class_codes(분류코드)나 keyword(이름) 필터를 정할 때 쓴다."""
+    async with _client() as client:
+        rows = await _kget(client, "statisticsData.do", {"method": "getMeta", "type": "ITM", "orgId": org_id, "tblId": tbl_id})
+        cycles = await _cycles(client, org_id, tbl_id)
+    groups: dict = {}
+    for r in rows:
+        g = groups.setdefault(r.get("OBJ_ID"), {"이름": r.get("OBJ_NM"), "값": []})
+        if len(g["값"]) < 150:
+            g["값"].append({"코드": r.get("ITM_ID"), "이름": r.get("ITM_NM"),
+                           **({"상위코드": r["UP_ITM_ID"]} if r.get("UP_ITM_ID") else {}),
+                           **({"단위": r["UNIT_NM"]} if r.get("UNIT_NM") else {})})
+    return {
+        "수록주기(cycle)": [f"{_CYCLE_NAME.get(c, c)}({c})" for c in cycles] or "확인 못 함",
+        "분류·항목": [{"구분": "항목(item_ids)" if k == "ITEM" else f"분류 {k}", **v} for k, v in groups.items()],
+        "참고": "OBJ_ID가 ITEM인 것이 항목(item_ids)이고 나머지는 분류다. 분류 순서대로 class_codes에 넣는다(예: 'T10' 또는 'T10,11').",
+    }
+
+
+def _period_args(cycle, start, end, recent, default_recent):
+    if not (start or end or recent):
+        recent = default_recent
+    return dict(cycle=cycle, start=start, end=end, recent=recent)
+
+
+async def _fetch(org_id, tbl_id, cycle, start, end, recent, item_ids, class_codes, keyword, default_recent):
+    objs = tuple(c.strip() for c in class_codes.split(",")) if class_codes else ()
+    async with _client() as client:
+        rows, cyc = await _data(client, org_id, tbl_id, item_ids="+".join(x for x in re.split(r"[,\s+]+", item_ids) if x),
+                                objs=objs, **_period_args(cycle, start, end, recent, default_recent))
+    if keyword:
+        rows = [r for r in rows if _match(r, keyword)]
+    return rows, cyc
+
+
+@mcp.tool()
+async def get_series(
+    org_id: str,
+    tbl_id: str,
+    cycle: str = "",
+    start: str = "",
+    end: str = "",
+    recent: int = 0,
+    item_ids: str = "",
+    class_codes: str = "",
+    keyword: str = "",
 ) -> list[dict]:
-    """통계 시계열 조회.
-    cycle: A(연) S(반년) Q(분기) M(월) SM(반월) D(일)
-    start/end 형식: A=2024, S=2024S1, Q=2024Q1, M=202401, D=20240101
-    item_code는 list_items로 확인. 비우면 전체 항목(최대 300건)."""
-    rows = _call(
-        "StatisticSearch", stat_code, cycle, start, end,
-        item_code1, item_code2, item_code3,
-        end=300,
-    )
-    return [
-        {
-            "시점": r.get("TIME"),
-            "항목": " / ".join(x for x in [r.get("ITEM_NAME1"), r.get("ITEM_NAME2"), r.get("ITEM_NAME3")] if x),
-            "값": r.get("DATA_VALUE"),
-            "단위": r.get("UNIT_NAME"),
-        }
-        for r in rows
-    ]
+    """KOSIS 통계 시계열 조회.
+    cycle: M(월) Q(분기) Y(연) H(반기) D(일). 비우면 통계표 주기에서 자동 선택.
+    start/end 형식: 월 202401, 분기 202401(=1분기), 연 2024, 반기 202401, 일 20240101.
+    start/end를 비우면 최근 recent개(기본 12) 시점.
+    item_ids: 항목코드(쉼표 구분, 비우면 전체). class_codes: 분류코드를 분류 순서대로 쉼표 구분(비우면 전체).
+    keyword: 분류·항목 이름 필터(공백=모두 포함, '!단어'=제외). 예: '총지수', '실업률 계 !남자'.
+    결과는 최대 300행."""
+    rows, _ = await _fetch(org_id, tbl_id, cycle, start, end, recent, item_ids, class_codes, keyword, 12)
+    rows.sort(key=lambda r: (_label(r), r.get("PRD_DE", "")))
+    return [{"시점": r.get("PRD_DE"), "항목": _label(r), "값": r.get("DT"), "단위": r.get("UNIT_NM")}
+            for r in rows[:300]]
 
 
 # ─────────────────────────── 저평가 종목 순위 ───────────────────────────
@@ -139,14 +316,6 @@ HEADERS = {
     "Referer": "https://m.stock.naver.com/",
 }
 _cache: dict = {}
-
-
-def _num(s) -> float | None:
-    s = str(s).replace(",", "").replace("%", "").strip()
-    try:
-        return float(s)
-    except ValueError:
-        return None
 
 
 def _pick(d: dict, *keys):
@@ -538,30 +707,32 @@ def analyze_series(points, cycle):
 
 
 @mcp.tool()
-def series_stats(
-    stat_code: str,
-    cycle: str,
-    start: str,
-    end: str,
-    item_code1: str = "",
-    item_code2: str = "",
-    item_code3: str = "",
+async def series_stats(
+    org_id: str,
+    tbl_id: str,
+    cycle: str = "",
+    start: str = "",
+    end: str = "",
+    recent: int = 0,
+    item_ids: str = "",
+    class_codes: str = "",
+    keyword: str = "",
 ) -> dict:
-    """ECOS 통계 시계열(get_series와 같은 인자)을 통계로 요약한다.
+    """KOSIS 통계 시계열(get_series와 같은 인자, start/end를 비우면 최근 60개 시점)을 통계로 요약한다.
     최신값, 직전 대비·전년 같은 때 대비 변화, 연평균 증가율(CAGR), 이동평균 대비 괴리, 분포·역사적 백분위,
     최고·최저 시점, 최근 추세 기울기, 평소와 다른 급변 시점(변화량의 강건 z점수)을 준다.
-    항목이 여러 개면 항목별로(최대 10개) 나눠 계산한다."""
-    rows = _call("StatisticSearch", stat_code, cycle, start, end, item_code1, item_code2, item_code3, end=1000)
+    계열이 여러 개면 계열별로(최대 10개) 나눠 계산한다. keyword로 좁히는 것을 권한다."""
+    rows, cyc = await _fetch(org_id, tbl_id, cycle, start, end, recent, item_ids, class_codes, keyword, 60)
     groups: dict = {}
     for r in rows:
-        name = " / ".join(x for x in [r.get("ITEM_NAME1"), r.get("ITEM_NAME2"), r.get("ITEM_NAME3")] if x)
-        groups.setdefault(name, {"단위": r.get("UNIT_NAME"), "pts": []})["pts"].append((r.get("TIME"), _num(r.get("DATA_VALUE"))))
+        groups.setdefault(_label(r), {"단위": r.get("UNIT_NM"), "pts": []})["pts"].append((r.get("PRD_DE"), _num(r.get("DT"))))
     if not groups:
-        return {"error": "조회된 값이 없다. stat_code·cycle·기간·item_code를 확인하라(list_items)."}
-    out = {name: {"단위": g["단위"], **analyze_series(sorted(g["pts"]), cycle.upper())}
+        return {"error": "조회된 값이 없다. org_id·tbl_id·주기·기간·필터를 확인하라(list_items)."}
+    c = _CYCLE_OUT.get(cyc, cyc)
+    out = {name: {"단위": g["단위"], **analyze_series(sorted(g["pts"]), c)}
            for name, g in list(groups.items())[:10]}
     if len(groups) > 10:
-        out["참고"] = f"항목이 {len(groups)}개라 앞 10개만 계산했다. item_code로 좁혀라."
+        out["참고"] = f"계열이 {len(groups)}개라 앞 10개만 계산했다. keyword·item_ids·class_codes로 좁혀라."
     return out
 
 
