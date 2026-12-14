@@ -14,6 +14,11 @@ Render 시작 명령: python web_api.py
   GET /api/stock/{code}/fin         최근 5년 실적·현금흐름·이익률
   GET /api/stock/{code}/capital     CB·유상증자·희석·주요사항 공시
   GET /api/stock/{code}/holders     최대주주·5% 보고·임원 지분 변동·최근 공시
+  GET /api/stock/{code}/trend       6년 재무 추세 통계 (get_financial_trend 그대로)
+  GET /api/stock/{code}/anomaly     회계 이상 신호 점검 (check_financial_anomalies 그대로)
+  GET /api/stock/{code}/peers       동종 회사 비교 (compare_peers 결과 + 동종 고른 방법)
+  GET /api/stock/{code}/pstats      1년 주가 통계 (get_price_stats 그대로)
+  GET /api/stock/{code}/position    같은 시장 전체·비슷한 시총 사이 POR·PBR·영업ROE 백분위 (compare_to_market과 같은 계산)
 """
 import contextlib
 import json
@@ -36,6 +41,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 import company_server as ca
+import server as ec
 import servser as ks
 
 KST = timezone(timedelta(hours=9))
@@ -241,6 +247,10 @@ def universe():
 
 # ------------------------------------------------------------ 요청 제한
 
+class NoData(Exception):
+    """도구가 '자료 없음'을 알려 온 경우(오류 문장을 그대로 화면에 보여 줌)."""
+
+
 _hits, _hit_lock = {}, threading.Lock()
 
 
@@ -274,6 +284,8 @@ async def _run(request, fn, cost=1):
         return None, _err("서버에 DART_API_KEY가 설정되지 않았습니다.", 500)
     try:
         return await run_in_threadpool(fn), None
+    except NoData as ex:
+        return None, _err(str(ex), 404)
     except Exception as ex:  # 외부 API 오류는 메시지로 돌려준다
         return None, _err(f"데이터를 가져오지 못했습니다: {type(ex).__name__}: {ex}")
 
@@ -468,6 +480,96 @@ async def holders(request):
     return err or _ok(data, 1800)
 
 
+# ------------------------------------------------------------ 깊이 보기 (새 분석 도구)
+
+def _tool(fn, *args):
+    """MCP 도구를 불러 오류를 예외로 바꾼다(캐시에 오류가 남지 않게)."""
+    out = fn(*args)
+    if isinstance(out, dict) and out.get("error"):
+        raise NoData(out["error"])
+    return out
+
+
+async def _simple(request, key, ttl, fn, cost, max_age):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+    data, err = await _run(request, lambda: CACHE.get(f"{key}{code}", ttl, lambda: fn(code)), cost=cost)
+    return err or _ok(data, max_age)
+
+
+async def trend(request):
+    return await _simple(request, "trend", 43200, lambda c: _tool(ks.get_financial_trend, c, 6), 3, 3600)
+
+
+async def anomaly(request):
+    return await _simple(request, "anom", 43200, lambda c: _tool(ca.check_financial_anomalies, c), 3, 3600)
+
+
+async def pstats(request):
+    return await _simple(request, "pst", 600, lambda c: _tool(ks.get_price_stats, c, 250), 1, 600)
+
+
+def _pick_peers(code):
+    """동종 회사 고르기: 네이버 동일업종 목록 → DART 표준산업분류 앞 2자리(중분류)가 같은 곳만.
+    같은 중분류가 3곳 미만이면 네이버 목록을 그대로 쓴다."""
+    name, corp, stock = ca._find(code)
+    if not corp:
+        raise NoData("해당 종목을 찾지 못했습니다.")
+    cand = [(c, n) for c, n in ca._naver_peers(stock) if c]
+    codes = [corp] + [ca._find(c)[1] for c, _ in cand]
+    infos = list(POOL.map(lambda cc: (ca._dart("company.json", corp_code=cc) or {}) if cc else {}, codes))
+    mine = (infos[0].get("induty_code") or "")[:2]
+    rows = [{"code": c, "name": n, "ksic": i.get("induty_code")} for (c, n), i in zip(cand, infos[1:])]
+    same = [r for r in rows if mine and (r["ksic"] or "")[:2] == mine]
+    if len(same) >= 3:
+        keep, how = same, "네이버 동일업종 목록 중 DART 업종(표준산업분류 중분류)이 같은 회사"
+    else:
+        keep, how = rows, "네이버 동일업종 목록 그대로(같은 중분류 회사가 3곳 미만)"
+    return {"method": how, "ksic": infos[0].get("induty_code"), "kept": keep,
+            "dropped": [r for r in rows if r not in keep]}
+
+
+def _peers(code):
+    pick = _pick_peers(code)
+    if len(pick["kept"]) < 2:
+        raise NoData("비교할 동종 회사를 2곳 이상 찾지 못했습니다.")
+    res = _tool(ca.compare_peers, code, ",".join(r["code"] for r in pick["kept"]))
+    return {"pick": pick, "result": res}
+
+
+async def peers(request):
+    return await _simple(request, "peer", 43200, _peers, 4, 3600)
+
+
+def _market_rows():
+    """server.py(stock_position)가 쓰는 모양의 전 종목 행. 재무 단위는 원."""
+    year = _fiscal_year()
+    caps = CACHE.get("naver", 300, _naver_all)
+    bulk = CACHE.get(f"dart{year}", 43200, lambda: _dart_bulk(year))
+    rows = []
+    for r in caps:
+        cc = bulk["corp"].get(r["code"])
+        f = bulk["fin"].get(cc) if cc else None
+        if not f:
+            continue
+        rows.append({"코드": r["code"], "종목명": r["name"], "시장": r["market"], "종가": r["price"], "시총억": r["cap"],
+                     "영업이익": (f.get("op") or [None])[0], "자본": (f.get("eq") or [None])[0]})
+    return rows, year
+
+
+def _position(code):
+    rows, year = _market_rows()
+    out = ec.stock_position(rows, code)
+    if out.get("error"):
+        raise NoData(out["error"])
+    return {"조회시각": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "재무기준": f"{year}년 사업보고서", **out}
+
+
+async def position(request):
+    return await _simple(request, "pos", 300, _position, 1, 300)
+
+
 def _warm():
     """서버가 깨어나면 전 종목 데이터를 미리 받아 둔다."""
     try:
@@ -489,6 +591,9 @@ app = Starlette(
         Route("/api/stock/{code}/summary", summary), Route("/api/stock/{code}/price", price),
         Route("/api/stock/{code}/fin", fin), Route("/api/stock/{code}/capital", capital),
         Route("/api/stock/{code}/holders", holders),
+        Route("/api/stock/{code}/trend", trend), Route("/api/stock/{code}/anomaly", anomaly),
+        Route("/api/stock/{code}/peers", peers), Route("/api/stock/{code}/pstats", pstats),
+        Route("/api/stock/{code}/position", position),
     ],
     middleware=[Middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.environ.get("ALLOW_ORIGIN", "*").split(",")],
                            allow_methods=["GET"], allow_headers=["*"])],
