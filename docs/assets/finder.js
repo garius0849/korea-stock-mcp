@@ -140,7 +140,7 @@
       '<h2>조건에 맞는 <span class="cu">' + fmt(d.total) + '</span>곳' + (d.total > R.length ? ' <small>상위 ' + R.length + '곳 표시</small>' : '') + '</h2></div>' +
       '<div class="fd-sum"><div><b class="cu num">' + fmt(median(R, 'por'), 2) + '배</b><span>POR 중앙값</span></div><div><b class="cu num">' + fmt(median(R, 'pbr'), 2) + '배</b><span>PBR 중앙값</span></div><div><b class="cu num">' + fmt(median(R, 'roe'), 1) + '%</b><span>영업ROE 중앙값</span></div><div><b class="cu num">' + flagged + '곳</b><span>점검할 신호 있음</span></div></div></div>' +
       '<div class="fd-card"><div class="fd-ch"><h3>한눈에 보기</h3><div class="seg sm" id="ax"><button type="button" data-v="roe" aria-pressed="true">세로 영업ROE</button><button type="button" data-v="pbr" aria-pressed="false">세로 PBR</button></div></div>' +
-      '<p class="sub">왼쪽일수록 영업이익에 비해 쌉니다. 점이 클수록 시가총액이 크고, 주황 점은 점검할 신호가 있는 종목. 점을 누르면 상세로 갑니다.</p><div class="scw" id="scw"></div></div>' +
+      '<p class="sub">왼쪽일수록 영업이익에 비해 쌉니다. 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목. 점을 누르면 상세로 갑니다.</p><div class="scw" id="scw"></div></div>' +
       '<ol class="fd-list" id="list"></ol>';
     var list = $('#list');
     var mx = Math.max.apply(null, R.map(function (r) { return r.score || 0; })) || 100;
