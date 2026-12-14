@@ -8,6 +8,7 @@ import asyncio
 import io
 import os
 import re
+import statistics
 import time
 import zipfile
 import xml.etree.ElementTree as ET
@@ -15,6 +16,8 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 from mcp.server.fastmcp import FastMCP
+
+import datastats as ds
 
 ECOS_KEY = os.environ.get("ECOS_API_KEY", "")
 BASE = "https://ecos.bok.or.kr/api"
@@ -330,6 +333,236 @@ async def rank_undervalued(
         "조건": {"시장": market, "정렬": sort_by, "최소시총(억)": min_market_cap_eok, "최대시총(억)": max_market_cap_eok or None, "최소영업ROE": min_roe, "지주사제외": exclude_holdings},
         "결과": _rank(rows, market, min_market_cap_eok, min_roe, sort_by, max(1, min(top_n, 100)), exclude_holdings, max_market_cap_eok),
     }
+
+
+# ─────────────────────────── 통계 도구 ───────────────────────────
+
+def _valid(rows, market="ALL", min_cap=0, max_cap=0, exclude_holdings=False):
+    """보통주(우선주·스팩 제외) 중 조건에 맞는 행과 지표. (전체 보통주, 지표 계산된 행)"""
+    base = []
+    for r in rows:
+        code, name = r["코드"], r["종목명"]
+        if code[-1:] != "0" or "스팩" in name:
+            continue
+        if market != "ALL" and r["시장"] != market:
+            continue
+        cap = r["시총억"]
+        if cap is not None and (cap < min_cap or (max_cap and cap >= max_cap)):
+            continue
+        if exclude_holdings and _is_holding(code, name):
+            continue
+        base.append(r)
+    ok = []
+    for r in base:
+        cap, op, eq = r["시총억"], r["영업이익"], r["자본"]
+        if cap and op and eq and op > 0 and eq > 0:
+            ok.append({**r, "POR": cap * 1e8 / op, "PBR": cap * 1e8 / eq, "ROE": op / eq * 100})
+    return base, ok
+
+
+def _dist(xs):
+    d = ds.describe(xs, 2)
+    lo, hi = ds.iqr_bounds(xs, 3.0)
+    if lo is not None:
+        d["극단값 수(사분위 범위 3배 밖)"] = sum(1 for x in ds.clean(xs) if x < lo or x > hi)
+    return d
+
+
+def market_summary(rows, market, min_cap, max_cap, exclude_holdings):
+    base, ok = _valid(rows, market, min_cap, max_cap, exclude_holdings)
+    caps = [r["시총억"] for r in base if r["시총억"]]
+    out = {
+        "데이터 점검": {
+            "대상 보통주": len(base),
+            "시가총액 없음": sum(1 for r in base if not r["시총억"]),
+            "재무 없음(사업보고서 미제출·금융업 등)": sum(1 for r in base if r["영업이익"] is None or r["자본"] is None),
+            "영업적자": sum(1 for r in base if r["영업이익"] is not None and r["영업이익"] <= 0),
+            "자본잠식(자본 0 이하)": sum(1 for r in base if r["자본"] is not None and r["자본"] <= 0),
+            "지표 계산된 종목": len(ok),
+        },
+        "시가총액(억)": _dist(caps),
+        "POR(시총÷영업이익)": _dist([r["POR"] for r in ok]),
+        "PBR(시총÷자본)": _dist([r["PBR"] for r in ok]),
+        "영업ROE(%)": _dist([r["ROE"] for r in ok]),
+    }
+    if len(ok) >= 25:
+        ok_sorted = sorted(ok, key=lambda r: r["시총억"])
+        n = len(ok_sorted)
+        buckets = []
+        for i in range(5):
+            part = ok_sorted[i * n // 5:(i + 1) * n // 5]
+            buckets.append({
+                "구간": f"{i + 1}분위({'소형' if i == 0 else '대형' if i == 4 else '중간'})",
+                "시총 범위(억)": [round(part[0]["시총억"]), round(part[-1]["시총억"])],
+                "종목 수": len(part),
+                "POR 중앙값": round(statistics.median(r["POR"] for r in part), 2),
+                "PBR 중앙값": round(statistics.median(r["PBR"] for r in part), 2),
+                "영업ROE 중앙값(%)": round(statistics.median(r["ROE"] for r in part), 1),
+            })
+        out["시가총액 5분위별 중앙값"] = buckets
+    return out
+
+
+@mcp.tool()
+async def market_stats(
+    market: str = "ALL",
+    min_market_cap_eok: int = 0,
+    max_market_cap_eok: int = 0,
+    fiscal_year: int = 0,
+    exclude_holdings: bool = False,
+) -> dict:
+    """시장 전체의 POR·PBR·영업ROE·시가총액 분포(평균·중앙값·사분위·10/90%·극단값 수)와
+    시가총액 5분위별 중앙값(소형주가 정말 싼지), 데이터 점검(재무 없음·영업적자·자본잠식 종목 수)을 보여준다.
+    저평가 순위의 '싸다'가 시장 기준으로 어느 정도인지 볼 때 쓴다. 조건 인자는 rank_undervalued와 같다.
+    첫 호출은 30~60초 걸릴 수 있다(1시간 캐시)."""
+    now = datetime.now(KST)
+    year = fiscal_year or (now.year - 1 if now.month >= 4 else now.year - 2)
+    market = market.upper()
+    if market not in ("ALL", "KOSPI", "KOSDAQ"):
+        raise ValueError("market은 ALL, KOSPI, KOSDAQ 중 하나")
+    rows = await _load(year)
+    return {
+        "조회시각": now.strftime("%Y-%m-%d %H:%M"),
+        "재무기준": f"{year}년 사업보고서",
+        "조건": {"시장": market, "최소시총(억)": min_market_cap_eok, "최대시총(억)": max_market_cap_eok or None,
+               "지주사제외": exclude_holdings},
+        **market_summary(rows, market, min_market_cap_eok, max_market_cap_eok, exclude_holdings),
+        "참고": ("지표 분포는 영업흑자·자본 양수인 보통주만으로 계산했다(적자 기업은 POR이 정의되지 않음 → 생존 기업만 본 분포). "
+               "치우친 분포라 평균보다 중앙값을 보라. 극단값은 사분위 범위의 3배 밖에 있는 종목 수다."),
+    }
+
+
+def stock_position(rows, query, exclude_holdings=False):
+    q = query.strip()
+    me = next((r for r in rows if r["코드"] == q or r["종목명"] == q), None) or \
+        next((r for r in rows if q in r["종목명"]), None)
+    if not me:
+        return {"error": f"'{query}'를 시장 목록에서 찾지 못했다(코스피·코스닥 보통주만)."}
+    out = {"종목명": me["종목명"], "코드": me["코드"], "시장": me["시장"], "시가총액(억)": me["시총억"],
+           "영업이익(억)": round(me["영업이익"] / 1e8) if me["영업이익"] is not None else None,
+           "자본총계(억)": round(me["자본"] / 1e8) if me["자본"] is not None else None}
+    op, eq, cap = me["영업이익"], me["자본"], me["시총억"]
+    if not (cap and op and eq and op > 0 and eq > 0):
+        why = ("재무 자료가 없어" if op is None or eq is None else "영업적자라서" if op <= 0
+               else "자본잠식이라서" if eq <= 0 else "시가총액이 없어")
+        out["판정"] = f"{why} POR·PBR·영업ROE를 비교할 수 없다."
+        return out
+    mine = {"POR": cap * 1e8 / op, "PBR": cap * 1e8 / eq, "ROE": op / eq * 100}
+    _, mk = _valid(rows, me["시장"], exclude_holdings=exclude_holdings)
+    caps = sorted(r["시총억"] for r in mk)
+    n = len(caps)
+    # 같은 시장에서 시총이 비슷한 종목(시총 순위 ±10% 구간)
+    i = sum(1 for c in caps if c < cap)
+    lo_i, hi_i = max(0, i - n // 10), min(n, i + n // 10 + 1)
+    band = [r for r in mk if caps[lo_i] <= r["시총억"] <= caps[hi_i - 1]]
+    comp = {}
+    for k, label, higher in (("POR", "POR", False), ("PBR", "PBR", False), ("ROE", "영업ROE(%)", True)):
+        allv = [r[k] for r in mk]
+        bv = [r[k] for r in band]
+        pr, prb = ds.pct_rank(mine[k], allv), ds.pct_rank(mine[k], bv)
+        good = pr if higher else 100 - pr
+        comp[label] = {
+            "이 종목": round(mine[k], 2),
+            f"{me['시장']} 중앙값": round(statistics.median(allv), 2),
+            f"{me['시장']} 내 백분위": round(pr),
+            "비슷한 시총 중앙값": round(statistics.median(bv), 2),
+            "비슷한 시총 내 백분위": round(prb),
+            "판정": "시장보다 매력적" if good >= 75 else "시장보다 덜 매력적" if good <= 25 else "시장 평균권",
+        }
+    ranked = _rank(rows, "ALL", 0, -1e9, "score", 100000, exclude_holdings, 0)
+    pos = next((r for r in ranked if r["코드"] == me["코드"]), None)
+    out["지표 비교"] = comp
+    out["비교 범위"] = {f"{me['시장']} 흑자 보통주": len(mk), "비슷한 시총 구간(억)": [round(caps[lo_i]), round(caps[hi_i - 1])],
+                    "구간 종목 수": len(band)}
+    if pos:
+        out["종합점수 순위(전체 흑자 보통주)"] = f"{pos['순위']}/{len(ranked)}위 (점수 {pos['종합점수']})"
+    return out
+
+
+@mcp.tool()
+async def compare_to_market(company: str, fiscal_year: int = 0, exclude_holdings: bool = False) -> dict:
+    """한 종목의 POR·PBR·영업ROE가 같은 시장 전체와 시가총액이 비슷한 종목들 사이에서 몇 % 위치인지(백분위) 보여준다.
+    종합점수(rank_undervalued 방식) 전체 순위도 함께 준다. company: 종목명 또는 6자리 코드."""
+    now = datetime.now(KST)
+    year = fiscal_year or (now.year - 1 if now.month >= 4 else now.year - 2)
+    rows = await _load(year)
+    return {
+        "조회시각": now.strftime("%Y-%m-%d %H:%M"), "재무기준": f"{year}년 사업보고서",
+        **stock_position(rows, company, exclude_holdings),
+        "참고": ("백분위는 비교 종목 중 이 종목보다 값이 작은 곳의 비율이다. POR·PBR은 낮을수록, 영업ROE는 높을수록 매력적으로 본다. "
+               "비슷한 시총 구간은 같은 시장에서 시총 순위 앞뒤 10%다. 단순 지표 비교이며 투자 권유가 아니다."),
+    }
+
+
+_LAG = {"A": 1, "S": 2, "Q": 4, "M": 12, "SM": 24}
+_PER_YEAR = {"A": 1, "S": 2, "Q": 4, "M": 12, "SM": 24, "D": 250}
+
+
+def analyze_series(points, cycle):
+    """points: [(시점, 값)] 시간순 → 통계 요약"""
+    pts = [(t, v) for t, v in points if v is not None]
+    if len(pts) < 3:
+        return {"error": "값이 3개 미만이라 통계를 낼 수 없다."}
+    ts, xs = [p[0] for p in pts], [p[1] for p in pts]
+    last, prev = xs[-1], xs[-2]
+    out = {"기간": f"{ts[0]} ~ {ts[-1]} ({len(xs)}개)", "최신값": last, "최신 시점": ts[-1],
+           "직전 대비": {"변화": round(last - prev, 4), "변화율(%)": ds.rnd(ds.ratio(last - prev, abs(prev), 100), 2)}}
+    lag = _LAG.get(cycle)
+    if lag and len(xs) > lag:
+        out["전년 같은 때 대비"] = {"비교 시점": ts[-1 - lag], "변화": round(last - xs[-1 - lag], 4),
+                              "변화율(%)": ds.rnd(ds.ratio(last - xs[-1 - lag], abs(xs[-1 - lag]), 100), 2)}
+    years = (len(xs) - 1) / _PER_YEAR.get(cycle, 1)
+    if years >= 1:
+        out["연평균 증가율(CAGR, %)"] = ds.rnd(ds.cagr(xs[0], last, years), 2)
+    w = {"M": 12, "Q": 4, "D": 20, "SM": 6}.get(cycle, 3)
+    if len(xs) >= w:
+        ma = sum(xs[-w:]) / w
+        out[f"최근 {w}개 이동평균"] = round(ma, 4)
+        out["이동평균 대비(%)"] = ds.rnd(ds.ratio(last - ma, abs(ma), 100), 2)
+    out["분포"] = ds.describe(xs, 4)
+    out["역사적 위치(백분위)"] = round(ds.pct_rank(last, xs))
+    hi, lo = max(range(len(xs)), key=xs.__getitem__), min(range(len(xs)), key=xs.__getitem__)
+    out["최고"], out["최저"] = {"값": xs[hi], "시점": ts[hi]}, {"값": xs[lo], "시점": ts[lo]}
+    k = min(len(xs), 12)
+    s = ds.slope(xs[-k:])
+    out[f"최근 {k}개 추세(한 칸당 변화)"] = ds.rnd(s, 4)
+    diffs = [xs[i] - xs[i - 1] for i in range(1, len(xs))]
+    sc = ds.robust_scale(diffs)
+    if sc:
+        med = statistics.median(diffs)
+        jumps = [{"시점": ts[i], "변화": round(d, 4), "강건 z": round((d - med) / sc, 1)}
+                 for i, d in enumerate(diffs, start=1) if abs((d - med) / sc) >= 3.5]
+        jumps.sort(key=lambda j: -abs(j["강건 z"]))
+        out["평소와 다른 급변(강건 z 3.5 이상)"] = jumps[:8] or "없음"
+    return out
+
+
+@mcp.tool()
+def series_stats(
+    stat_code: str,
+    cycle: str,
+    start: str,
+    end: str,
+    item_code1: str = "",
+    item_code2: str = "",
+    item_code3: str = "",
+) -> dict:
+    """ECOS 통계 시계열(get_series와 같은 인자)을 통계로 요약한다.
+    최신값, 직전 대비·전년 같은 때 대비 변화, 연평균 증가율(CAGR), 이동평균 대비 괴리, 분포·역사적 백분위,
+    최고·최저 시점, 최근 추세 기울기, 평소와 다른 급변 시점(변화량의 강건 z점수)을 준다.
+    항목이 여러 개면 항목별로(최대 10개) 나눠 계산한다."""
+    rows = _call("StatisticSearch", stat_code, cycle, start, end, item_code1, item_code2, item_code3, end=1000)
+    groups: dict = {}
+    for r in rows:
+        name = " / ".join(x for x in [r.get("ITEM_NAME1"), r.get("ITEM_NAME2"), r.get("ITEM_NAME3")] if x)
+        groups.setdefault(name, {"단위": r.get("UNIT_NAME"), "pts": []})["pts"].append((r.get("TIME"), _num(r.get("DATA_VALUE"))))
+    if not groups:
+        return {"error": "조회된 값이 없다. stat_code·cycle·기간·item_code를 확인하라(list_items)."}
+    out = {name: {"단위": g["단위"], **analyze_series(sorted(g["pts"]), cycle.upper())}
+           for name, g in list(groups.items())[:10]}
+    if len(groups) > 10:
+        out["참고"] = f"항목이 {len(groups)}개라 앞 10개만 계산했다. item_code로 좁혀라."
+    return out
 
 
 @mcp.tool()

@@ -11,12 +11,16 @@
   6. get_cb_holders          임원·주요주주/대량보유 보고서로 CB 보유자와 회차 추정
   7. get_profitability       매출총이익·판관비·영업현금흐름·FCF 등으로 수익성과 이익의 질 평가
   8. get_working_capital     매출채권·재고·선수금·매입채무 변동과 회수기간, 현금이 묶인 곳 분석
+  9. get_ev_ebitda           시가총액+순차입금으로 EV/EBITDA
+ 10. check_financial_anomalies  5개년 회계 이상 신호·데이터 정합성 점검, Beneish M-score
+ 11. compare_peers           동종 업체와 지표별 중앙값·백분위 비교
 """
 import io
 import json
 import math
 import os
 import re
+import statistics
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -25,6 +29,8 @@ from datetime import date, datetime, timedelta
 from fractions import Fraction
 
 from mcp.server.fastmcp import FastMCP
+
+import datastats as ds
 
 PORT = int(os.environ.get("PORT", 8000))
 mcp = FastMCP("company-analysis", host="0.0.0.0", port=PORT)
@@ -904,10 +910,10 @@ def _amount(v):
     return -n if neg else n
 
 
-def pick_accounts(rows, columns):
+def pick_accounts(rows, columns, accounts=None):
     """전체 재무제표 rows에서 ACCOUNTS 항목을 찾아 {항목: [기간별 금액]}. columns = 기간별로 읽을 필드명 목록"""
     out = {}
-    for key, (sjs, ids, names) in ACCOUNTS.items():
+    for key, (sjs, ids, names) in (accounts or ACCOUNTS).items():
         cand = [r for r in rows if r.get("sj_div") in sjs]
         row = next((r for i in ids for r in cand if r.get("account_id") == i), None)
         if row is None:
@@ -1670,6 +1676,414 @@ def get_ev_ebitda(company: str, fs: str = "자동", include_lease: bool = True) 
         "참고": ("EV = 시가총액 + 이자부부채(차입금·사채·전환사채" + ("·리스부채" if include_lease else "") + ") − 현금성자산"
                "(현금및현금성자산·단기금융상품 등) + 비지배지분(연결일 때). 장기금융상품·투자주식은 현금에 넣지 않았습니다. "
                "LTM = 직전 연간 + 올해 누적 − 작년 같은 기간 누적. 우선주 시가총액은 포함하지 않습니다. " + LEGAL),
+    }
+
+
+# ================================================================ 10. 회계 이상 신호 점검
+
+EXTRA_ACCOUNTS = {
+    "매출채권": (("BS",), ["ifrs-full_TradeAndOtherCurrentReceivables", "ifrs-full_CurrentTradeReceivables",
+                         "dart_ShortTermTradeReceivable"],
+             ["매출채권및기타채권", "매출채권및기타유동채권", "매출채권", "단기매출채권", "매출채권및기타수취채권"]),
+    "재고자산": (("BS",), ["ifrs-full_Inventories"], ["재고자산"]),
+    "유동자산": (("BS",), ["ifrs-full_CurrentAssets"], ["유동자산"]),
+    "유형자산": (("BS",), ["ifrs-full_PropertyPlantAndEquipment"], ["유형자산"]),
+    "자본금": (("BS",), ["ifrs-full_IssuedCapital"], ["자본금"]),
+}
+_ANN_COLS = ["thstrm_amount", "frmtrm_amount", "bfefrmtrm_amount"]
+# Beneish M-score 8변수 가중치와 '조작 의심' 경계(-1.78)
+BENEISH = {"DSRI": 0.920, "GMI": 0.528, "AQI": 0.404, "SGI": 0.892, "DEPI": 0.115, "SGAI": -0.172,
+           "TATA": 4.679, "LVGI": -0.327}
+BENEISH_NOTE = {"DSRI": "매출채권/매출 증가(1.465↑ 주의)", "GMI": "매출총이익률 하락(1.193↑ 주의)",
+                "AQI": "자산 중 실체 불분명 자산 증가(1.254↑ 주의)", "SGI": "매출 성장(1.607↑ 주의)",
+                "DEPI": "감가상각 속도 둔화(1.077↑ 주의)", "SGAI": "판관비/매출 증가",
+                "TATA": "발생액(순이익−영업현금흐름)/총자산(0.031↑ 주의)", "LVGI": "부채비율 상승"}
+
+
+def annual_values(rows):
+    """연간 전체 재무제표 rows → 3개년 [{항목: 원}] (당기, 전기, 전전기 순)"""
+    acc = {**ACCOUNTS, **EXTRA_ACCOUNTS}
+    vals = pick_accounts(rows, _ANN_COLS, acc)
+    out = [{k: v[i] for k, v in vals.items() if v[i] is not None} for i in range(3)]
+    da, _ = da_from_statements(rows, _ANN_COLS)
+    for i, x in enumerate(da):
+        if x is not None:
+            out[i]["_DA"] = x
+    for i, col in enumerate(_ANN_COLS):
+        debt, cash, _ = pick_net_debt(rows, col)
+        if debt or cash:
+            out[i]["_차입금"] = sum(v for _, v in debt)
+            out[i]["_현금"] = sum(v for _, v in cash)
+    return out
+
+
+def merge_years(reports):
+    """[(사업연도, 3개년 값)] 최신부터 → ({연도: 값}, 재작성 목록). 같은 해는 최신 보고서 값을 씀"""
+    years, restated = {}, []
+    for yy, vals in reports:
+        for back, v in enumerate(vals):
+            if not v:
+                continue
+            y = yy - back
+            if y not in years:
+                years[y] = dict(v)
+                continue
+            for k in ("매출액", "영업이익", "당기순이익", "자본총계"):
+                a, b = years[y].get(k), v.get(k)
+                if a is not None and b is not None and abs(a - b) > max(abs(a), 1e8) * 0.01:
+                    restated.append(f"{y}년 {k}: 처음 보고 {round(b / 1e8, 1)}억 → 나중 보고 {round(a / 1e8, 1)}억")
+    return years, restated
+
+
+def beneish(cur, prev):
+    """두 해 값으로 Beneish M-score 변수. 계산 못 한 변수는 빠짐 → (변수 dict, M점수 또는 None)"""
+    g = lambda d, k: d.get(k)
+    S1, S0 = g(cur, "매출액"), g(prev, "매출액")
+    v = {}
+    if S1 and S0:
+        ar1, ar0 = g(cur, "매출채권"), g(prev, "매출채권")
+        if ar1 is not None and ar0:
+            v["DSRI"] = (ar1 / S1) / (ar0 / S0)
+        c1, c0 = g(cur, "매출원가"), g(prev, "매출원가")
+        if c1 is not None and c0 is not None:
+            gm1, gm0 = (S1 - abs(c1)) / S1, (S0 - abs(c0)) / S0
+            if gm1 > 0:
+                v["GMI"] = gm0 / gm1
+        v["SGI"] = S1 / S0
+        sg1, sg0 = g(cur, "판관비"), g(prev, "판관비")
+        if sg1 is not None and sg0:
+            v["SGAI"] = (abs(sg1) / S1) / (abs(sg0) / S0)
+    ta1, ta0 = g(cur, "자산총계"), g(prev, "자산총계")
+    if ta1 and ta0:
+        ca1, ca0, pp1, pp0 = (g(cur, "유동자산"), g(prev, "유동자산"), g(cur, "유형자산"), g(prev, "유형자산"))
+        if None not in (ca1, ca0, pp1, pp0):
+            q0 = 1 - (ca0 + pp0) / ta0
+            if q0 > 0:
+                v["AQI"] = (1 - (ca1 + pp1) / ta1) / q0
+        l1, l0 = g(cur, "부채총계"), g(prev, "부채총계")
+        if l1 is not None and l0:
+            v["LVGI"] = (l1 / ta1) / (l0 / ta0)
+        ni, ocf = g(cur, "당기순이익"), g(cur, "영업현금흐름")
+        if ni is not None and ocf is not None:
+            v["TATA"] = (ni - ocf) / ta1
+    d1, d0, pp1, pp0 = g(cur, "_DA"), g(prev, "_DA"), g(cur, "유형자산"), g(prev, "유형자산")
+    if d1 and d0 and pp1 is not None and pp0 is not None:
+        v["DEPI"] = (d0 / (d0 + pp0)) / (d1 / (d1 + pp1))
+    m = -4.84 + sum(BENEISH[k] * v[k] for k in BENEISH) if len(v) == len(BENEISH) else None
+    return v, m
+
+
+def anomaly_checks(years, restated):
+    """연도별 값(원) → 점검 결과 목록 [{점검, 판정, 근거}]"""
+    ys = sorted(years)
+    V = [years[y] for y in ys]
+    eok = lambda n: None if n is None else round(n / 1e8, 1)
+    checks = []
+
+    def add(name, ok, why):
+        checks.append({"점검": name, "판정": "주의" if ok is False else "양호" if ok else "자료 부족", "근거": why})
+
+    # 1. 데이터 정합성: 자산 = 부채 + 자본
+    bad = [str(y) for y, v in zip(ys, V) if None not in (v.get("자산총계"), v.get("부채총계"), v.get("자본총계"))
+           and abs(v["자산총계"] - v["부채총계"] - v["자본총계"]) > abs(v["자산총계"]) * 0.005]
+    has = any(None not in (v.get("자산총계"), v.get("부채총계"), v.get("자본총계")) for v in V)
+    add("데이터 정합성(자산 = 부채 + 자본)", (not bad) if has else None,
+        f"맞지 않는 해: {', '.join(bad)} — DART 원자료나 계정 선택 오류 가능" if bad else "모든 해 일치")
+    # 2. 매출 - 매출원가 = 매출총이익 검산
+    bad = [str(y) for y, v in zip(ys, V) if None not in (v.get("매출액"), v.get("매출원가"), v.get("매출총이익"))
+           and abs(v["매출액"] - abs(v["매출원가"]) - v["매출총이익"]) > abs(v["매출액"]) * 0.01]
+    has = any(None not in (v.get("매출액"), v.get("매출원가"), v.get("매출총이익")) for v in V)
+    add("데이터 정합성(매출 − 원가 = 매출총이익)", (not bad) if has else None,
+        f"맞지 않는 해: {', '.join(bad)}" if bad else "모든 해 일치" if has else "매출원가·매출총이익 계정이 없는 회사")
+    # 3. 재작성
+    add("과거 숫자 재작성", not restated, "; ".join(restated[:5]) if restated else "겹치는 해의 숫자가 같음")
+    # 4. 이익의 질: 누적 순이익 대비 누적 영업현금흐름, 최근 발생액 비율
+    pairs = [(v.get("당기순이익"), v.get("영업현금흐름")) for v in V if None not in (v.get("당기순이익"), v.get("영업현금흐름"))]
+    if pairs:
+        ni, ocf = sum(p[0] for p in pairs), sum(p[1] for p in pairs)
+        r = ocf / ni if ni > 0 else None
+        add(f"이익의 현금화({len(pairs)}년 누적)", None if r is None else r >= 0.7,
+            f"누적 순이익 {eok(ni)}억, 누적 영업현금흐름 {eok(ocf)}억" + (f" → {r:.2f}배(0.7배 미만이면 주의)" if r is not None else " (누적 적자)"))
+    last, prev = V[-1], V[-2] if len(V) > 1 else {}
+    ta = [x for x in (last.get("자산총계"), prev.get("자산총계")) if x]
+    if None not in (last.get("당기순이익"), last.get("영업현금흐름")) and ta:
+        acc = (last["당기순이익"] - last["영업현금흐름"]) / (sum(ta) / len(ta))
+        add(f"{ys[-1]}년 발생액 비율((순이익−영업현금흐름)÷평균자산)", acc <= 0.1,
+            f"{acc * 100:.1f}% (10% 넘으면 장부 이익이 현금보다 크게 앞섬)")
+    bad = [str(y) for y, v in zip(ys, V) if (v.get("영업이익") or 0) > 0 and (v.get("영업현금흐름") or 0) < 0]
+    add("흑자인데 영업현금흐름 마이너스", not bad, f"해당 연도: {', '.join(bad)}" if bad else "없음")
+    # 5·6. 매출채권·재고가 매출보다 빨리 느는지
+    for k, label in (("매출채권", "매출채권"), ("재고자산", "재고")):
+        a1, a0, s1, s0 = last.get(k), prev.get(k), last.get("매출액"), prev.get("매출액")
+        ga, gs = ds.growth(a1, a0), ds.growth(s1, s0)
+        if ga is None or gs is None:
+            add(f"{label} 증가 vs 매출 증가", None, f"{label} 또는 매출 자료 부족")
+            continue
+        days = [ds.ratio(v.get(k), v.get("매출액"), 365) for v in V]
+        hist = [d for d in days[:-1] if d is not None]
+        why = f"{ys[-1]}년 {label} {ga:+.0f}%, 매출 {gs:+.0f}%"
+        if days[-1] is not None and hist:
+            why += f" / 매출 대비 {label} 일수 {days[-1]:.0f}일(이전 중앙값 {statistics.median(hist):.0f}일)"
+        add(f"{label} 증가 vs 매출 증가", ga - gs <= 20, why + " — 차이 20%p 넘으면 주의")
+    # 7. 영업외 이익 의존
+    bad = [str(y) for y, v in zip(ys, V) if (v.get("영업이익") or 0) > 0 and (v.get("당기순이익") or 0) > v["영업이익"] * 1.5]
+    add("순이익이 영업이익보다 훨씬 큰 해", not bad,
+        f"{', '.join(bad)} — 자산 매각·평가이익 등 일회성 이익 확인" if bad else "없음")
+    # 8. 자본잠식
+    eq, cap = last.get("자본총계"), last.get("자본금")
+    if eq is not None and cap:
+        rate = (cap - eq) / cap * 100
+        add("자본잠식", eq >= cap, "완전 자본잠식(자본총계 0 이하)" if eq <= 0 else
+            f"자본잠식률 {rate:.0f}%(50% 이상이면 관리종목 사유)" if eq < cap else f"자본총계가 자본금의 {eq / cap:.1f}배")
+    # 9. 현금과 차입금이 동시에 많은지
+    c, d, a = last.get("_현금"), last.get("_차입금"), last.get("자산총계")
+    if c is not None and d is not None and a:
+        add("현금·차입금 동시 과다", not (c / a > 0.2 and d / a > 0.2),
+            f"현금성자산 {c / a * 100:.0f}%, 이자부부채 {d / a * 100:.0f}% (자산 대비, 둘 다 20% 넘으면 자금 쓰임새 확인)")
+    # 10. 비율이 과거와 동떨어졌는지(강건 z점수, 최소 폭 바닥값 둠)
+    series = {
+        "매출총이익률(%)": ([ds.ratio(v.get("매출총이익") if v.get("매출총이익") is not None else (
+            v["매출액"] - abs(v["매출원가"]) if None not in (v.get("매출액"), v.get("매출원가")) else None),
+            v.get("매출액"), 100) for v in V], 1.0, 3),
+        "영업이익률(%)": ([ds.ratio(v.get("영업이익"), v.get("매출액"), 100) for v in V], 1.0, 3),
+        "매출채권 회수일수": ([ds.ratio(v.get("매출채권"), v.get("매출액"), 365) for v in V], 5.0, 15),
+        "재고 보유일수": ([ds.ratio(v.get("재고자산"), abs(v["매출원가"]) if v.get("매출원가") else None, 365) for v in V], 5.0, 15),
+    }
+    odd = []
+    for label, (xs, floor, min_gap) in series.items():
+        hist = [x for x in xs[:-1] if x is not None]
+        x = xs[-1]
+        if x is None or len(hist) < 3:
+            continue
+        med = statistics.median(hist)
+        z = (x - med) / max(ds.robust_scale(hist) or 0, floor)
+        if abs(z) >= 3 and abs(x - med) >= min_gap:
+            odd.append(f"{label} {x:.1f}(이전 중앙값 {med:.1f}, z {z:+.1f})")
+    add("최근 비율이 과거와 동떨어짐", not odd, "; ".join(odd) if odd else "매출총이익률·영업이익률·회수일수·재고일수 모두 과거 범위 안")
+    return checks
+
+
+@mcp.tool()
+def check_financial_anomalies(company: str, fs: str = "자동") -> dict:
+    """최근 5개 사업연도 전체 재무제표로 회계 이상 신호와 데이터 오류를 점검합니다.
+    데이터 정합성(자산=부채+자본, 매출총이익 검산), 과거 숫자 재작성, 이익의 현금화(누적 영업현금흐름÷순이익),
+    발생액 비율, 흑자인데 현금흐름 마이너스, 매출채권·재고가 매출보다 빨리 느는지, 영업외 이익 의존,
+    자본잠식, 현금·차입금 동시 과다, 과거와 동떨어진 비율(강건 z점수), Beneish M-score(이익 조작 가능성 통계 모형)를 봅니다.
+    fs: 자동(연결 우선) | 연결 | 별도. 금액 단위 억 원."""
+    name, corp, _ = _find(company)
+    if not corp:
+        return _not_found(company)
+    f = {"cfs": "연결", "ofs": "별도", "auto": "자동", "개별": "별도"}.get((fs or "자동").strip().lower(), (fs or "자동").strip())
+    order = FS_OPTIONS.get(f, FS_OPTIONS["자동"])
+    latest, label = None, None
+    for y in (date.today().year, date.today().year - 1, date.today().year - 2):
+        rows, label = _full_fs(corp, y, 4, order)
+        if rows:
+            latest = (y, rows)
+            break
+    if not latest:
+        return {"회사": name, "error": "최근 3년 사업보고서 전체 재무제표를 찾지 못했습니다(금융업·최근 상장사는 없을 수 있음)."}
+    reports = [(latest[0], annual_values(latest[1]))]
+    # 2년 전 보고서도 같은 기준(연결/별도)으로 받아 5개년을 만들고, 겹치는 해로 재작성 여부를 봄
+    old, _ = _full_fs(corp, latest[0] - 2, 4, (("CFS" if label == "연결" else "OFS", label),))
+    if old:
+        reports.append((latest[0] - 2, annual_values(old)))
+    years, restated = merge_years(reports)
+    if not years:
+        return {"회사": name, "error": "재무제표에서 필요한 계정을 찾지 못했습니다."}
+    ys = sorted(years)
+    checks = anomaly_checks(years, restated)
+    bv, m = beneish(years[ys[-1]], years[ys[-2]]) if len(ys) > 1 else ({}, None)
+    ben = {"변수": {k: {"값": round(x, 3), "뜻": BENEISH_NOTE[k]} for k, x in bv.items()}}
+    if m is not None:
+        ben["M점수"] = round(m, 2)
+        ben["판정"] = ("주의: -1.78보다 큼(조작 기업과 비슷한 재무 모양)" if m > -1.78 else "-1.78 이하(조작 기업과 다른 모양)")
+    else:
+        ben["판정"] = f"8개 변수 중 {len(bv)}개만 계산돼 M점수를 내지 않았습니다(없는 계정: " + \
+                    ", ".join(k for k in BENEISH if k not in bv) + ")."
+    eok = lambda n: None if n is None else round(n / 1e8, 1)
+    table = [{"연도": y, **{k: eok(years[y].get(k)) for k in
+                          ("매출액", "매출원가", "영업이익", "당기순이익", "영업현금흐름", "매출채권", "재고자산",
+                           "자산총계", "부채총계", "자본총계", "자본금")}} for y in ys]
+    warn = [c for c in checks if c["판정"] == "주의"]
+    return {
+        "회사": name,
+        "기준": f"{ys[0]}~{ys[-1]}년 사업보고서({label}재무제표)",
+        "한줄 요약": (f"점검 {len(checks)}개 중 주의 {len(warn)}개" + (f": {', '.join(c['점검'] for c in warn)}" if warn else "")
+                  + (" / M점수 경계 넘음" if m is not None and m > -1.78 else "")),
+        "점검 결과": checks,
+        "Beneish M-score": ben,
+        "연도별 금액(억원)": table,
+        "참고": ("'주의'는 확인해 볼 신호일 뿐 분식이나 부실의 증거가 아닙니다. 업종 특성(수주산업의 매출채권, 유통업의 재고 등)과 "
+               "공시·감사의견을 함께 보세요. M-score는 미국 기업으로 만든 통계 모형이라 참고용이며, 금융업에는 맞지 않습니다. "
+               "같은 해 숫자는 최근 보고서(재작성 반영) 값을 씁니다. " + LEGAL),
+    }
+
+
+# ================================================================ 11. 동종 업체와 비교
+
+PEER_METRICS = [  # (이름, 높을수록 좋음?)
+    ("매출 증가율(%)", True), ("영업이익률(%)", True), ("순이익률(%)", True), ("ROE(%)", True),
+    ("부채비율(%)", False), ("PER(배)", False), ("POR(배)", False), ("PBR(배)", False),
+]
+_MULTI_KEYS = {"매출액": ("매출액", "수익(매출액)", "영업수익"), "영업이익": ("영업이익", "영업이익(손실)"),
+               "당기순이익": ("당기순이익", "당기순이익(손실)"), "부채총계": ("부채총계",), "자본총계": ("자본총계",)}
+
+
+def multi_accounts(rows):
+    """fnlttMultiAcnt rows → {corp_code: {항목: 당기 원, '_전기매출': 원, '_기준': 연결/별도}} (연결 우선)"""
+    raw = {}
+    for r in rows:
+        acc = (r.get("account_nm") or "").replace(" ", "")
+        key = next((k for k, names in _MULTI_KEYS.items() if acc in names), None)
+        if not key:
+            continue
+        d = raw.setdefault(r.get("corp_code"), {}).setdefault(r.get("fs_div"), {})
+        d.setdefault(key, _amount(r.get("thstrm_amount")))
+        if key == "매출액":
+            d.setdefault("_전기매출", _amount(r.get("frmtrm_amount")))
+    out = {}
+    for c, d in raw.items():
+        fs = "CFS" if d.get("CFS") else "OFS"
+        out[c] = {**d.get(fs, {}), "_기준": "연결" if fs == "CFS" else "별도"}
+    return out
+
+
+def peer_metrics(v, cap):
+    """재무(원)·시가총액(억 원) → 비교 지표"""
+    rev, op, ni, eq, debt = (v.get(k) for k in ("매출액", "영업이익", "당기순이익", "자본총계", "부채총계"))
+    capw = cap * 1e8 if cap else None
+    pos = lambda x: x if x and x > 0 else None
+    return {
+        "매출 증가율(%)": ds.growth(rev, v.get("_전기매출")),
+        "영업이익률(%)": ds.ratio(op, rev, 100),
+        "순이익률(%)": ds.ratio(ni, rev, 100),
+        "ROE(%)": ds.ratio(ni, pos(eq), 100),
+        "부채비율(%)": ds.ratio(debt, pos(eq), 100),
+        "PER(배)": ds.ratio(capw, pos(ni)),
+        "POR(배)": ds.ratio(capw, pos(op)),
+        "PBR(배)": ds.ratio(capw, pos(eq)),
+    }
+
+
+def peer_compare(target, peers):
+    """target: {지표: 값}, peers: [{지표: 값}] → 지표별 비교"""
+    out = {}
+    for k, higher in PEER_METRICS:
+        xs = [p.get(k) for p in peers if p.get(k) is not None]
+        x = target.get(k)
+        row = {"이 회사": ds.rnd(x, 2), "동종 중앙값": ds.rnd(ds.pctile(xs, 50), 2), "동종 평균": ds.rnd(sum(xs) / len(xs), 2) if xs else None,
+               "동종 하위25%~상위25%": [ds.rnd(ds.pctile(xs, 25), 2), ds.rnd(ds.pctile(xs, 75), 2)] if xs else None,
+               "비교 회사 수": len(xs)}
+        if x is None:
+            row["판정"] = "계산 불가(적자·자본잠식 등)"
+        elif len(xs) < 2:
+            row["판정"] = "비교 회사 부족"
+        else:
+            pr = ds.pct_rank(x, xs)
+            good = pr if higher else 100 - pr
+            row["동종 내 백분위"] = round(pr)
+            row["판정"] = "동종보다 좋음" if good >= 75 else "동종보다 나쁨" if good <= 25 else "동종과 비슷"
+            z = ds.robust_z(x, xs)
+            if z is not None and abs(z) >= 3:
+                row["판정"] += f" (동떨어진 값, 강건 z {z:+.1f})"
+        out[k] = row
+    return out
+
+
+def _naver_peers(stock):
+    """네이버 종목 정보의 동일업종 비교 목록(있을 때만). [(종목코드, 이름)]"""
+    try:
+        integ = json.loads(_http(f"https://m.stock.naver.com/api/stock/{stock}/integration"))
+    except Exception:
+        return []
+    for k, v in integ.items():
+        if "industry" in k.lower() and isinstance(v, list):
+            return [(i.get("itemCode"), i.get("stockName")) for i in v
+                    if isinstance(i, dict) and i.get("itemCode") and i.get("itemCode") != stock][:10]
+    return []
+
+
+@mcp.tool()
+def compare_peers(company: str, peers: str = "", year: int = 0) -> dict:
+    """회사를 동종 업체들과 통계로 비교합니다(최근 사업보고서 + 네이버 실시간 시가총액).
+    매출 증가율·영업이익률·순이익률·ROE·부채비율·PER·POR(시총÷영업이익)·PBR을 동종 중앙값·평균·사분위와 견주고
+    동종 내 백분위와 '좋음/비슷/나쁨'을 판정합니다. 업종에서 동떨어진 회사(이상값)도 표시합니다.
+    peers: 비교할 회사 이름이나 종목코드를 쉼표로(예: '에코프로비엠, 엘앤에프, 포스코퓨처엠'), 최대 15곳.
+    비우면 네이버의 동일업종 목록을 시도합니다. year: 사업연도(0이면 최근)."""
+    name, corp, stock = _find(company)
+    if not corp:
+        return _not_found(company)
+    found, missing, src = [], [], "직접 입력"
+    if peers.strip():
+        for p in [x.strip() for x in re.split(r"[,;\n/]+", peers) if x.strip()][:15]:
+            row = _find(p)
+            (found if row[1] and row[1] != corp else missing).append(row if row[1] else p)
+    else:
+        src = "네이버 동일업종 목록"
+        for code, _ in _naver_peers(stock):
+            row = _find(code)
+            if row[1] and row[1] != corp:
+                found.append(row)
+    found = list(dict.fromkeys(found))
+    if len(found) < 2:
+        return {"회사": name, "error": "비교할 회사가 2곳 이상 필요합니다. peers에 동종 회사 이름을 쉼표로 넣어 주세요"
+                                      "(예: peers='에코프로비엠, 엘앤에프, 포스코퓨처엠').",
+                "못 찾은 이름": [m for m in missing if isinstance(m, str)] or None}
+    corps = [(name, corp, stock)] + found
+    codes = ",".join(c[1] for c in corps)
+    data, yy = None, None
+    for y in ([year] if year else [date.today().year - 1, date.today().year - 2]):
+        data = _dart("fnlttMultiAcnt.json", corp_code=codes, bsns_year=str(y), reprt_code="11011")
+        fin = multi_accounts(data["list"]) if data else {}
+        if fin.get(corp):
+            yy = y
+            break
+    if not yy:
+        return {"회사": name, "error": "사업보고서 주요 계정을 찾지 못했습니다. year를 지정해 보세요."}
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as ex:
+        caps = list(ex.map(lambda c: _naver_market_cap(c[2])[1], corps))
+        infos = list(ex.map(lambda c: _dart("company.json", corp_code=c[1]) or {}, corps))
+    table, mets = [], []
+    for (n, c, s), cap, info in zip(corps, caps, infos):
+        v = fin.get(c)
+        m = peer_metrics(v, cap) if v else {}
+        mets.append(m)
+        table.append({"회사": n, "종목코드": s, "업종코드": info.get("induty_code"), "기준": v.get("_기준") if v else None,
+                      "시가총액(억)": cap, "매출액(억)": round(v["매출액"] / 1e8, 1) if v and v.get("매출액") else None,
+                      **{k: ds.rnd(x, 1) for k, x in m.items()}})
+    flags = []
+    no_fin = [t["회사"] for t in table[1:] if t["기준"] is None]
+    if no_fin:
+        flags.append(f"{yy}년 사업보고서가 없어 빠진 회사: {', '.join(no_fin)}")
+    ind = (table[0].get("업종코드") or "")[:3]
+    other = [t["회사"] for t in table[1:] if ind and (t.get("업종코드") or "")[:3] != ind]
+    if other:
+        flags.append(f"업종코드(앞 3자리)가 이 회사({ind})와 다른 곳: {', '.join(other)} — 정말 같은 업종인지 확인하세요.")
+    if len({t["기준"] for t in table if t["기준"]}) > 1:
+        flags.append("연결·별도 재무제표가 섞여 있습니다(지주사·자회사 많은 회사는 차이가 큼).")
+    out_names = {}
+    for k, _ in PEER_METRICS:
+        xs = [(t["회사"], m.get(k)) for t, m in zip(table[1:], mets[1:]) if m.get(k) is not None]
+        lo, hi = ds.iqr_bounds([x for _, x in xs])
+        if lo is not None and len(xs) >= 4:
+            o = [n for n, x in xs if x < lo or x > hi]
+            if o:
+                out_names[k] = o
+    return {
+        "회사": name,
+        "기준": f"{yy}년 사업보고서, 시가총액은 네이버 실시간",
+        "비교 대상": f"{src} {len(found)}곳",
+        "지표별 비교": peer_compare(mets[0], mets[1:]),
+        "회사별 표": table,
+        "동종 안의 이상값(사분위 범위 밖)": out_names or None,
+        "눈여겨볼 점": flags or None,
+        "못 찾은 이름": [m for m in missing if isinstance(m, str)] or None,
+        "참고": ("중앙값을 주로 보세요(소수 회사의 극단값에 평균이 쉽게 끌려감). PER·POR·PBR은 적자·자본잠식이면 비웁니다. "
+               "동종 내 백분위는 비교 회사 중 이 회사보다 값이 작은 곳의 비율입니다(PER·부채비율처럼 낮을수록 좋은 지표는 백분위가 낮을수록 좋음). "
+               "'좋음/나쁨'은 동종 내 상위·하위 25% 기준이며, 비교 회사가 적으면 통계가 흔들립니다. 업종코드는 DART 표준산업분류입니다. "
+               + LEGAL),
     }
 
 
