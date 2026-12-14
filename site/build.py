@@ -47,7 +47,7 @@ def f1(n): return f"{n:,.1f}"
 def f2(n): return f"{n:,.2f}"
 def mk(m): return "코스피" if m == "KOSPI" else "코스닥"
 
-FONT = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">'
+FONT = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">'
 
 def head(title, desc, path, depth=0):
     pre = "../" * depth
@@ -70,10 +70,10 @@ def head(title, desc, path, depth=0):
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{BASE}{path}">
 <meta property="og:site_name" content="{E(SITE)}">
-<meta name="theme-color" content="#1240e0">
+<meta name="theme-color" content="#eef2e8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111813" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
 {ver}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' rx='1' fill='%231240e0'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f3d2c'/%3E%3Cpath d='M3 6h10M3 9.5h10M3 13h6' stroke='%23eef2e8' stroke-width='1.4'/%3E%3Cpath d='M5.5 2.5v11' stroke='%23c0321e' stroke-width='1.2'/%3E%3C/svg%3E">
 {FONT}
 <link rel="stylesheet" href="{pre}assets/style.css">
 <script>document.documentElement.classList.add('js')</script>
@@ -111,6 +111,28 @@ def bars(rows, key, fmt, href=None, mx=None, cls=""):
         h = f' href="{href(r)}"' if href else ""
         out.append(f'<{tag} class="bar{cls}"{h} style="--i:{i}"><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{w:.1f}%"></i></span><span class="v num">{fmt(r[key])}</span></{tag}>')
     return '<div class="bars">' + "".join(out) + "</div>"
+
+YRS = max(2, math.ceil(max(s["por"] for s in S)))  # 장부 칸 수: 순위 30곳 중 가장 비싼 종목의 POR(영업이익 몇 년치)을 올림
+
+def stamp(pairs):
+    """장부 머리의 기입란(이름표 + 값)."""
+    return '<dl class="stamp">' + "".join(f'<div><dt>{E(k)}</dt><dd>{v}</dd></div>' for k, v in pairs) + '</dl>'
+
+def cells(por, i=0):
+    """영업이익 1년치 = 한 칸. POR만큼 칸을 칠한다."""
+    out = []
+    for j in range(YRS):
+        f = max(0.0, min(1.0, por - j))
+        out.append(f'<i style="--f:{f:.3f};--d:{i*90+j*140}ms"></i>')
+    return '<span class="yrs" aria-hidden="true">' + "".join(out) + '</span>'
+
+def ledger(rows):
+    """회수 기간 장부: 종목마다 영업이익 몇 년치에 팔리는지 칸으로."""
+    head = "".join(f'<i>{j+1}년</i>' for j in range(YRS))
+    out = [f'<div class="lg-h" aria-hidden="true"><span>종목</span><span class="yrs">{head}</span><span>POR</span></div>']
+    for i, r in enumerate(rows):
+        out.append(f'<a class="lg-r" href="stocks/{r["code"]}.html"><span class="n">{E(r["name"])}</span>{cells(r["por"], i)}<span class="v num">{f2(r["por"])}<small>배</small></span></a>')
+    return '<div class="ledger">' + "".join(out) + '</div>'
 
 # ---------- 그래픽 ----------
 def nice_max(v):
@@ -259,26 +281,26 @@ def home():
     h += f'''<main id="main">
 <section class="hero"><div class="wrap grid">
 <div>
-<p class="eyebrow">{ASOF} 기준 · {FISCAL} 실적</p>
+{stamp([("기준일", f"{_y}. {_m}. {_d}."), ("실적", E(FISCAL))])}
 <h1>영업이익 {math.ceil(max(x["por"] for x in S))}년치도 안 되는 값에 거래되는 시총 500억 미만 {len(S)}곳</h1>
 <p class="lead">시가총액 500억 원 미만인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤습니다.</p>
 <div class="figs">
-<div><b class="num">{f2(med_por)}배</b><span>POR 중앙값 · 시가총액 ÷ 영업이익</span></div>
-<div><b class="num">{f2(avg("pbr"))}배</b><span>평균 PBR · 장부가치의 {avg("pbr")*100:.0f}% 가격</span></div>
+<div><b class="num">{f2(med_por)}배</b><span>POR 중앙값(시가총액 ÷ 영업이익)</span></div>
+<div><b class="num">{f2(avg("pbr"))}배</b><span>평균 PBR, 장부가치의 {avg("pbr")*100:.0f}% 값</span></div>
 <div><b class="num">{f1(avg("roe"))}%</b><span>평균 영업ROE</span></div>
 <div><b class="num">{nflag}곳</b><span>점검할 신호가 하나 이상 있는 종목</span></div>
 </div>
 </div>
 <div class="panel">
 <h3>회수 기간이 가장 짧은 8곳</h3>
-<p class="sub">POR 낮은 순. 1.00이면 1년 영업이익으로 회사 전체 값을 치른다는 뜻입니다.</p>
-{bars(top, "por", f2, href=lambda r: f"stocks/{r['code']}.html")}
+<p class="sub">한 칸이 영업이익 1년치예요. 칠한 길이만큼이 지금 시가총액입니다.</p>
+{ledger(top)}
 </div>
 </div></section>
 
 <section class="band"><div class="wrap">
 <h2>한눈에 보는 30곳</h2>
-<p class="lead">왼쪽으로 갈수록 영업이익에 비해 쌉니다. 점이 클수록 시가총액이 크고, 주황 점은 점검할 신호가 있는 종목입니다. 점을 누르면 종목 정보가 뜹니다.</p>
+<p class="lead">왼쪽으로 갈수록 영업이익에 비해 쌉니다. 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목입니다. 점을 누르면 종목 정보가 뜹니다.</p>
 <div class="ctl">
 <div class="seg" role="group" aria-label="세로축"><button id="y-roe" aria-pressed="true">세로축 영업ROE</button><button id="y-pbr" aria-pressed="false">세로축 PBR</button></div>
 <div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span><span>종합점수 상위 5곳 이름 표시</span></div>
@@ -339,7 +361,7 @@ const sc=document.getElementById('sc'),tip=document.getElementById('tip'),wrap=s
 let cur=null;
 function show(p){{
  cur=p;const d=p.dataset;
- tip.innerHTML='<b>'+d.rank+'위 '+d.n+'</b><span>POR '+d.por+'배 · PBR '+d.pbr+'배</span><span>영업ROE '+d.roe+'% · 시총 '+d.cap+'억</span><span class="'+(d.clean==='1'?'g':'w')+'">'+d.fl+'</span><a href="stocks/'+d.code+'.html">상세 보기 →</a>';
+ tip.innerHTML='<b>'+d.rank+'위 '+d.n+'</b><span>POR '+d.por+'배 · PBR '+d.pbr+'배</span><span>영업ROE '+d.roe+'% · 시총 '+d.cap+'억</span><span class="'+(d.clean==='1'?'g':'w')+'">'+d.fl+'</span><a href="stocks/'+d.code+'.html">상세 보기</a>';
  tip.hidden=false;
  const c=p.querySelector('circle').getBoundingClientRect(),w=wrap.getBoundingClientRect();
  let x=c.left-w.left+wrap.scrollLeft+c.width/2,y=c.top-w.top+c.height+8;
@@ -404,6 +426,7 @@ def stock(i, s):
 <p class="crumb"><a href="../index.html">순위</a> / {s["rank"]}위</p>
 <h1>{E(s["name"])}</h1>
 <div class="tags"><span class="tag num">{s["code"]}</span><span class="tag">{mk(s["mkt"])}</span><span class="tag">{fsn}재무제표 기준</span></div>
+<div class="payback"><p>지금 시가총액은 영업이익 <b class="num">{f2(s["por"])}년치</b>입니다.</p>{cells(s["por"])}</div>
 <div class="kpis">
 <div><b class="num">{f0(s["cap"])}억</b><span>시가총액</span></div>
 <div><b class="num">{f2(s["por"])}배</b><span>POR</span></div>
@@ -428,7 +451,7 @@ def stock(i, s):
 
 <section class="band alt"><div class="wrap">
 <h2>30곳 사이에서 어디쯤인가</h2>
-<p class="lead">회색 점이 순위에 오른 30개 종목, 초록 점이 {E(s["name"])}입니다.</p>
+<p class="lead">흐린 점이 순위에 오른 30개 종목, 노란 점이 {E(s["name"])}입니다.</p>
 <div class="strips">
 {strip("POR", "por", s, f2, "배")}
 {strip("PBR", "pbr", s, f2, "배")}
@@ -481,7 +504,7 @@ def market():
     h += nav("market")
     h += f'''<main id="main">
 <section class="hero"><div class="wrap">
-<p class="eyebrow">{ASOF} 기준 · 저평가 점수 상위 {len(U)}개 종목</p>
+{stamp([("기준일", f"{_y}. {_m}. {_d}."), ("대상", f"저평가 점수 상위 {len(U)}곳")])}
 <h1>저평가 상위 {len(U)}곳 중 {nmicro}곳이 시가총액 500억 미만입니다</h1>
 <p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 {len(U)}개 종목(영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
 <div class="dist" role="img" aria-label="크기별 종목 수 분포">{"".join(f'<span class="d{i}" style="flex:{len(g)} 1 0;--g:{len(g)}"><b class="num">{len(g)}</b></span>' for i, (n, g, _) in enumerate(bands))}</div>
@@ -492,7 +515,7 @@ def market():
 
 <section class="band"><div class="wrap">
 <h2>크기별 비교</h2>
-<p class="lead">모두 중앙값입니다. 초록 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 {len(U)}곳 안에서 POR 중앙값이 가장 낮은 그룹은 {cheapest[0]}입니다.{"" if not small_bands else " " + "·".join(n for n, _, _ in small_bands) + "는 표본이 5곳 이하라 중앙값이 흔들리기 쉽습니다."}</p>
+<p class="lead">모두 중앙값입니다. 진한 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 {len(U)}곳 안에서 POR 중앙값이 가장 낮은 그룹은 {cheapest[0]}입니다.{"" if not small_bands else " " + "·".join(n for n, _, _ in small_bands) + "는 표본이 5곳 이하라 중앙값이 흔들리기 쉽습니다."}</p>
 <div class="cmp">
 {block("POR (시가총액 ÷ 영업이익, 낮을수록 쌈)", bands, "por", f2, "배")}
 {block("PBR (시가총액 ÷ 자본, 낮을수록 쌈)", bands, "pbr", f2, "배")}
@@ -534,7 +557,6 @@ def method():
     h += nav("method")
     h += f'''<main id="main">
 <section class="hero"><div class="wrap">
-<p class="eyebrow">어떻게 골랐나</p>
 <h1>순이익 대신 영업이익으로, 작은 회사만</h1>
 <p class="lead">순이익은 자산 매각·평가손익 같은 일회성 항목에 크게 흔들립니다. 그래서 본업의 힘을 보여주는 영업이익만으로 비싸고 싼지를 판단했습니다.</p>
 </div></section>
@@ -578,7 +600,7 @@ def finder():
     h += nav("finder")
     h += f'''<main id="fd" data-api="{API_BASE}"><span id="main"></span>
 <section class="hero fd-hero" id="v-search"><div class="wrap">
-<p class="eyebrow">코스피·코스닥 전 종목 · 시가총액 실시간 · 재무 최근 사업보고서</p>
+{stamp([("범위", "코스피·코스닥 전 종목"), ("시세", "실시간"), ("재무", "최근 사업보고서")])}
 <h1>조건으로 종목 찾기</h1>
 <p class="lead">조건을 넣고 찾기를 누르면 맞는 회사를 바로 골라 줍니다. 회사를 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
 <form class="fd-form" id="f" autocomplete="off">
