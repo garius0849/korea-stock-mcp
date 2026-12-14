@@ -71,6 +71,7 @@ def head(title, desc, path, depth=0):
 <meta property="og:url" content="{BASE}{path}">
 <meta property="og:site_name" content="{E(SITE)}">
 <meta name="theme-color" content="#0b2b22">
+<meta name="format-detection" content="telephone=no">
 {ver}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2300a86b'/%3E%3C/svg%3E">
 {FONT}
@@ -79,6 +80,7 @@ def head(title, desc, path, depth=0):
 <script src="{pre}assets/app.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 '''
 
 def nav(cur, depth=0):
@@ -243,18 +245,18 @@ def home():
             f'<tr data-code="{s["code"]}" data-m="{s["mkt"]}" data-score="{s["score"]}" data-por="{s["por"]}" data-pbr="{s["pbr"]}" data-roe="{s["roe"]}" data-clean="{0 if s["flags"] else 1}">'
             f'<td class="l rk num" data-l="순위">{s["rank"]}</td>'
             f'<td class="l nm"><a href="stocks/{s["code"]}.html">{E(s["name"])}</a><small class="num">{s["code"]} · {mk(s["mkt"])}</small></td>'
-            f'<td class="num" data-l="시가총액(억)">{f0(s["cap"])}</td>'
-            f'<td class="num" data-l="영업이익(억)">{f0(s["op"])}</td>'
+            f'<td class="num c-cap" data-l="시가총액(억)">{f0(s["cap"])}</td>'
+            f'<td class="num c-op" data-l="영업이익(억)">{f0(s["op"])}</td>'
             f'<td class="sk" data-l="3년 영업이익">{spark([r[2] for r in s["y"]])}</td>'
             f'<td class="num c-por" data-l="POR">{f2(s["por"])}</td>'
             f'<td class="num c-pbr" data-l="PBR">{f2(s["pbr"])}</td>'
             f'<td class="num c-roe" data-l="영업ROE">{f1(s["roe"])}%</td>'
-            f'<td class="num c-score" data-l="점수"><span class="meter"><i style="width:{s["score"]:.0f}%"></i></span>{f1(s["score"])}</td>'
+            f'<td class="num c-score" data-l="종합점수"><span class="meter"><i style="width:{s["score"]:.0f}%"></i></span>{f1(s["score"])}</td>'
             f'<td class="l fl" data-l="점검할 신호">{fl}</td></tr>')
     desc = f"소형주 레이더 — 코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
     h = head(SITE, desc, "")
     h += nav("home")
-    h += f'''<main>
+    h += f'''<main id="main">
 <section class="hero"><div class="wrap grid">
 <div>
 <p class="eyebrow">{ASOF} 기준 · {FISCAL} 실적</p>
@@ -262,7 +264,7 @@ def home():
 <p class="lead">시가총액 500억 원 미만인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤습니다.</p>
 <div class="figs">
 <div><b class="num">{f2(med_por)}배</b><span>POR 중앙값 · 시가총액 ÷ 영업이익</span></div>
-<div><b class="num">{f2(avg("pbr"))}배</b><span>평균 PBR · 장부가치의 1/3 수준</span></div>
+<div><b class="num">{f2(avg("pbr"))}배</b><span>평균 PBR · 장부가치의 {avg("pbr")*100:.0f}% 가격</span></div>
 <div><b class="num">{f1(avg("roe"))}%</b><span>평균 영업ROE</span></div>
 <div><b class="num">{nflag}곳</b><span>점검할 신호가 하나 이상 있는 종목</span></div>
 </div>
@@ -281,6 +283,7 @@ def home():
 <div class="seg" role="group" aria-label="세로축"><button id="y-roe" aria-pressed="true">세로축 영업ROE</button><button id="y-pbr" aria-pressed="false">세로축 PBR</button></div>
 <div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span><span>종합점수 상위 5곳 이름 표시</span></div>
 </div>
+<p class="swipe" aria-hidden="true">← 그래프를 옆으로 밀어 볼 수 있어요 →</p>
 <div class="scw">{scatter(S)}<div class="tip" id="tip" hidden></div></div>
 <p class="ok">아래 순위표에서 시장·신호 필터를 바꾸면 점도 함께 걸러집니다. 표의 종목에 손가락이나 마우스를 올리면 해당 점이 표시됩니다.</p>
 </div></section>
@@ -289,16 +292,16 @@ def home():
 <h2>전체 순위</h2>
 <p class="lead">종목 이름을 누르면 3년 실적과 점검할 신호를 볼 수 있어요. "점검할 신호"는 최근 사업연도 기준 순손실, 영업현금흐름 마이너스, 부채비율 200% 초과, 영업이익 감소 여부입니다.</p>
 <div class="ctl">
-<div class="seg" role="group" aria-label="시장"><button id="m-ALL" aria-pressed="true">전체</button><button id="m-KOSPI" aria-pressed="false">코스피</button><button id="m-KOSDAQ" aria-pressed="false">코스닥</button></div>
-<div class="seg" role="group" aria-label="정렬"><button id="s-score" aria-pressed="true">종합점수</button><button id="s-por" aria-pressed="false">POR 낮은순</button><button id="s-pbr" aria-pressed="false">PBR 낮은순</button><button id="s-roe" aria-pressed="false">영업ROE 높은순</button></div>
-<div class="seg" role="group" aria-label="신호"><button id="c-all" aria-pressed="true">모두</button><button id="c-clean" aria-pressed="false">신호 없는 종목만</button></div>
+<div class="grp"><span class="lbl" aria-hidden="true">시장</span><div class="seg" role="group" aria-label="시장"><button id="m-ALL" aria-pressed="true">전체</button><button id="m-KOSPI" aria-pressed="false">코스피</button><button id="m-KOSDAQ" aria-pressed="false">코스닥</button></div></div>
+<div class="grp"><span class="lbl" aria-hidden="true">정렬</span><div class="seg" role="group" aria-label="정렬"><button id="s-score" aria-pressed="true">종합점수</button><button id="s-por" aria-pressed="false">POR 낮은순</button><button id="s-pbr" aria-pressed="false">PBR 낮은순</button><button id="s-roe" aria-pressed="false">영업ROE 높은순</button></div></div>
+<div class="grp"><span class="lbl" aria-hidden="true">신호</span><div class="seg" role="group" aria-label="신호"><button id="c-all" aria-pressed="true">모두</button><button id="c-clean" aria-pressed="false">신호 없는 종목만</button></div></div>
 </div>
-<div class="tbl"><table class="stack">
+<div class="tbl"><table class="stack rank">
 <thead><tr><th class="l">순위</th><th class="l">종목</th><th>시가총액(억)</th><th>영업이익(억)</th><th>3년 영업이익</th><th>POR</th><th>PBR</th><th>영업ROE</th><th>점수</th><th class="l">점검할 신호</th></tr></thead>
 <tbody id="rows">
 {"".join(rows)}
 </tbody></table></div>
-<p class="ok" id="cnt"></p>
+<p class="ok" id="cnt" role="status"></p>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -394,9 +397,9 @@ def stock(i, s):
     pg += "</div>"
     desc = f'{s["name"]}({s["code"]}) 저평가 지표: POR {f2(s["por"])}배, PBR {f2(s["pbr"])}배, 영업ROE {f1(s["roe"])}%. 소형주 저평가 순위 {s["rank"]}위. 3년 매출·영업이익·현금흐름과 점검할 신호.'
     h = head(f'{s["name"]} 저평가 분석', desc, f'stocks/{s["code"]}.html', 1)
-    h += nav("", 1)
+    h += nav("home", 1)
     yr_last = last[0]
-    h += f'''<main>
+    h += f'''<main id="main">
 <section class="hero"><div class="wrap">
 <p class="crumb"><a href="../index.html">순위</a> / {s["rank"]}위</p>
 <h1>{E(s["name"])}</h1>
@@ -446,7 +449,7 @@ def stock(i, s):
 </div>
 </div></section>
 
-<section class="band alt"><div class="wrap">{pg}</div></section>
+<section class="band alt"><div class="wrap"><nav aria-label="이전·다음 종목">{pg}</nav></div></section>
 </main>
 '''
     h += foot(1)
@@ -476,7 +479,7 @@ def market():
     desc = f"영업이익 기준 저평가 상위 {len(U)}개 종목을 시가총액 크기와 시장별로 나눠 POR, PBR, 영업ROE 중앙값을 비교합니다."
     h = head("시장 비교", desc, "market.html")
     h += nav("market")
-    h += f'''<main>
+    h += f'''<main id="main">
 <section class="hero"><div class="wrap">
 <p class="eyebrow">{ASOF} 기준 · 저평가 점수 상위 {len(U)}개 종목</p>
 <h1>저평가 상위 {len(U)}곳 중 {nmicro}곳이 시가총액 500억 미만입니다</h1>
@@ -529,7 +532,7 @@ def method():
     dl = "".join(f"<dt>{E(a)}</dt><dd>{E(b)}<small>{E(c)}</small></dd>" for a, b, c in terms)
     h = head("선정 기준·용어", desc, "method.html")
     h += nav("method")
-    h += f'''<main>
+    h += f'''<main id="main">
 <section class="hero"><div class="wrap">
 <p class="eyebrow">어떻게 골랐나</p>
 <h1>순이익 대신 영업이익으로, 작은 회사만</h1>
@@ -573,7 +576,7 @@ def finder():
     desc = "시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다."
     h = head("조건으로 종목 찾기", desc, "finder.html")
     h += nav("finder")
-    h += f'''<main id="fd" data-api="{API_BASE}">
+    h += f'''<main id="fd" data-api="{API_BASE}"><span id="main"></span>
 <section class="hero fd-hero" id="v-search"><div class="wrap">
 <p class="eyebrow">코스피·코스닥 전 종목 · 시가총액 실시간 · 재무 최근 사업보고서</p>
 <h1>조건으로 종목 찾기</h1>
