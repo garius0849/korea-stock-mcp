@@ -2332,6 +2332,202 @@ def compare_peers(company: str, peers: str = "", year: int = 0) -> dict:
     }
 
 
+# ================================================================ 빚 한눈에 보기
+
+# OpenDART 정기보고서 주요정보: 채무증권 잔액 (경로, 이름)
+DEBT_SEC_APIS = [
+    ("cprndNrdmpBlce.json", "회사채 미상환 잔액"),
+    ("entrprsBilScritsNrdmpBlce.json", "기업어음(CP) 미상환 잔액"),
+    ("srtpdPsndbtNrdmpBlce.json", "단기사채 미상환 잔액"),
+    ("newCaplScritsNrdmpBlce.json", "신종자본증권 미상환 잔액"),
+    ("cndlCaplScritsNrdmpBlce.json", "조건부자본증권 미상환 잔액"),
+]
+_SEC_LABEL = {
+    "remndr_exprtn1": "구분", "remndr_exprtn2": "구분2", "de10_below": "10일 이하",
+    "de10_excess_de30_below": "10~30일", "de30_excess_de90_below": "30~90일",
+    "de90_excess_de180_below": "90~180일", "de180_excess_yy1_below": "180일~1년",
+    "yy1_below": "1년 이하", "yy1_excess_yy2_below": "1~2년", "yy2_excess_yy3_below": "2~3년",
+    "yy3_excess_yy4_below": "3~4년", "yy4_excess_yy5_below": "4~5년", "yy5_excess_yy10_below": "5~10년",
+    "yy10_excess": "10년 초과", "yy3_excess": "3년 초과", "yy5_excess": "5년 초과", "yy5_excess_yy10_below_": "5~10년",
+    "yy10_excess_yy20_below": "10~20년", "yy20_excess_yy30_below": "20~30년", "yy30_excess": "30년 초과",
+    "sm": "합계",
+}
+_SEC_SKIP = {"rcept_no", "corp_cls", "corp_code", "corp_name", "stlm_dt"}
+
+# 보고서 이후 수시공시 중 빚과 관련된 제목
+DEBT_TITLES = ("단기차입금증가", "장기차입금", "채무보증", "타인에대한채무보증", "담보제공", "사채권발행", "사채발행",
+               "전환사채", "신주인수권부사채", "교환사채", "기한의이익상실", "부도", "연체", "회생", "어음", "채무인수",
+               "사채원리금", "만기전사채취득", "자기전환사채")
+LENDER_RE = re.compile(r"[가-힣A-Za-z&()]{2,25}?(?:저축은행|은행|파이낸스대부|캐피탈대부|대부|캐피탈|파이낸스|증권|자산운용|금고|신협|농협|수협|"
+                       r"보험|공사|공단|투자조합|조합|인베스트먼트|파트너스)")
+NONBANK_WORDS = ("대부", "저축은행", "캐피탈", "파이낸스", "조합", "파트너스", "인베스트먼트")
+
+
+def _note_snippets(full, keywords, window=900, max_hits=12):
+    """보고서 원문에서 키워드 주변 글(겹치면 합침)"""
+    spans = []
+    for kw in keywords:
+        for m in re.finditer(re.escape(kw), full):
+            spans.append((max(0, m.start() - 150), min(len(full), m.end() + window), kw))
+    spans.sort()
+    merged = []
+    for a, b, kw in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+            merged[-1][2].add(kw)
+        else:
+            merged.append([a, b, {kw}])
+    return [{"키워드": sorted(k), "내용": re.sub(r"\n\s*\|\s*", " | ", full[a:b])} for a, b, k in merged[:max_hits]]
+
+
+def debt_flags(st_debt, cash, total_debt, lenders, overdue_lines, events):
+    """상환 압박·위험 신호 문장 목록 (억 원 단위 입력)"""
+    out = []
+    if st_debt and cash is not None:
+        if cash <= 0:
+            out.append(f"1년 안에 갚을 이자부부채 {st_debt}억 원인데 현금성자산이 사실상 없습니다.")
+        elif st_debt / cash >= 2:
+            out.append(f"1년 안에 갚을 이자부부채 {st_debt}억 원이 현금성자산 {cash}억 원의 {st_debt / cash:.1f}배입니다. "
+                       "차환(만기 연장·새 대출)이 안 되면 자금이 막힙니다.")
+        elif st_debt / cash >= 1:
+            out.append(f"1년 안에 갚을 이자부부채({st_debt}억 원)가 현금성자산({cash}억 원)보다 많습니다.")
+    if total_debt and st_debt and st_debt / total_debt >= 0.8:
+        out.append(f"이자부부채의 {st_debt / total_debt * 100:.0f}%가 1년 안에 만기입니다(단기 의존).")
+    nb = [l for l in lenders if any(w in l for w in NONBANK_WORDS)]
+    if nb:
+        out.append("비은행·대부·조합 차입처가 보입니다: " + ", ".join(nb[:8]) + " — 은행 대출이 막혔을 수 있다는 신호입니다.")
+    if overdue_lines:
+        out.append("연체·만기 미상환 관련 문장이 있습니다. 아래 '연체 관련 문장'을 확인하세요.")
+    bad = [e for e in events if any(w in e["제목"] for w in ("기한의이익상실", "부도", "연체", "회생"))]
+    if bad:
+        out.append("보고서 이후 위험 공시: " + ", ".join(f"{e['날짜']} {e['제목']}" for e in bad[:5]))
+    return out
+
+
+@mcp.tool()
+def get_debt_overview(company: str, fs: str = "자동") -> dict:
+    """빚 한눈에 보기: 은행 차입금·CB·BW·회사채·CP·단기사채·리스를 한 번에 정리합니다.
+    1) 최근 분기 재무상태표의 이자부부채(계정별, 1년 안 만기 구분)와 현금성자산
+    2) 정기보고서의 회사채·CP·단기사채·신종자본증권 미상환 잔액(만기 구간별)
+    3) 보고서 주석에서 차입처(은행·대부업 등)·이자율·담보·채무보증·연체 문장
+    4) 보고서 이후 나온 차입·사채·담보·보증·기한이익상실 공시
+    5) 상환 압박 신호(단기 부채 ÷ 현금, 비은행 차입, 연체 등)
+    fs: 자동(연결 우선) | 연결 | 별도. 금액 단위 억 원."""
+    name, corp, stock = _find(company)
+    if not corp:
+        return _not_found(company)
+    order = FS_OPTIONS.get(fs, FS_OPTIONS["자동"])
+    y = date.today().year
+    rows = label = period = None
+    for yy, q in ((y, 3), (y, 2), (y, 1), (y - 1, 4), (y - 1, 3)):
+        rows, label = _full_fs(corp, yy, q, order)
+        if rows:
+            period = (yy, q)
+            break
+    if not rows:
+        return {"회사": name, "error": "최근 재무제표를 찾지 못했습니다."}
+    yy, q = period
+    eok = lambda n: round(n / 1e8, 1)
+
+    # 1) 이자부부채
+    debt, cash, _ = pick_net_debt(rows, "thstrm_amount", True)
+    # 재무상태표 순서대로 읽어 각 계정이 유동부채·비유동부채 중 어디 밑에 있는지 기록
+    section, where = None, {}
+    for r in rows:
+        if r.get("sj_div") != "BS":
+            continue
+        n, aid = _norm_acc(r.get("account_nm")), r.get("account_id") or ""
+        if n == "유동부채" or aid.endswith("_CurrentLiabilities"):
+            section = "유동"
+        elif n == "비유동부채" or aid.endswith("_NoncurrentLiabilities"):
+            section = "비유동"
+        elif n.startswith("부채총계") or n.startswith("자본"):
+            section = None
+        elif section and n not in where:
+            where[n] = section
+    debt_rows, st, lt = [], 0, 0
+    for n, v in debt:
+        if n in where:
+            short = where[n] == "유동"
+        else:
+            short = any(w in n for w in ("단기", "유동")) and "비유동" not in n
+        debt_rows.append({"계정": n, "금액(억원)": eok(v), "만기": "1년 안" if short else "1년 넘게"})
+        if short:
+            st += v
+        else:
+            lt += v
+    cash_eok = eok(sum(v for _, v in cash))
+    total = eok(st + lt)
+
+    # 2) 채무증권 잔액
+    sec = {}
+    code = REPORTS[q][0]
+    for path, title in DEBT_SEC_APIS:
+        data = None
+        for yr, cd in ((yy, code), (yy - 1, "11011")):
+            try:
+                data = _dart(path, corp_code=corp, bsns_year=str(yr), reprt_code=cd)
+            except Exception:
+                data = None
+            if data and data.get("list"):
+                break
+        if not data or not data.get("list"):
+            continue
+        items = []
+        for r in data["list"]:
+            row = {}
+            for k, v in r.items():
+                if k in _SEC_SKIP or v in (None, "", "-"):
+                    continue
+                n = _amount(v) if k not in ("remndr_exprtn1", "remndr_exprtn2") else None
+                row[_SEC_LABEL.get(k, k)] = round(n / 1e8, 1) if n is not None and abs(n) >= 1e6 else (n if n is not None else v)
+            if any(isinstance(x, (int, float)) and x for x in row.values()):
+                items.append(row)
+        if items:
+            sec[title] = items
+
+    # 3) 주석
+    text, rep_title = _report_doc(corp, yy, q)
+    notes, lenders, overdue = [], [], []
+    if text:
+        notes = _note_snippets(text, ["차입처", "담보로 제공", "담보제공자산", "지급보증", "채무보증", "기한의 이익"])
+        seen = set()
+        for sn in notes:
+            for m in LENDER_RE.finditer(sn["내용"]):
+                l = m.group(0).strip("() ")
+                if len(l) >= 3 and l not in seen and not l.startswith(("기타", "합계", "당사", "회사")):
+                    seen.add(l)
+                    lenders.append(l)
+        for m in re.finditer(r"[^.\n]{0,160}(연체|만기가 도래하였으나|상환되지 않|기한의 이익을 상실)[^.\n]{0,160}", text):
+            s = m.group(0).strip()
+            if s not in overdue:
+                overdue.append(s)
+
+    # 4) 보고서 이후 공시
+    mm = {4: 12, 3: 9, 2: 6, 1: 3}[q]
+    since = date(yy, mm, 28)
+    days = max(30, (date.today() - since).days + 5)
+    events = [e for e in _list_disclosures(corp, days, [t for t in DEBT_TITLES])
+              if (_date(e["날짜"]) or date.today()) > since]
+
+    flags = debt_flags(eok(st), cash_eok, total, lenders, overdue, events)
+    return {
+        "회사": name, "기준": f"{yy}년 {REPORTS[q][1]} · {label}", "보고서": rep_title,
+        "요약(억원)": {"이자부부채 합계": total, "1년 안 만기": eok(st), "1년 넘게": eok(lt),
+                    "현금성자산": cash_eok, "순차입금": round(total - cash_eok, 1)},
+        "이자부부채(계정별)": debt_rows or None,
+        "채무증권 미상환 잔액(억원)": sec or "정기보고서에 회사채·CP·단기사채 잔액 없음",
+        "차입처": lenders or None,
+        "연체 관련 문장": overdue[:8] or None,
+        "주석 발췌(차입처·담보·보증)": notes or None,
+        "보고서 이후 빚 관련 공시": events[:30] or None,
+        "눈여겨볼 점": flags or None,
+        "참고": ("이자부부채는 재무상태표 계정명으로 고른 것이라 회사마다 이름이 달라 빠지거나 겹칠 수 있습니다. "
+               "CB·BW 회차별 잔액·전환가는 get_cb_status를, 주석 전체는 공시 서버의 get_property_notes·get_disclosure_text(keyword)를 쓰세요. "
+               "보고서 사이에 생긴 소액 대출은 공시 의무가 없어 다음 보고서에서야 보입니다. " + LEGAL),
+    }
+
+
 # ================================================================ 실행
 
 if __name__ == "__main__":
