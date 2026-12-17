@@ -2498,7 +2498,7 @@ def get_debt_overview(company: str, fs: str = "자동") -> dict:
                 if len(l) >= 3 and l not in seen and not l.startswith(("기타", "합계", "당사", "회사")):
                     seen.add(l)
                     lenders.append(l)
-        for m in re.finditer(r"[^.\n]{0,160}(연체|만기가 도래하였으나|상환되지 않|기한의 이익을 상실)[^.\n]{0,160}", text):
+        for m in re.finditer(r"[^.\n]{0,160}(만기가 도래하였으나|상환되지 않|연체이자율이 적용|연체되|연체 중|기한의 ?이익을 상실하였|기한의 ?이익이 상실되었|기한이익이 상실되었)[^.\n]{0,160}", text):
             s = m.group(0).strip()
             if s not in overdue:
                 overdue.append(s)
