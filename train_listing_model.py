@@ -24,7 +24,7 @@ import listing_model as lm
 
 DART = "https://opendart.fss.or.kr/api"
 KEY = os.environ["DART_API_KEY"]
-START_YEAR = int(os.environ.get("START_YEAR", 2016))
+START_YEAR = int(os.environ.get("START_YEAR", 2019))
 CALLS = 0
 
 
@@ -38,7 +38,7 @@ def dart(path, **params):
             CALLS += 1
             with urllib.request.urlopen(url, timeout=60) as r:
                 data = json.loads(r.read())
-            time.sleep(0.12)
+            time.sleep(0.05)
         except Exception as e:  # 네트워크 오류는 잠시 뒤 재시도
             print(f"  ! {path} 오류 {e}, 재시도 {attempt + 1}", flush=True)
             time.sleep(5 * (attempt + 1))
