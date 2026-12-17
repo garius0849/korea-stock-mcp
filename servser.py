@@ -307,10 +307,8 @@ def get_major_shareholders(company: str) -> dict:
 
 # ---------------------------------------------------------------- 7. 공시 원문
 
-@mcp.tool()
-def get_disclosure_text(rcept_no: str, max_chars: int = 6000) -> dict:
-    """공시 접수번호(rcept_no, get_disclosures 결과에 있음)로 공시 원문 본문 텍스트를 가져옵니다."""
-    rn = re.sub(r"\D", "", rcept_no)
+def _disclosure_full(rn):
+    """공시 원문 전체 텍스트 (오류면 dict 반환)"""
     raw = _http(f"{DART}/document.xml", {"crtfc_key": os.environ["DART_API_KEY"], "rcept_no": rn}, timeout=60)
     if not raw.startswith(b"PK"):
         return {"error": "원문을 가져오지 못했습니다. 접수번호를 확인해 주세요.", "응답": raw[:200].decode("utf-8", "ignore")}
@@ -340,15 +338,61 @@ def get_disclosure_text(rcept_no: str, max_chars: int = 6000) -> dict:
             s = re.sub(r"[ \t]+", " ", s)
             s = re.sub(r"\n\s*\n+", "\n", s)
             texts.append(s.strip())
-    full = "\n\n".join(texts)
+    return "\n\n".join(texts)
+
+
+def _snippets(full, keywords, window=400, max_hits=40):
+    """키워드 주변 글을 겹치지 않게 잘라 모음"""
+    spans = []
+    for kw in [k.strip() for k in keywords if k.strip()]:
+        for m in re.finditer(re.escape(kw), full):
+            spans.append((max(0, m.start() - window // 3), min(len(full), m.end() + window), kw))
+    spans.sort()
+    merged = []
+    for a, b, kw in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+            merged[-1][2].add(kw)
+        else:
+            merged.append([a, b, {kw}])
+    return [{"위치": a, "키워드": sorted(k), "내용": full[a:b]} for a, b, k in merged[:max_hits]], len(merged)
+
+
+@mcp.tool()
+def get_disclosure_text(rcept_no: str, max_chars: int = 6000, offset: int = 0, keyword: str = "") -> dict:
+    """공시 접수번호(rcept_no, get_disclosures 결과에 있음)로 공시 원문 본문 텍스트를 가져옵니다.
+    긴 보고서는 offset(시작 글자 위치)으로 이어 읽거나, keyword(쉼표로 여러 개, 예: '토지,담보')로
+    그 단어 주변만 모아 볼 수 있습니다."""
+    rn = re.sub(r"\D", "", rcept_no)
+    full = _disclosure_full(rn)
+    if isinstance(full, dict):
+        return full
+    base = {"rcept_no": rn, "링크": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rn}", "전체 글자수": len(full)}
+    if keyword:
+        hits, n = _snippets(full, keyword.split(","))
+        return {**base, "찾은 곳": n, "결과": hits or None}
     limit = max(1000, min(max_chars, 20000))
-    return {
-        "rcept_no": rn,
-        "링크": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rn}",
-        "전체 글자수": len(full),
-        "본문": full[:limit],
-        "잘림": len(full) > limit,
-    }
+    off = max(0, min(int(offset), len(full)))
+    return {**base, "시작": off, "본문": full[off:off + limit], "다음 offset": off + limit if off + limit < len(full) else None}
+
+
+PROPERTY_KW = ["유형자산의 변동", "유형자산 변동", "토지", "건물", "투자부동산", "사용권자산", "담보제공", "담보로 제공",
+               "근저당", "질권", "공정가치", "재평가", "감정평가", "처분예정", "매각예정", "소재지"]
+
+
+@mcp.tool()
+def get_property_notes(rcept_no: str, extra: str = "") -> dict:
+    """사업·분기·반기보고서에서 부동산 관련 부분(유형자산 변동, 토지·건물 장부가, 투자부동산, 사용권자산,
+    담보 제공·근저당, 재평가·공정가치, 매각예정)만 모아 보여 줍니다. extra에 쉼표로 단어를 더 넣을 수 있습니다(예: '강릉,평택')."""
+    rn = re.sub(r"\D", "", rcept_no)
+    full = _disclosure_full(rn)
+    if isinstance(full, dict):
+        return full
+    kws = PROPERTY_KW + [k for k in extra.split(",") if k.strip()]
+    hits, n = _snippets(full, kws, window=500, max_hits=30)
+    return {"rcept_no": rn, "링크": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rn}", "전체 글자수": len(full),
+            "찾은 곳": n, "결과": hits or None,
+            "참고": "찾은 곳이 많으면 앞 30곳만 보여 줍니다. 더 보려면 get_disclosure_text의 keyword로 좁혀 보세요."}
 
 
 # ---------------------------------------------------------------- 8. 기간별 주가
