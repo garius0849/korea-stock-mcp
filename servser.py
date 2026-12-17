@@ -512,6 +512,74 @@ def check_listing_risk(company: str) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- 10-1. 관리종목 지정 위험 예측 (학습 모델)
+
+@mcp.tool()
+def predict_listing_risk(company: str) -> dict:
+    """최근 사업보고서 재무로 앞으로 약 1년 안에 관리종목으로 지정될 확률을 학습 모델로 계산합니다.
+    과거 관리종목 지정 사례로 학습한 로지스틱 회귀 모델이며, 위험을 높인 요인도 함께 보여 줍니다."""
+    import listing_model as lm
+
+    model = lm.load_model()
+    if not model:
+        return {"error": "아직 학습된 모델이 없습니다. GitHub Actions의 '관리종목 위험 모델 학습'을 먼저 실행하세요."}
+    name, corp, stock = _find(company)
+    if not corp:
+        return _not_found(company)
+    info = _dart("company.json", corp_code=corp) or {}
+    cls = info.get("corp_cls")
+    rows, year = None, None
+    for y in (date.today().year - 1, date.today().year - 2):
+        data = _dart("fnlttMultiAcnt.json", corp_code=corp, bsns_year=y, reprt_code="11011")
+        if data and data.get("list"):
+            rows, year = data["list"], y
+            break
+    if not rows:
+        return {"회사": name, "error": "최근 2년 사업보고서 재무를 찾지 못했습니다."}
+    amts = lm.amounts_from_rows(rows)
+    feat = lm.features(amts, cls)
+    if feat is None:
+        return {"회사": name, "error": "매출·영업이익·자본 등 필요한 재무 항목이 빠져 있어 계산할 수 없습니다."}
+    p, contrib = lm.predict(feat, model)
+    base = model["base_rate"]
+
+    recent = []
+    lst = _dart("list.json", corp_code=corp, bgn_de=(date.today() - timedelta(days=400)).strftime("%Y%m%d"),
+                end_de=date.today().strftime("%Y%m%d"), page_count=100) or {}
+    for r in lst.get("list", []):
+        n = r.get("report_nm", "").replace(" ", "")
+        if "관리종목" in n:
+            recent.append(f"{r['rcept_dt']} {r['report_nm'].strip()}")
+
+    cur = amts.get(0, {})
+    out = {
+        "회사": name,
+        "시장": {"Y": "코스피", "K": "코스닥"}.get(cls, "기타"),
+        "기준 사업보고서": f"{year}년",
+        "지정 확률(%)": round(p * 100, 1),
+        "전체 평균(%)": round(base * 100, 1),
+        "평균 대비(배)": round(p / base, 1) if base else None,
+        "위험 등급": lm.grade(p, base),
+        "위험을 높인 요인": [f"{lm.describe(n, feat, model)} ({c:+.2f})" for n, c in contrib[:3] if c > 0],
+        "위험을 낮춘 요인": [f"{lm.describe(n, feat, model)} ({c:+.2f})" for n, c in contrib[::-1][:3] if c < 0],
+        "사용한 재무(억 원)": {kr: round(cur[k], 1) for k, kr in (("rev", "매출액"), ("op", "영업이익"), ("pbt", "세전이익"),
+                                                    ("equity", "자본총계"), ("capital", "자본금"), ("assets", "자산총계")) if k in cur},
+        "모델": {
+            "학습일": model["trained_at"],
+            "학습 기간": f"{model['years'][0]}~{model['years'][1]}년 사업보고서",
+            "학습 표본": f"{model['samples']}건 (지정 {model['positives']}건)",
+            "검증 AUC": model["validation"]["auc"],
+            "상위 10% 포착률": model["validation"]["top10pct_capture"],
+        },
+        "참고": ("과거 재무 패턴으로 낸 통계적 추정입니다. 감사의견, 불성실공시, 시가총액 미달, 횡령·배임처럼 "
+                 "재무에 안 나타나는 사유는 반영되지 않습니다. 시가총액 기준은 check_listing_risk로 따로 확인하세요."),
+    }
+    if recent:
+        out["최근 관리종목 관련 공시"] = recent[:5]
+        out["주의"] = "최근 1년 안에 관리종목 관련 공시가 있어, 모델 확률보다 실제 공시를 우선 보세요."
+    return out
+
+
 # ---------------------------------------------------------------- 11. 여러 해 재무 추세
 
 _TREND_KEYS = [

@@ -1,0 +1,31 @@
+name: 관리종목 위험 모델 학습
+
+on:
+  workflow_dispatch:        # Actions 탭에서 'Run workflow' 버튼으로 실행
+  schedule:
+    - cron: "17 18 5 4,7,10 *"   # 4·7·10월 6일 새벽 3시 17분(한국 시간)에 다시 학습
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy scikit-learn
+      - name: 학습
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python train_listing_model.py
+      - name: 모델 파일 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add model/listing_risk_model.json
+          git diff --cached --quiet || git commit -m "관리종목 위험 모델 다시 학습"
+          git push
