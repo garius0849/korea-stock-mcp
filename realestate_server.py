@@ -41,10 +41,22 @@ KINDS = {
     "연립다세대": ("RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade", "RTMSDataSvcRHRent/getRTMSDataSvcRHRent"),
     "단독다가구": ("RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade", "RTMSDataSvcSHRent/getRTMSDataSvcSHRent"),
     "토지": ("RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade", None),
+    "상업업무용": ("RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade", None),
+    "공장창고": ("RTMSDataSvcInduTrade/getRTMSDataSvcInduTrade", None),
 }
 ALIAS = {"아파트": "아파트", "apt": "아파트", "오피스텔": "오피스텔", "빌라": "연립다세대", "연립": "연립다세대",
          "다세대": "연립다세대", "연립다세대": "연립다세대", "단독": "단독다가구", "다가구": "단독다가구",
-         "단독다가구": "단독다가구", "주택": "단독다가구", "토지": "토지", "땅": "토지"}
+         "단독다가구": "단독다가구", "주택": "단독다가구", "토지": "토지", "땅": "토지",
+         "대지": "토지", "임야": "토지", "전": "토지", "답": "토지",
+         "상업업무용": "상업업무용", "상업": "상업업무용", "업무": "상업업무용", "상가": "상업업무용",
+         "빌딩": "상업업무용", "근린생활": "상업업무용",
+         "공장창고": "공장창고", "공장": "공장창고", "창고": "공장창고", "공장·창고": "공장창고", "공장/창고": "공장창고"}
+
+# 지목 이름 → 실거래 자료에 적힌 지목
+JIMOK = {"대지": "대", "대": "대", "임야": "임야", "산": "임야", "전": "전", "밭": "전", "답": "답", "논": "답",
+         "잡종지": "잡종지", "공장용지": "공장용지", "창고용지": "창고용지", "과수원": "과수원", "목장용지": "목장용지",
+         "도로": "도로", "주차장": "주차장", "주유소용지": "주유소용지", "학교용지": "학교용지", "구거": "구거",
+         "하천": "하천", "제방": "제방", "유지": "유지", "묘지": "묘지", "종교용지": "종교용지", "체육용지": "체육용지"}
 
 # 법정동코드 API가 안 될 때 쓰는 서울 25개 구 코드
 SEOUL = {"종로구": "11110", "중구": "11140", "용산구": "11170", "성동구": "11200", "광진구": "11215",
@@ -97,7 +109,13 @@ def _check_error(raw):
 
 
 def _fetch(path, lawd, ym):
-    """한 지역·한 달 거래를 모두 가져와 dict 목록으로"""
+    """한 지역·한 달 거래를 모두 가져와 dict 목록으로. lawd에 '41591,41593'처럼 여러 코드를 주면 합칩니다."""
+    codes = [c for c in str(lawd).split(",") if c]
+    if len(codes) > 1:
+        out = []
+        for c in codes:
+            out += _fetch(path, c, ym)
+        return out
     rows, page = [], 1
     while True:
         raw = _get(f"{BASE}/{path}", {"serviceKey": _key(), "LAWD_CD": lawd, "DEAL_YMD": ym,
@@ -120,11 +138,12 @@ def _num(v):
 
 
 def _name(r):
-    return r.get("aptNm") or r.get("offiNm") or r.get("mhouseNm") or r.get("houseType") or r.get("jimok") or ""
+    return (r.get("aptNm") or r.get("offiNm") or r.get("mhouseNm") or r.get("houseType") or r.get("jimok")
+            or r.get("buildingUse") or "")
 
 
 def _area(r):
-    return _num(r.get("excluUseAr") or r.get("totalFloorAr") or r.get("dealArea"))
+    return _num(r.get("excluUseAr") or r.get("totalFloorAr") or r.get("dealArea") or r.get("buildingAr"))
 
 
 def _date(r):
@@ -205,11 +224,26 @@ def _resolve(region):
     if len(found) > 1:
         exact = [c for c, n in found.items() if n.endswith(region) or n == region]
         if len(exact) == 1:
-            return exact[0], found[exact[0]]
+            c = exact[0]
+            subs = sorted(x for x in found if x != c and x[:4] == c[:4])
+            if c.endswith("0") and subs:  # 화성시·수원시처럼 구로 나뉜 시: 구 코드를 모두 합침
+                return ",".join(subs), f"{found[c]} 전체({len(subs)}개 구 합산)"
+            return c, found[c]
         raise ValueError("여러 지역이 걸립니다. 더 자세히 써 주세요: " +
                          ", ".join(f"{n}({c})" for c, n in list(found.items())[:15]))
     c = next(iter(found))
     return c, found[c]
+
+
+def _jimok_ok(r, jimok):
+    """토지는 지목(대·임야·전·답 등), 상업업무용·공장창고는 건물 주용도로 거름"""
+    if not jimok:
+        return True
+    q = jimok.strip()
+    if r.get("jimok") is not None:
+        return r.get("jimok", "").strip() == JIMOK.get(q, q)
+    use = (r.get("buildingUse") or "") + (r.get("landUse") or "")
+    return q.replace(" ", "") in use.replace(" ", "")
 
 
 def _match(name, q):
@@ -220,10 +254,12 @@ def _in_area(a, lo, hi):
     return a is not None and (lo is None or a >= lo) and (hi is None or a <= hi)
 
 
-def _trade_rows(lawd, ym, kind, name, area_min, area_max, include_cancelled=False):
+def _trade_rows(lawd, ym, kind, name, area_min, area_max, include_cancelled=False, jimok=""):
     out = []
     for r in _fetch(KINDS[kind][0], lawd, ym):
         if not include_cancelled and r.get("cdealType", "").strip():
+            continue
+        if not _jimok_ok(r, jimok):
             continue
         a = _area(r)
         if (area_min or area_max) and not _in_area(a, area_min, area_max):
@@ -274,29 +310,38 @@ def find_region(name: str) -> dict:
 @mcp.tool()
 def get_trades(region: str, ym: str = "", kind: str = "아파트", name: str = "",
                area_min: float = None, area_max: float = None, months: int = 1,
-               include_cancelled: bool = False, limit: int = 50) -> dict:
-    """매매 실거래 목록. region=지역 이름 또는 5자리 코드, ym=계약년월 YYYYMM(비우면 이번 달),
-    kind=아파트/오피스텔/연립다세대(빌라)/단독다가구/토지, name=단지명 일부, area_min·area_max=전용면적(㎡),
+               include_cancelled: bool = False, limit: int = 50, jimok: str = "") -> dict:
+    """매매 실거래 목록. region=지역 이름 또는 5자리 코드(화성시·수원시처럼 구로 나뉜 시는 구를 모두 합침),
+    ym=계약년월 YYYYMM(비우면 이번 달),
+    kind=아파트/오피스텔/연립다세대(빌라)/단독다가구/토지/상업업무용/공장창고, name=단지명 일부,
+    jimok=토지 지목(대지·임야·전·답·잡종지 등) 또는 상업업무용·공장창고의 건물 용도(예: 근린생활, 공장, 창고),
+    area_min·area_max=면적(㎡: 주택은 전용, 토지는 거래면적, 상업·공장은 건물면적),
     months=ym부터 거꾸로 몇 달, include_cancelled=계약 해제 건 포함 여부. 가격 단위는 만원."""
     k = _kind(kind)
+    if not jimok and k == "토지" and (kind or "").strip() in JIMOK:
+        jimok = kind.strip()
     lawd, rname = _resolve(region)
     rows = []
     for m in _months(ym, months):
-        rows += _trade_rows(lawd, m, k, name, area_min, area_max, include_cancelled)
+        rows += _trade_rows(lawd, m, k, name, area_min, area_max, include_cancelled, jimok)
     rows.sort(key=_date, reverse=True)
     out = []
     for r in rows[:max(1, min(limit, 300))]:
         p, a = _num(r.get("dealAmount")), _area(r)
         out.append({
             "계약일": _date(r), "이름": _name(r), "동": r.get("umdNm"), "지번": r.get("jibun"),
-            "전용㎡": a, "층": r.get("floor"), "건축년도": r.get("buildYear"),
+            "면적㎡": a, "층": r.get("floor"), "건축년도": r.get("buildYear"),
             "가격": _won(p), "가격(만원)": p,
             "평당가(만원)": round(p / (a / PYEONG)) if p and a else None,
             "거래유형": r.get("dealingGbn"), "해제": r.get("cdealType") or None,
             "등기일": r.get("rgstDate") or None,
         })
+        extra = {"용도지역": r.get("landUse"), "대지㎡": _num(r.get("plottageAr")),
+                 "건물유형": r.get("buildingType"), "지분거래": r.get("shareDealingType")}
+        out[-1].update({kk: v for kk, v in extra.items() if v})
     prices = [_num(r.get("dealAmount")) for r in rows]
-    return {"지역": rname, "종류": k, "기간": _months(ym, months)[-1] + "~" + _months(ym, months)[0],
+    return {"지역": rname, "종류": k + (f"({jimok})" if jimok else ""),
+            "기간": _months(ym, months)[-1] + "~" + _months(ym, months)[0],
             "전체 건수": len(rows), "가격 요약": _stats(prices), "거래": out, "참고": NOTE}
 
 
@@ -338,14 +383,15 @@ def get_rents(region: str, ym: str = "", kind: str = "아파트", name: str = ""
 
 @mcp.tool()
 def price_trend(region: str, name: str = "", kind: str = "아파트", months: int = 12, ym: str = "",
-                area_min: float = None, area_max: float = None) -> dict:
+                area_min: float = None, area_max: float = None, jimok: str = "") -> dict:
     """월별 매매가 추이(중앙값·평당가·거래량). name을 비우면 지역 전체, 넣으면 그 단지만.
-    같은 평형끼리 보려면 area_min·area_max(전용㎡)를 지정하세요(예: 84㎡면 80~86)."""
+    같은 평형끼리 보려면 area_min·area_max(전용㎡)를 지정하세요(예: 84㎡면 80~86).
+    kind=토지일 때 jimok=대지/임야/전/답 등으로 지목별 평당가 추이를 봅니다."""
     k = _kind(kind)
     lawd, rname = _resolve(region)
     table, all_pp = [], []
     for m in reversed(_months(ym, months)):
-        rows = _trade_rows(lawd, m, k, name, area_min, area_max)
+        rows = _trade_rows(lawd, m, k, name, area_min, area_max, jimok=jimok)
         ps = [_num(r.get("dealAmount")) for r in rows]
         pp = [_num(r.get("dealAmount")) / (_area(r) / PYEONG) for r in rows if _area(r) and _num(r.get("dealAmount"))]
         ps = [p for p in ps if p]
@@ -361,7 +407,7 @@ def price_trend(region: str, name: str = "", kind: str = "아파트", months: in
         first = st.median(valid[:3])
         last = st.median(valid[-3:])
         change = f"{(last / first - 1) * 100:+.1f}% (앞 3개월 대비 최근 3개월 평당가 중앙값)"
-    return {"지역": rname, "대상": name or "지역 전체", "종류": k,
+    return {"지역": rname, "대상": name or "지역 전체", "종류": k + (f"({jimok})" if jimok else ""),
             "면적": f"{area_min or ''}~{area_max or ''}㎡" if (area_min or area_max) else "전체",
             "월별": table, "변화": change,
             "참고": "거래가 적은 달은 중앙값이 크게 흔들립니다. 평형이 섞이면 가격이 왜곡되니 면적을 지정해 보세요. " + NOTE}
@@ -398,12 +444,13 @@ def jeonse_ratio(region: str, name: str = "", months: int = 6, ym: str = "", kin
 
 
 @mcp.tool()
-def region_summary(region: str, ym: str = "", kind: str = "아파트") -> dict:
-    """한 달 지역 매매 요약: 거래량, 가격 분포, 동별 거래, 거래 많은 단지, 최고가 거래, 계약 해제 건수."""
+def region_summary(region: str, ym: str = "", kind: str = "아파트", jimok: str = "") -> dict:
+    """한 달 지역 매매 요약: 거래량, 가격 분포, 동별 거래, 거래 많은 단지(토지는 지목, 상업·공장은 용도), 최고가 거래, 계약 해제 건수.
+    kind=토지/상업업무용/공장창고도 됩니다. jimok으로 지목·용도를 좁힐 수 있습니다."""
     k = _kind(kind)
     lawd, rname = _resolve(region)
     m = _months(ym, 1)[0]
-    allrows = _trade_rows(lawd, m, k, "", None, None, include_cancelled=True)
+    allrows = _trade_rows(lawd, m, k, "", None, None, include_cancelled=True, jimok=jimok)
     cancelled = [r for r in allrows if r.get("cdealType", "").strip()]
     rows = [r for r in allrows if not r.get("cdealType", "").strip()]
     ps = [_num(r.get("dealAmount")) for r in rows]
@@ -420,7 +467,7 @@ def region_summary(region: str, ym: str = "", kind: str = "아파트") -> dict:
         "평당가 중앙값(만원)": round(st.median(pp)) if pp else None,
         "동별 거래량": dict(sorted(by_dong.items(), key=lambda x: -x[1])[:15]),
         "거래 많은 단지": [{"단지": n, "건수": c} for n, c in sorted(by_cx.items(), key=lambda x: -x[1])[:10]],
-        "최고가 거래": [{"단지": _name(r), "전용㎡": _area(r), "층": r.get("floor"), "가격": _won(_num(r.get("dealAmount"))),
+        "최고가 거래": [{"단지": _name(r), "동": r.get("umdNm"), "면적㎡": _area(r), "층": r.get("floor"), "가격": _won(_num(r.get("dealAmount"))),
                      "계약일": _date(r)} for r in top],
         "참고": NOTE,
     }
