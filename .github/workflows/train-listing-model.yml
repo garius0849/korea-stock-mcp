@@ -2,8 +2,6 @@ name: 관리종목 위험 모델 학습
 
 on:
   workflow_dispatch:        # Actions 탭에서 'Run workflow' 버튼으로 실행
-  schedule:
-    - cron: "17 18 5 4,7,10 *"   # 4·7·10월 6일 새벽 3시 17분(한국 시간)에 다시 학습
 
 permissions:
   contents: write
