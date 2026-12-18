@@ -1,0 +1,78 @@
+{
+  "name": "관리종목 지정 위험 예측 (로지스틱 회귀)",
+  "trained_at": "2026-12-18",
+  "target": "사업보고서 재무로 그다음 해 4월~그다음다음 해 3월 사이 관리종목 지정 여부",
+  "years": [
+    2019,
+    2024
+  ],
+  "samples": 12366,
+  "positives": 116,
+  "base_rate": 0.00938055959890021,
+  "event_source": {
+    "pblntf_ty": "I",
+    "pblntf_detail_ty": "I003"
+  },
+  "validation": {
+    "test_years": [
+      2023,
+      2024
+    ],
+    "auc": 0.8656188774766703,
+    "top10pct_capture": 0.6097560975609756
+  },
+  "features": [
+    "log_rev",
+    "rev_small",
+    "rev_growth",
+    "op_margin",
+    "op_loss_years",
+    "pbt_loss_ratio",
+    "big_pbt_loss_years",
+    "impairment",
+    "equity_negative",
+    "debt_ratio",
+    "is_kosdaq"
+  ],
+  "mean": {
+    "log_rev": 3.165690648165628,
+    "rev_small": 0.023613132783438462,
+    "rev_growth": 0.12912896940132065,
+    "op_margin": -0.08355213001935535,
+    "op_loss_years": 0.784408863011483,
+    "pbt_loss_ratio": 0.02023421459970898,
+    "big_pbt_loss_years": 0.14588387514151707,
+    "impairment": -4.034828576459919,
+    "equity_negative": 0.001455604075691412,
+    "debt_ratio": 0.405105846020783,
+    "is_kosdaq": 0.6547792333818535
+  },
+  "std": {
+    "log_rev": 0.8412436908816856,
+    "rev_small": 0.15184055039279715,
+    "rev_growth": 0.4465410937143862,
+    "op_margin": 0.6776557031582285,
+    "op_loss_years": 1.0645977793950754,
+    "pbt_loss_ratio": 0.34150812326258245,
+    "big_pbt_loss_years": 0.46560716085811027,
+    "impairment": 1.6741733404144112,
+    "equity_negative": 0.03812460219420466,
+    "debt_ratio": 0.2163794938592116,
+    "is_kosdaq": 0.4754402054030714
+  },
+  "coef": {
+    "log_rev": 0.37182790630879115,
+    "rev_small": -0.1671772273687856,
+    "rev_growth": -0.15939147104442003,
+    "op_margin": -0.07615946078686055,
+    "op_loss_years": 0.6374074042782947,
+    "pbt_loss_ratio": 0.20530036745713112,
+    "big_pbt_loss_years": 0.1899838674445851,
+    "impairment": 0.41138391262931323,
+    "equity_negative": -0.030365032375269354,
+    "debt_ratio": -0.0558212205350062,
+    "is_kosdaq": 0.5608844823701524
+  },
+  "intercept": -5.520476289769494,
+  "dart_calls": 0
+}
