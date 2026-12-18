@@ -1,5 +1,9 @@
 """관리종목 지정 위험 예측 모델 학습 (GitHub Actions에서 실행)
 
+빠르게 돌리려고 두 단계로 나눴습니다.
+- collect 연도: 연도별로 동시에 자료를 모아 data/listing/연도.json에 저장 (이미 있으면 건너뜀)
+- train(기본): 저장된 자료를 모두 읽어 학습
+
 1) DART 공시 목록에서 과거 '관리종목지정' 공시를 모아 정답(라벨)을 만들고
 2) 그해 사업보고서를 낸 코스피·코스닥 상장사의 주요 재무(fnlttMultiAcnt, 100개사씩 한 번에)를 모은 뒤
 3) 로지스틱 회귀로 학습해 model/listing_risk_model.json에 저장합니다.
@@ -16,14 +20,10 @@ import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-import numpy as np
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import roc_auc_score
-
 import listing_model as lm
 
 DART = "https://opendart.fss.or.kr/api"
-KEY = os.environ["DART_API_KEY"]
+KEY = os.environ.get("DART_API_KEY", "")
 START_YEAR = int(os.environ.get("START_YEAR", 2019))
 CALLS = 0
 
@@ -85,7 +85,7 @@ def is_designation(name):
 
 
 def collect_events(start, end):
-    """관리종목지정 공시 → {corp_code: [날짜...]}. 먼저 '시장조치·안내'(I003)만 보고, 너무 적으면 거래소공시 전체로 다시 찾음"""
+    """관리종목지정 공시 → {corp_code: set(날짜)}. '시장조치·안내'(I003)에서 찾고, 하나도 없을 때만 거래소공시 전체로 다시 찾음"""
     for flt in ({"pblntf_ty": "I", "pblntf_detail_ty": "I003"}, {"pblntf_ty": "I"}):
         ev = defaultdict(set)
         for a, b in quarters(start, end):
@@ -93,7 +93,7 @@ def collect_events(start, end):
                 if is_designation(r.get("report_nm")) and r.get("corp_code"):
                     ev[r["corp_code"]].add(datetime.strptime(r["rcept_dt"], "%Y%m%d").date())
             print(f"  관리종목 공시 {a}~{b}: 누적 {sum(len(v) for v in ev.values())}건 ({flt})", flush=True)
-        if sum(len(v) for v in ev.values()) >= 50:
+        if ev:
             return ev, flt
     return ev, flt
 
@@ -119,21 +119,71 @@ def financials(corps, year):
     return by
 
 
-def main():
+CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "listing")
+KEEP = ("corp_code", "fs_div", "account_nm", "thstrm_amount", "frmtrm_amount", "bfefrmtrm_amount")
+
+
+def plan():
+    """학습 연도(사업보고서 연도)와 수집할 연도 목록"""
     today = date.today()
     last = max(y for y in range(START_YEAR, today.year) if date(y + 2, 3, 31) < today)
-    years = list(range(START_YEAR, last + 1))
+    return list(range(START_YEAR, last + 1)), list(range(START_YEAR, last + 2))
+
+
+def collect(Y):
+    """Y년 한 해치 자료를 모아 data/listing/Y.json에 저장 (이미 있으면 건너뜀).
+    - 관리종목 공시: Y년 4월 1일 ~ Y+1년 3월 31일
+    - 상장사 목록·재무: Y년 사업보고서 (학습 연도일 때만)"""
+    path = os.path.join(CACHE_DIR, f"{Y}.json")
+    if os.path.exists(path) and not os.environ.get("FORCE"):
+        print(f"{Y}년 자료가 이미 있어 건너뜁니다.", flush=True)
+        return
+    train_years, _ = plan()
+    ev, flt = collect_events(date(Y, 4, 1), date(Y + 1, 3, 31))
+    out = {"year": Y, "event_source": flt,
+           "events": {c: sorted(d.isoformat() for d in ds) for c, ds in ev.items()}}
+    if Y in train_years:
+        corps = universe(Y)
+        fin = financials(corps, Y)
+        out["corps"] = corps
+        out["fin"] = {c: [{k: r.get(k) for k in KEEP} for r in rows] for c, rows in fin.items()}
+        print(f"{Y}년: 상장사 {len(corps)}곳, 재무 {len(fin)}곳", flush=True)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"{Y}년 저장 완료: 관리종목 공시 {sum(len(v) for v in out['events'].values())}건, DART 호출 {CALLS}회", flush=True)
+
+
+def main():
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import roc_auc_score
+
+    years, all_years = plan()
     print(f"학습 연도: {years[0]}~{years[-1]} (라벨 기간이 끝난 해까지)", flush=True)
 
-    events, mode = collect_events(date(START_YEAR, 4, 1), date(last + 2, 3, 31))
+    cache = {}
+    for Y in all_years:
+        path = os.path.join(CACHE_DIR, f"{Y}.json")
+        if not os.path.exists(path):
+            sys.exit(f"{Y}년 수집 자료({path})가 없습니다. 수집 단계가 실패했는지 확인하세요.")
+        with open(path, encoding="utf-8") as f:
+            cache[Y] = json.load(f)
+
+    events = defaultdict(set)
+    for c in cache.values():
+        for corp, ds in c["events"].items():
+            events[corp].update(date.fromisoformat(d) for d in ds)
+    mode = cache[all_years[0]].get("event_source")
     n_events = sum(len(v) for v in events.values())
+    print(f"관리종목지정 공시 {n_events}건", flush=True)
     if n_events < 50:
         sys.exit(f"관리종목지정 공시를 {n_events}건밖에 못 찾아 학습을 멈춥니다. 공시 이름 규칙을 확인해야 합니다.")
 
     X, y, yr = [], [], []
     for Y in years:
-        corps = universe(Y)
-        fin = financials(corps, Y)
+        corps = cache[Y]["corps"]
+        fin = cache[Y]["fin"]
         before = (date(Y, 4, 1), date(Y + 1, 3, 31))      # 이미 지정됐거나 Y년 실적으로 바로 지정 → 제외
         after = (date(Y + 1, 4, 1), date(Y + 2, 3, 31))    # 예측 대상 기간
         kept = pos = skipped = 0
@@ -195,4 +245,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "train"
+    if cmd == "plan":         # GitHub Actions에 넘길 수집 연도 목록
+        print(json.dumps(plan()[1]))
+    elif cmd == "collect":    # python train_listing_model.py collect 2021
+        collect(int(sys.argv[2]))
+    else:
+        main()

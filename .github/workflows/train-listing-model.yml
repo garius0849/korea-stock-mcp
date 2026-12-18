@@ -7,23 +7,73 @@ permissions:
   contents: write
 
 jobs:
-  train:
+  # 1) 모을 연도 목록 만들기
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    outputs:
+      years: ${{ steps.p.outputs.years }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install numpy scikit-learn
-      - name: 학습
+      - id: p
+        run: echo "years=$(python train_listing_model.py plan)" >> "$GITHUB_OUTPUT"
+
+  # 2) 연도별로 동시에 DART 자료 모으기 (이미 저장된 연도는 건너뜀)
+  collect:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        year: ${{ fromJson(needs.plan.outputs.years) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ${{ matrix.year }}년 자료 모으기
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
-        run: python train_listing_model.py
-      - name: 모델 파일 저장
+        run: python train_listing_model.py collect ${{ matrix.year }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: listing-${{ matrix.year }}
+          path: data/listing/${{ matrix.year }}.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # 3) 모은 자료로 학습하고 모델·자료 저장
+  train:
+    needs: collect
+    if: ${{ !cancelled() }}   # 일부 연도가 실패해도 모은 자료는 저장해 두고, 다음 실행 때 빠진 연도만 다시 모음
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: listing-*
+          path: data/listing
+          merge-multiple: true
+      - run: pip install numpy scikit-learn
+      - name: 학습
+        id: train
+        run: python train_listing_model.py train
+      - name: 모델과 수집 자료 저장
+        if: ${{ always() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add model/listing_risk_model.json
+          mkdir -p model data/listing
+          git add model data/listing
           git diff --cached --quiet || git commit -m "관리종목 위험 모델 다시 학습"
+          git pull --rebase
           git push
