@@ -33,15 +33,15 @@ def dart(path, **params):
     global CALLS
     params["crtfc_key"] = KEY
     url = f"{DART}/{path}?{urllib.parse.urlencode(params)}"
-    for attempt in range(5):
+    for attempt in range(12):
         try:
             CALLS += 1
-            with urllib.request.urlopen(url, timeout=60) as r:
+            with urllib.request.urlopen(url, timeout=30) as r:
                 data = json.loads(r.read())
             time.sleep(0.05)
         except Exception as e:  # 네트워크 오류는 잠시 뒤 재시도
             print(f"  ! {path} 오류 {e}, 재시도 {attempt + 1}", flush=True)
-            time.sleep(5 * (attempt + 1))
+            time.sleep(min(60, 5 * (attempt + 1)))  # DART가 잠시 응답을 안 할 때가 있어 넉넉히 기다림
             continue
         st = data.get("status")
         if st == "000":
