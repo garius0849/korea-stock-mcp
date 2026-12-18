@@ -28,12 +28,12 @@ START_YEAR = int(os.environ.get("START_YEAR", 2019))
 CALLS = 0
 
 
-def dart(path, **params):
+def dart(path, tries=12, **params):
     """DART JSON 호출. 사용 한도 초과(020)면 잠시 쉬었다 다시 시도. 데이터 없음(013)이면 None"""
     global CALLS
     params["crtfc_key"] = KEY
     url = f"{DART}/{path}?{urllib.parse.urlencode(params)}"
-    for attempt in range(12):
+    for attempt in range(tries):
         try:
             CALLS += 1
             with urllib.request.urlopen(url, timeout=30) as r:
@@ -108,14 +108,41 @@ def universe(year):
     return out
 
 
+FAILS = 0  # 연달아 실패한 묶음 수 (DART가 통째로 멈췄는지 판단용)
+
+
+def _fin_batch(codes, year, by, skipped):
+    """묶음 조회. 같은 묶음이 계속 빈 응답이면 반으로 쪼개 다시 조회하고, 1곳만 남아도 안 되면 그 회사만 건너뜀"""
+    global FAILS
+    try:
+        data = dart("fnlttMultiAcnt.json", tries=4, corp_code=",".join(codes), bsns_year=year, reprt_code="11011")
+        FAILS = 0
+    except RuntimeError:
+        FAILS += 1
+        if FAILS >= 15:
+            raise RuntimeError("DART 재무 조회가 계속 실패합니다. DART 쪽 장애로 보여 멈춥니다.")
+        if len(codes) == 1:
+            print(f"  ! {codes[0]} 재무 조회 실패 — 이 회사는 건너뜀", flush=True)
+            skipped.append(codes[0])
+            return
+        mid = len(codes) // 2
+        print(f"  ! {len(codes)}곳 묶음 조회 실패 — {mid}곳·{len(codes) - mid}곳으로 나눠 다시 조회", flush=True)
+        _fin_batch(codes[:mid], year, by, skipped)
+        _fin_batch(codes[mid:], year, by, skipped)
+        return
+    for r in (data or {}).get("list", []):
+        by[r["corp_code"]].append(r)
+
+
 def financials(corps, year):
-    """{corp_code: rows} — 100개사씩 묶어 조회"""
+    """{corp_code: rows} — 100개사씩 묶어 조회 (문제 있는 묶음은 쪼개서 조회)"""
     by = defaultdict(list)
+    skipped = []
     codes = list(corps)
     for i in range(0, len(codes), 100):
-        data = dart("fnlttMultiAcnt.json", corp_code=",".join(codes[i:i + 100]), bsns_year=year, reprt_code="11011")
-        for r in (data or {}).get("list", []):
-            by[r["corp_code"]].append(r)
+        _fin_batch(codes[i:i + 100], year, by, skipped)
+    if skipped:
+        print(f"  재무 조회를 건너뛴 회사 {len(skipped)}곳: {', '.join(skipped)}", flush=True)
     return by
 
 
