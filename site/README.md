@@ -28,3 +28,6 @@
 - 데이터: 저장소 루트의 `web_api.py`(Render 별도 서비스)를 실시간으로 부른다. 주소는 build.py의 `API_BASE`.
 - web_api.py는 servser.py·company_server.py의 MCP 도구 함수를 그대로 불러 JSON으로 내보낸다.
   Render 설정: Start Command `python web_api.py`, 환경변수 `DART_API_KEY`(필수), `ALLOW_ORIGIN=https://garius0849.github.io`(선택).
+- 업종: 저장소 루트의 `industry.py`가 DART 기업개황의 표준산업분류(induty_code)를 `data/industry.json`에 모은다.
+  GitHub Actions `업종 자료 갱신`(.github/workflows/industry.yml)이 매일 오전 6시 30분에 돌고(새 상장사 + 전체의 1/7), 손으로 실행하면 전부 다시 읽는다.
+  web_api.py는 이 파일을 GitHub에서 6시간마다 다시 읽어 `/api/screen`의 `ind`(업종 이름) 필터와 결과의 `ind`에 쓴다. 업종 이름 묶음은 `industry.py`의 `RULES`.
