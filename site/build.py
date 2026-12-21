@@ -1,5 +1,5 @@
-import json, csv, os, sys, math, shutil, statistics as st
-from html import escape as E
+import json, csv, os, sys, math, re, shutil, statistics as st
+from html import escape as E, unescape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "docs")
@@ -655,7 +655,64 @@ def finder():
     h += foot()
     open(f"{OUT}/finder.html", "w", encoding="utf-8").write(h)
 
-if os.path.isdir(f"{OUT}/stocks"): shutil.rmtree(f"{OUT}/stocks")
+# ---------- 순위에서 빠진 종목 ----------
+# 예전에는 매번 stocks 폴더를 통째로 지워서, 순위 밖으로 빠진 종목 주소가 구글에서 404가 됐다.
+# 이제 지난 페이지는 남기고 "지금은 순위 밖" 안내 페이지로 바꿔 쓴다. 종목 이름은 그 파일의 <h1>에서 읽는다.
+def gone_names():
+    cur = {s["code"] for s in S}
+    names = {}
+    d = f"{OUT}/stocks"
+    if not os.path.isdir(d): return names
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith(".html"): continue
+        code = fn[:-5]
+        if code in cur: continue
+        m = re.search(r"<h1>([^<]+)</h1>", open(os.path.join(d, fn), encoding="utf-8").read())
+        names[code] = unescape(m.group(1)) if m else code
+    return names
+
+def gone(code, name):
+    desc = f"{name}({code}) 종목은 {ASOF} 기준 소형주 저평가 순위 30위 안에 없습니다. 지금 순위와 이 종목의 최신 지표는 순위 페이지와 종목 찾기에서 볼 수 있습니다."
+    h = head(f"{name} 저평가 분석", desc, f"stocks/{code}.html", 1)
+    h += nav("home", 1)
+    h += f'''<main id="main">
+<section class="hero"><div class="wrap">
+<p class="crumb"><a href="../index.html">순위</a> / 순위 밖</p>
+<h1>{E(name)}</h1>
+<div class="tags"><span class="tag num">{E(code)}</span><span class="tag">지금은 순위 밖</span></div>
+<p class="lead">이 종목은 예전에 순위에 올랐지만 {ASOF} 기준으로는 시가총액 {MAXCAP}억 원 미만 저평가 30위 안에 없습니다. 아래에서 지금 순위나 이 종목의 최신 지표를 볼 수 있습니다.</p>
+<div class="ctl" style="margin-top:24px">
+<a class="btn" href="../finder.html#{E(code)}">이 종목 지금 지표 보기</a>
+<a class="btn ghost" href="../index.html">지금 순위 30곳 보기</a>
+<a class="btn ghost" href="https://finance.naver.com/item/main.naver?code={E(code)}" rel="noopener">네이버 금융에서 보기</a>
+</div>
+</div></section>
+</main>
+'''
+    h += foot(1)
+    open(f"{OUT}/stocks/{code}.html", "w", encoding="utf-8").write(h)
+
+def notfound():
+    h = head("페이지를 찾을 수 없습니다", "찾는 페이지가 없습니다. 소형주 저평가 순위나 종목 찾기로 이동하세요.", "404.html")
+    h = h.replace('href="assets/', f'href="{BASE}assets/').replace('src="assets/', f'src="{BASE}assets/')
+    h = re.sub(r'<link rel="canonical"[^>]*>\n|<meta property="og:url"[^>]*>\n', '', h)
+    h = h.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1)
+    h += nav("", 0).replace('href="', f'href="{BASE}')
+    h += f'''<main id="main">
+<section class="hero"><div class="wrap">
+<h1>페이지를 찾을 수 없습니다</h1>
+<p class="lead">주소가 바뀌었거나 없어진 페이지입니다. 지금 순위나 종목 찾기에서 다시 찾아보세요.</p>
+<div class="ctl" style="margin-top:24px">
+<a class="btn" href="{BASE}">지금 순위 보기</a>
+<a class="btn ghost" href="{BASE}finder.html">종목 찾기</a>
+</div>
+</div></section>
+</main>
+'''
+    h += foot(0).replace('href="method.html"', f'href="{BASE}method.html"')
+    open(f"{OUT}/404.html", "w", encoding="utf-8").write(h)
+
+GONE = gone_names()
 os.makedirs(f"{OUT}/stocks", exist_ok=True)
 os.makedirs(f"{OUT}/assets", exist_ok=True)
 shutil.copy(os.path.join(HERE, "style.css"), f"{OUT}/assets/style.css")
@@ -664,6 +721,8 @@ shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
 shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
 home(); market(); method(); finder()
 for i, s in enumerate(S): stock(i, s)
+for code, name in GONE.items(): gone(code, name)
+notfound()
 open(f"{OUT}/.nojekyll", "w").write("")
 if VER.get("google_file"):  # 구글 Search Console 소유 확인 파일 (지우면 확인이 풀림)
     open(f"{OUT}/{VER['google_file']}", "w").write(f"google-site-verification: {VER['google_file']}")
