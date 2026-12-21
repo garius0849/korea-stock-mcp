@@ -9,6 +9,7 @@ Render 시작 명령: python web_api.py
 주소
   GET /api/ping                     서버 깨우기·상태
   GET /api/screen?...               조건 검색 (전 종목, 시가총액 실시간·재무 최근 사업보고서)
+                                    ind=업종 이름(쉼표로 여러 개), q=회사 이름·종목코드 일부
   GET /api/stock/{code}/summary     종목 기본 정보와 지표
   GET /api/stock/{code}/price       주가 3년치(일별)
   GET /api/stock/{code}/fin         최근 5년 실적·현금흐름·이익률
@@ -41,6 +42,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 import company_server as ca
+import industry as ind
 import server as ec
 import servser as ks
 
@@ -204,11 +206,30 @@ def _dart_bulk(year):
     return {"year": year, "corp": corp, "fin": out}
 
 
+INDUSTRY_URL = os.environ.get(
+    "INDUSTRY_URL", "https://raw.githubusercontent.com/garius0849/korea-stock-mcp/main/data/industry.json")
+
+
+def _industry_map():
+    """종목코드 → 표준산업분류 코드. GitHub에 매일 갱신되는 data/industry.json을 읽고, 안 되면 배포된 파일을 쓴다."""
+    try:
+        return json.loads(_get(INDUSTRY_URL, timeout=20)).get("codes", {})
+    except Exception as ex:
+        print("industry download failed:", ex)
+    try:
+        return json.load(open(ind.PATH, encoding="utf-8")).get("codes", {})
+    except Exception:
+        return {}
+
+
 def universe():
     """전 종목 지표 목록."""
     year = _fiscal_year()
     caps = CACHE.get("naver", 300, _naver_all)
     bulk = CACHE.get(f"dart{year}", 43200, lambda: _dart_bulk(year))
+    ksic = CACHE.get("industry", 21600, _industry_map)
+    if not ksic:
+        CACHE.data.pop("industry", None)  # 못 받았으면 다음 요청 때 다시 시도
     rows = []
     for r in caps:
         cc = bulk["corp"].get(r["code"])
@@ -219,6 +240,8 @@ def universe():
         op, eq, ni, debt, sales = g("op"), g("eq"), g("ni"), g("debt"), g("sales")
         row = dict(r)
         row.update({
+            "ind": ind.group(ksic.get(r["code"])),
+            "ksic": ksic.get(r["code"]),
             "fs": f.get("fs"),
             "sales": round(sales / 1e8) if sales is not None else None,
             "op": round(op / 1e8) if op is not None else None,
@@ -318,6 +341,8 @@ async def screen(request):
     excl = set((q.get("exclude") or "").split(","))
     holding = q.get("holding", "1") != "0"
     sort = q.get("sort") or "score"
+    inds = {x.strip() for x in (q.get("ind") or "").split(",") if x.strip()}
+    word = (q.get("q") or "").strip().replace(" ", "").upper()[:30]
     limit = int(max(1, min(_qf(q, "limit", 50), 100)))
 
     def work():
@@ -329,6 +354,10 @@ async def screen(request):
             if r["code"][-1:] != "0" or "스팩" in r["name"]:
                 continue  # 우선주·스팩
             if market != "ALL" and r["market"] != market:
+                continue
+            if inds and r.get("ind") not in inds:
+                continue
+            if word and word not in r["name"].replace(" ", "").upper() and not r["code"].startswith(word):
                 continue
             if r["cap"] < cap_min or (cap_max and r["cap"] >= cap_max):
                 continue

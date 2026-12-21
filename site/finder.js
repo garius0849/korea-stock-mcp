@@ -86,6 +86,8 @@
   function params() {
     var p = new URLSearchParams();
     if (state.market !== 'ALL') p.set('market', state.market);
+    if (form.ind.value) p.set('ind', form.ind.value);
+    var q = form.q.value.trim(); if (q) p.set('q', q);
     ['cap_min', 'cap_max', 'por_max', 'pbr_max', 'roe_min'].forEach(function (k) { var v = form[k].value.trim().replace(/,/g, ''); if (v !== '' && !isNaN(+v)) p.set(k, v); });
     var ex = $$('input[name="ex"]:checked', form).map(function (x) { return x.value; });
     if (ex.length) p.set('exclude', ex.join(','));
@@ -96,7 +98,9 @@
   function load(p) {
     state.market = p.get('market') || 'ALL';
     $$('[data-k="market"]', form).forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.v === state.market); });
-    ['cap_min', 'cap_max', 'por_max', 'pbr_max'].forEach(function (k) { form[k].value = p.get(k) || ''; });
+    ['cap_min', 'cap_max', 'por_max', 'pbr_max', 'q'].forEach(function (k) { form[k].value = p.get(k) || ''; });
+    var iv = p.get('ind') || '';
+    form.ind.value = $$('option', form.ind).some(function (o) { return o.value === iv; }) ? iv : '';
     form.roe_min.value = p.has('roe_min') ? p.get('roe_min') : '5';
     var ex = (p.get('exclude') || '').split(',');
     $$('input[name="ex"]', form).forEach(function (x) { x.checked = ex.indexOf(x.value) >= 0; });
@@ -131,7 +135,7 @@
   function renderResults(d) {
     var res = $('#res'), R = d.results;
     if (!R.length) {
-      res.innerHTML = '<div class="fd-empty"><h2>조건에 맞는 종목이 없어요</h2><p class="lead">POR·PBR 상한을 올리거나 영업ROE 하한을 낮춰 보세요.</p></div>';
+      res.innerHTML = '<div class="fd-empty"><h2>조건에 맞는 종목이 없어요</h2><p class="lead">업종이나 회사 이름을 넓히거나, POR·PBR 상한을 올리거나 영업ROE 하한을 낮춰 보세요.</p></div>';
       return;
     }
     var flagged = R.filter(function (r) { return r.flags.length; }).length;
@@ -148,7 +152,7 @@
       var fl = r.flags.length ? r.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') : '<span class="okb">신호 없음</span>';
       return '<li style="--i:' + Math.min(i, 20) + '"><a href="#' + r.code + '" data-code="' + r.code + '">' +
         '<span class="rk num">' + (i + 1) + '</span>' +
-        '<span class="nm"><b>' + esc(r.name) + '</b><small>' + r.code + ' · ' + mk(r.market) + ' · 시총 ' + eok(r.cap) + '</small></span>' +
+        '<span class="nm"><b>' + esc(r.name) + '</b><small>' + r.code + ' · ' + mk(r.market) + (r.ind ? ' · ' + esc(r.ind) : '') + ' · 시총 ' + eok(r.cap) + '</small></span>' +
         '<span class="mt"><span><small>POR</small><b class="num">' + fmt(r.por, 2) + '</b></span><span><small>PBR</small><b class="num">' + fmt(r.pbr, 2) + '</b></span><span><small>영업ROE</small><b class="num">' + fmt(r.roe, 1) + '%</b></span></span>' +
         '<span class="sc2"><span class="meter"><i style="width:' + (r.score / mx * 100).toFixed(0) + '%"></i></span><b class="num">' + fmt(r.score, 1) + '</b></span>' +
         '<span class="fls">' + fl + '</span></a></li>';
@@ -263,7 +267,7 @@
     var up = num(d.chg);
     var kp = function (v, u, l, dec) { return '<div><b class="num cu">' + (v == null ? '–' : fmt(v, dec)) + (v == null ? '' : u) + '</b><span>' + l + '</span></div>'; };
     box.innerHTML = '<h1>' + esc(d.name) + '</h1>' +
-      '<div class="tags"><span class="tag num">' + esc(d.code) + '</span>' + (d.market ? '<span class="tag">' + mk(d.market) + '</span>' : '') + (d.fs ? '<span class="tag">' + esc(d.fs) + '재무제표</span>' : '') + '</div>' +
+      '<div class="tags"><span class="tag num">' + esc(d.code) + '</span>' + (d.market ? '<span class="tag">' + mk(d.market) + '</span>' : '') + (d.ind ? '<span class="tag">' + esc(d.ind) + '</span>' : '') + (d.fs ? '<span class="tag">' + esc(d.fs) + '재무제표</span>' : '') + '</div>' +
       '<p class="fd-price"><b class="num cu">' + fmt(d.price) + '원</b>' + (up != null ? '<span class="' + (up > 0 ? 'up' : up < 0 ? 'dn' : '') + '">' + (up > 0 ? '▲ ' : up < 0 ? '▼ ' : '') + fmt(Math.abs(up), 2) + '%</span>' : '') + '</p>' +
       '<div class="kpis">' + kp(d.cap, '억', '시가총액') + kp(d.por, '배', 'POR', 2) + kp(d.pbr, '배', 'PBR', 2) + kp(d.roe, '%', '영업ROE', 1) + kp(d.debt_ratio, '%', '부채비율', 1) + '</div>' +
       (d.flags && d.flags.length ? '<div class="tags">' + d.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') + '</div>' : '') +

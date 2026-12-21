@@ -376,6 +376,10 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
 .checks label span{color:var(--ink);font-size:15px}
 .fd-go{display:flex;gap:14px;flex-wrap:wrap;align-items:end}
 .fd-go .sel{flex:1 1 220px}
+.fd-form .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){.fd-form .grid2{grid-template-columns:minmax(0,1fr)}}
+.fd-form .sel select{flex:1;min-width:0;width:100%;background:transparent;border:0;color:var(--ink);font:inherit;font-weight:700;font-size:16px;outline:none;min-height:44px;text-align:right;text-align-last:right}
+.fd-form .grid2+.fd-note{margin-top:-12px}
 .fd-go select{flex:1;background:transparent;border:0;color:var(--ink);font:inherit;font-weight:700;font-size:15px;outline:none;min-height:44px}
 .big-btn{min-height:52px;padding:0 36px;font-size:17px;flex:0 0 auto;cursor:pointer;font-family:var(--sans)}
 @media(max-width:600px){.big-btn{flex:1 1 100%;justify-content:center}}

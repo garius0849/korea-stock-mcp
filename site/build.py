@@ -2,6 +2,8 @@ import json, csv, os, sys, math, re, shutil, statistics as st
 from html import escape as E, unescape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import industry  # 업종 이름 목록(종목 찾기 화면의 업종 고르기)
 OUT = os.path.join(HERE, "..", "docs")
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "소형주 저평가 레이더"
@@ -604,8 +606,15 @@ def method():
 
 
 # ---------- 종목 찾기 ----------
+def industry_select():
+    opts = '<option value="">전체 업종</option>'
+    for sec, names in industry.options():
+        opts += f'<optgroup label="{E(sec)}">' + "".join(f'<option value="{E(n)}">{E(n)}</option>' for n in names) + "</optgroup>"
+    opts += f'<option value="{E(industry.UNKNOWN)}">{E(industry.UNKNOWN)}</option>'
+    return f'<label class="sel"><span>업종</span><select name="ind">{opts}</select></label>'
+
 def finder():
-    desc = "시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다."
+    desc = "업종·시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다."
     h = head("조건으로 종목 찾기", desc, "finder.html")
     h += nav("finder")
     h += f'''<main id="fd" data-api="{API_BASE}"><span id="main"></span>
@@ -617,6 +626,11 @@ def finder():
 <fieldset><legend>시장</legend>
 <div class="seg dark" role="group"><button type="button" data-k="market" data-v="ALL" aria-pressed="true">전체</button><button type="button" data-k="market" data-v="KOSPI" aria-pressed="false">코스피</button><button type="button" data-k="market" data-v="KOSDAQ" aria-pressed="false">코스닥</button></div>
 </fieldset>
+<fieldset class="grid2"><legend>업종·이름</legend>
+{industry_select()}
+<label><span>회사 이름</span><input name="q" type="search" enterkeyhint="search" placeholder="예: 시큐, 안랩" maxlength="30"></label>
+</fieldset>
+<p class="fd-note">업종은 DART에 등록된 표준산업분류로 나눴습니다. 보안 회사는 대개 '소프트웨어 (시스템·응용·보안)'이나 'IT서비스'에 있어요.</p>
 <fieldset><legend>시가총액</legend>
 <div class="chips" id="capchips"><button type="button" data-min="" data-max="">전체</button><button type="button" data-min="" data-max="500">500억 미만</button><button type="button" data-min="500" data-max="2000">500억~2,000억</button><button type="button" data-min="2000" data-max="10000">2,000억~1조</button><button type="button" data-min="10000" data-max="">1조 이상</button></div>
 <div class="range"><label><span>최소</span><input name="cap_min" inputmode="numeric" placeholder="0"><em>억</em></label><i>~</i><label><span>최대</span><input name="cap_max" inputmode="numeric" placeholder="제한 없음"><em>억</em></label></div>
