@@ -93,6 +93,14 @@ class Cache:
 CACHE = Cache()
 
 
+def _cache_ok(key, ttl, fn):
+    """항목 중 하나라도 조회에 실패했으면 캐시에 남기지 않는다(다음 요청 때 다시 시도)."""
+    val = CACHE.get(key, ttl, fn)
+    if any(isinstance(v, dict) and (v.get("error") or any("조회에 실패" in k for k in v)) for v in val.values()):
+        CACHE.data.pop(key, None)
+    return val
+
+
 # ------------------------------------------------------------ 전 종목 데이터
 
 def _get(url, params=None, timeout=30):
@@ -486,7 +494,7 @@ async def capital(request):
     code = _code(request)
     if not code:
         return _err("종목코드 6자리가 필요합니다.", 400)
-    data, err = await _run(request, lambda: CACHE.get(f"cap{code}", 3600, lambda: _capital(code)), cost=5)
+    data, err = await _run(request, lambda: _cache_ok(f"cap{code}", 3600, lambda: _capital(code)), cost=5)
     return err or _ok(data, 1800)
 
 
@@ -505,7 +513,7 @@ async def holders(request):
     code = _code(request)
     if not code:
         return _err("종목코드 6자리가 필요합니다.", 400)
-    data, err = await _run(request, lambda: CACHE.get(f"hold{code}", 3600, lambda: _holders(code)), cost=2)
+    data, err = await _run(request, lambda: _cache_ok(f"hold{code}", 3600, lambda: _holders(code)), cost=2)
     return err or _ok(data, 1800)
 
 

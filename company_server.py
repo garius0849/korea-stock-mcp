@@ -59,27 +59,41 @@ def _key():
     return k
 
 
+DART_HINT = {"010": "등록되지 않은 인증키입니다. Render의 DART_API_KEY 값을 다시 확인하세요.",
+             "011": "사용할 수 없는 인증키입니다.", "012": "접근할 수 없는 IP입니다.",
+             "020": "DART 하루 요청 한도를 넘었습니다. 내일 다시 시도하세요.",
+             "800": "DART 시스템 점검 중입니다.", "901": "인증키 기간이 만료됐습니다."}
+
+
+class DartError(RuntimeError):
+    """DART가 오류를 돌려줌('자료 없음'과 구별해야 함)"""
+
+    def __init__(self, code, msg=""):
+        super().__init__(f"DART 오류 {code}: {msg or ''} {DART_HINT.get(str(code), '')}".strip()
+                         + " (자료가 없는 것이 아니라 조회에 실패했습니다.)")
+        self.code = str(code)
+
+
 def _dart_error(raw):
-    """DART가 zip 대신 보낸 오류 응답을 읽기 쉬운 문장으로"""
+    """DART가 zip 대신 보낸 오류 응답 → DartError"""
     txt = raw[:500].decode("utf-8", "ignore")
     code = re.search(r"<status>(\d+)</status>|\"status\"\s*:\s*\"(\d+)\"", txt)
     msg = re.search(r"<message>([^<]+)</message>|\"message\"\s*:\s*\"([^\"]+)\"", txt)
     c = next((g for g in (code.groups() if code else ()) if g), "?")
     m = next((g for g in (msg.groups() if msg else ()) if g), txt.strip()[:200])
-    hint = {"010": "등록되지 않은 인증키입니다. Render의 DART_API_KEY 값을 다시 확인하세요.",
-            "011": "사용할 수 없는 인증키입니다.", "012": "접근할 수 없는 IP입니다.",
-            "020": "DART 하루 요청 한도를 넘었습니다. 내일 다시 시도하세요.",
-            "800": "DART 시스템 점검 중입니다.", "901": "인증키 기간이 만료됐습니다."}.get(c, "")
-    return f"DART 오류 {c}: {m} {hint}".strip()
+    return DartError(c, m)
 
 
 def _dart(path, **params):
-    """OpenDART JSON 호출. 데이터 없으면 None"""
+    """OpenDART JSON 호출. 데이터 없으면 None, 한도 초과·인증키 문제 등은 DartError"""
     params["crtfc_key"] = _key()
     data = json.loads(_http(f"{DART}/{path}", params))
-    if data.get("status") != "000":
+    status = str(data.get("status"))
+    if status == "000":
+        return data
+    if status == "013":  # 조회된 데이터 없음
         return None
-    return data
+    raise DartError(status, data.get("message"))
 
 
 _CORPS = None
@@ -91,7 +105,7 @@ def _corps():
     if _CORPS is None:
         raw = _http(f"{DART}/corpCode.xml", {"crtfc_key": _key()}, timeout=60)
         if not raw.startswith(b"PK"):
-            raise RuntimeError(_dart_error(raw))
+            raise _dart_error(raw)
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             root = ET.fromstring(z.read(z.namelist()[0]))
         _CORPS = [
@@ -102,17 +116,37 @@ def _corps():
     return _CORPS
 
 
+def _name_key(name):
+    """이름 비교용: 공백·(주)·대소문자 차이를 없앰"""
+    return re.sub(r"\(주\)|㈜|주식회사|\s", "", name or "").lower()
+
+
+class AmbiguousCompany(ValueError):
+    """이름이 여러 회사에 걸려 하나로 정할 수 없음"""
+
+    def __init__(self, query, hits):
+        hits = sorted(hits, key=lambda r: len(r[0]))
+        more = f" 외 {len(hits) - 10}곳" if len(hits) > 10 else ""
+        super().__init__(f"'{query}'에 회사 {len(hits)}곳이 걸립니다. 정확한 회사명이나 종목코드로 다시 조회하세요: "
+                         + ", ".join(f"{n}({s})" for n, _, s in hits[:10]) + more)
+
+
 def _find(company):
-    """회사명 또는 6자리 종목코드 → (회사명, corp_code, 종목코드). 못 찾으면 (None, None, None)"""
-    c = company.strip()
+    """회사명 또는 6자리 종목코드 → (회사명, corp_code, 종목코드). 못 찾으면 (None, None, None).
+    일부만 맞는 회사가 여럿이면 아무거나 고르지 않고 AmbiguousCompany로 후보를 알림"""
+    c = (company or "").strip()
+    if not c:
+        return None, None, None
     corps = _corps()
-    for row in corps:
-        if c == row[2] or c == row[0]:
-            return row
-    for row in corps:
-        if c in row[0]:
-            return row
-    return None, None, None
+    row = next((r for r in corps if c == r[2]), None)
+    if row:
+        return row
+    key = _name_key(c)
+    hits = [r for r in corps if r[0] == c] or [r for r in corps if key and _name_key(r[0]) == key] or [
+        r for r in corps if key and key in _name_key(r[0])]
+    if len(hits) > 1:
+        raise AmbiguousCompany(c, hits)
+    return hits[0] if hits else (None, None, None)
 
 
 def _not_found(company):
@@ -182,7 +216,10 @@ def _doc_text(rcept_no):
     rn = re.sub(r"\D", "", rcept_no)
     raw = _http(f"{DART}/document.xml", {"crtfc_key": _key(), "rcept_no": rn}, timeout=60)
     if not raw.startswith(b"PK"):
-        return ""
+        err = _dart_error(raw)
+        if err.code in ("013", "014"):  # 원문 파일이 없는 공시
+            return ""
+        raise err
     texts = []
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         for fn in sorted(z.namelist()):
@@ -551,10 +588,16 @@ def _cb_kind(title):
 
 
 def _safe_doc(rcept_no):
-    try:
-        return _doc_text(rcept_no)
-    except Exception:
-        return ""
+    """공시 원문. 한 번 더 시도해도 못 읽으면 틀린 잔액을 내지 않도록 오류를 냄"""
+    for attempt in (1, 2):
+        try:
+            return _doc_text(rcept_no)
+        except DartError:
+            raise
+        except Exception as ex:
+            if attempt == 2:
+                raise RuntimeError(f"공시 원문({rcept_no})을 읽지 못해 CB 잔액을 확정할 수 없습니다. "
+                                   f"잠시 뒤 다시 시도하세요. ({type(ex).__name__})") from ex
 
 
 def _cb_issues(corp):
@@ -773,6 +816,8 @@ def get_rights_issue_timeline(company: str, days: int = 400) -> dict:
     for d in reversed(docs):  # 오래된 것부터
         try:
             p = parse_rights_issue(_doc_text(d["rcept_no"]))
+        except DartError:
+            raise
         except Exception as ex:
             p = {"오류": str(ex)}
         first = _date(p.get("최초제출일"))
@@ -802,7 +847,7 @@ def get_rights_issue_timeline(company: str, days: int = 400) -> dict:
                 "이사회결의일": changes("이사회결의일"),
                 "배정대상자": changes("배정대상자"),
             },
-            "공시 목록": [{k: it.get(k) for k in ("제출일", "제목", "rcept_no")} for it in items],
+            "공시 목록": [{k: it[k] for k in ("제출일", "제목", "rcept_no", "오류") if k in it} for it in items],
         }
         if pay and _date(pay[0]):
             entry["납입 기한(공시변경 6개월 기준)"] = payment_deadline(_date(pay[0]))
@@ -953,6 +998,8 @@ def get_cb_holders(company: str, days: int = 1095) -> dict:
         try:
             text = _doc_text(d["rcept_no"])
             parsed = parse_bulk_report(text) if kind == "대량보유" else parse_officer_report(text)
+        except DartError:
+            raise
         except Exception as ex:
             parsed = []
             checked.append({"제출인": filer, "보고서": kind, "제출일": d["날짜"], "오류": str(ex)})
@@ -1735,25 +1782,48 @@ NCI_IDS = {"ifrs-full_NoncontrollingInterests"}
 NCI_NAMES = {"비지배지분", "비지배주주지분"}
 
 
-def pick_net_debt(rows, column="thstrm_amount", include_lease=True):
-    """재무상태표 rows에서 이자부부채·현금성자산·비지배지분(원). 계정별 내역도 함께 돌려줌"""
-    bs = [r for r in rows if r.get("sj_div") == "BS"]
-    debt, seen = [], set()
+def _bs_sections(bs):
+    """재무상태표 행 순서대로 각 행이 유동부채·비유동부채 중 어디 밑에 있는지 ['유동'|'비유동'|None]"""
+    out, section = [], None
     for r in bs:
+        n, aid = _norm_acc(r.get("account_nm")), r.get("account_id") or ""
+        if n == "유동부채" or aid.endswith("_CurrentLiabilities"):
+            section = "유동"
+        elif n == "비유동부채" or aid.endswith("_NoncurrentLiabilities"):
+            section = "비유동"
+        elif n.startswith("부채총계") or n.startswith("자본"):
+            section = None
+        out.append(section)
+    return out
+
+
+def pick_net_debt(rows, column="thstrm_amount", include_lease=True):
+    """재무상태표 rows에서 이자부부채·현금성자산·비지배지분(원). 계정별 내역도 함께 돌려줌.
+    유동·비유동에 같은 이름의 계정(예: 리스부채)이 있으면 둘 다 세고 이름 뒤에 (유동)/(비유동)을 붙임"""
+    bs = [r for r in rows if r.get("sj_div") == "BS"]
+    items, seen = [], set()
+    for r, sec in zip(bs, _bs_sections(bs)):
         n = _norm_acc(r.get("account_nm"))
-        if n in seen or not any(w in n for w in DEBT_WORDS) or any(x in n for x in DEBT_EXCLUDE):
+        if not any(w in n for w in DEBT_WORDS) or any(x in n for x in DEBT_EXCLUDE):
             continue
         if not include_lease and "리스" in n:
             continue
         v = _amount(r.get(column))
-        if v:
-            seen.add(n)
-            debt.append((n, abs(v)))
+        # 같은 구역의 같은 이름은 중복으로 봄. 구역을 모르면 금액까지 같을 때만 중복
+        key = (sec, n) if sec else (None, n, v)
+        if v and key not in seen:
+            seen.add(key)
+            items.append((n, abs(v), sec))
     # 합계 계정이 세부 계정과 함께 잡혔으면(세부 합 ≥ 합계의 95%) 합계 계정을 뺌
-    for g in [d for d in debt if d[0] in DEBT_GENERIC]:
-        rest = sum(v for n, v in debt if n != g[0] and n not in DEBT_GENERIC)
+    for g in [d for d in items if d[0] in DEBT_GENERIC]:
+        rest = sum(v for n, v, sec in items if n not in DEBT_GENERIC and (not g[2] or sec in (g[2], None)))
         if rest >= g[1] * 0.95:
-            debt.remove(g)
+            items.remove(g)
+    debt, names = [], [n for n, _, _ in items]
+    for k, (n, v, sec) in enumerate(items):
+        if names.count(n) > 1:
+            n = f"{n}({sec})" if sec else f"{n}#{names[:k + 1].count(n)}"
+        debt.append((n, v))
     cash, cseen = [], set()
     for r in bs:
         n = _norm_acc(r.get("account_nm"))
@@ -1824,30 +1894,40 @@ def _ltm_ebitda(name, corp, order):
     """최근 4개 분기(LTM) EBITDA·영업이익(억 원). 분기 보고서가 없으면 최근 연간.
     반환: dict(EBITDA, 영업이익, 감가상각비, 기간, 재무기준, 감가상각비 출처, 재무상태표 연·분기) 또는 error"""
     y = date.today().year
-    # 최신순: 올해 3분기·반기·1분기(LTM) → 작년 연간 → 재작년 연간
-    for q in (3, 2, 1):
-        cur = _profitability(name, corp, y, q, order)
-        if "error" in cur or len(cur["기간별"]) < 2:
-            continue
-        a, b = cur["기간별"][0]["금액(억원)"], cur["기간별"][1]["금액(억원)"]
-        label = "연결" if "연결" in cur["기준"] else "별도"
-        ann = _profitability(name, corp, y - 1, 4, FS_OPTIONS[label])
-        if "error" in ann:
-            break
-        z = ann["기간별"][0]["금액(억원)"]
-        ltm = lambda k: round(z[k] + a[k] - b[k], 1) if all(k in d for d in (z, a, b)) else None
-        return {"EBITDA": ltm("EBITDA"), "영업이익": ltm("영업이익"), "감가상각비": ltm("감가상각비"),
-                "기간": f"LTM({y - 1}년 연간 + {y}년 {REPORTS[q][1]} 누적 − {y - 1}년 {REPORTS[q][1]} 누적)",
-                "재무기준": label, "감가상각비 출처": [cur.get("감가상각비 출처"), ann.get("감가상각비 출처")],
-                "bs": (y, q), "order": FS_OPTIONS[label]}
-    for yy in (y - 1, y - 2):  # 분기 LTM을 못 만들면 최근 연간
+
+    def annual(yy):
         ann = _profitability(name, corp, yy, 4, order)
-        if "error" not in ann:
+        if "error" in ann:
+            return None
+        z = ann["기간별"][0]["금액(억원)"]
+        label = "연결" if "연결" in ann["기준"] else "별도"
+        return {"EBITDA": z.get("EBITDA"), "영업이익": z.get("영업이익"), "감가상각비": z.get("감가상각비"),
+                "기간": f"{yy}년 연간", "재무기준": label, "감가상각비 출처": [ann.get("감가상각비 출처")],
+                "bs": (yy, 4), "order": FS_OPTIONS[label]}
+
+    def ltm_of(yy):
+        for q in (3, 2, 1):
+            cur = _profitability(name, corp, yy, q, order)
+            if "error" in cur or len(cur["기간별"]) < 2:
+                continue
+            a, b = cur["기간별"][0]["금액(억원)"], cur["기간별"][1]["금액(억원)"]
+            label = "연결" if "연결" in cur["기준"] else "별도"
+            ann = _profitability(name, corp, yy - 1, 4, FS_OPTIONS[label])
+            if "error" in ann:
+                return None
             z = ann["기간별"][0]["금액(억원)"]
-            label = "연결" if "연결" in ann["기준"] else "별도"
-            return {"EBITDA": z.get("EBITDA"), "영업이익": z.get("영업이익"), "감가상각비": z.get("감가상각비"),
-                    "기간": f"{yy}년 연간", "재무기준": label, "감가상각비 출처": [ann.get("감가상각비 출처")],
-                    "bs": (yy, 4), "order": FS_OPTIONS[label]}
+            ltm = lambda k: round(z[k] + a[k] - b[k], 1) if all(k in d for d in (z, a, b)) else None
+            return {"EBITDA": ltm("EBITDA"), "영업이익": ltm("영업이익"), "감가상각비": ltm("감가상각비"),
+                    "기간": f"LTM({yy - 1}년 연간 + {yy}년 {REPORTS[q][1]} 누적 − {yy - 1}년 {REPORTS[q][1]} 누적)",
+                    "재무기준": label, "감가상각비 출처": [cur.get("감가상각비 출처"), ann.get("감가상각비 출처")],
+                    "bs": (yy, q), "order": FS_OPTIONS[label]}
+        return None
+
+    # 최신순: 올해 분기(LTM) → 작년 연간 → 작년 분기(LTM, 사업보고서가 나오기 전인 1~3월에 필요) → 재작년 연간
+    for step in (lambda: ltm_of(y), lambda: annual(y - 1), lambda: ltm_of(y - 1), lambda: annual(y - 2)):
+        found = step()
+        if found:
+            return found
     return {"error": "최근 재무제표에서 EBITDA를 계산하지 못했습니다."}
 
 
@@ -2262,7 +2342,11 @@ def compare_peers(company: str, peers: str = "", year: int = 0) -> dict:
     found, missing, src = [], [], "직접 입력"
     if peers.strip():
         for p in [x.strip() for x in re.split(r"[,;\n/]+", peers) if x.strip()][:15]:
-            row = _find(p)
+            try:
+                row = _find(p)
+            except AmbiguousCompany as ex:
+                missing.append(str(ex))
+                continue
             (found if row[1] and row[1] != corp else missing).append(row if row[1] else p)
     else:
         src = "네이버 동일업종 목록"
@@ -2432,19 +2516,10 @@ def get_debt_overview(company: str, fs: str = "자동") -> dict:
     # 1) 이자부부채
     debt, cash, _ = pick_net_debt(rows, "thstrm_amount", True)
     # 재무상태표 순서대로 읽어 각 계정이 유동부채·비유동부채 중 어디 밑에 있는지 기록
-    section, where = None, {}
-    for r in rows:
-        if r.get("sj_div") != "BS":
-            continue
-        n, aid = _norm_acc(r.get("account_nm")), r.get("account_id") or ""
-        if n == "유동부채" or aid.endswith("_CurrentLiabilities"):
-            section = "유동"
-        elif n == "비유동부채" or aid.endswith("_NoncurrentLiabilities"):
-            section = "비유동"
-        elif n.startswith("부채총계") or n.startswith("자본"):
-            section = None
-        elif section and n not in where:
-            where[n] = section
+    bs, where = [r for r in rows if r.get("sj_div") == "BS"], {}
+    for r, section in zip(bs, _bs_sections(bs)):
+        if section:
+            where.setdefault(_norm_acc(r.get("account_nm")), section)
     debt_rows, st, lt = [], 0, 0
     for n, v in debt:
         if n in where:
@@ -2460,17 +2535,19 @@ def get_debt_overview(company: str, fs: str = "자동") -> dict:
     total = eok(st + lt)
 
     # 2) 채무증권 잔액
-    sec = {}
+    sec, sec_failed = {}, []
     code = REPORTS[q][0]
     for path, title in DEBT_SEC_APIS:
-        data = None
+        data, failed = None, False
         for yr, cd in ((yy, code), (yy - 1, "11011")):
             try:
                 data = _dart(path, corp_code=corp, bsns_year=str(yr), reprt_code=cd)
             except Exception:
-                data = None
+                data, failed = None, True
             if data and data.get("list"):
                 break
+        if failed and not (data and data.get("list")):
+            sec_failed.append(title)
         if not data or not data.get("list"):
             continue
         items = []
@@ -2516,7 +2593,8 @@ def get_debt_overview(company: str, fs: str = "자동") -> dict:
         "요약(억원)": {"이자부부채 합계": total, "1년 안 만기": eok(st), "1년 넘게": eok(lt),
                     "현금성자산": cash_eok, "순차입금": round(total - cash_eok, 1)},
         "이자부부채(계정별)": debt_rows or None,
-        "채무증권 미상환 잔액(억원)": sec or "정기보고서에 회사채·CP·단기사채 잔액 없음",
+        "채무증권 미상환 잔액(억원)": sec or ("조회 실패로 확인 못 함" if sec_failed else "정기보고서에 회사채·CP·단기사채 잔액 없음"),
+        **({"조회에 실패한 항목(없다는 뜻이 아님)": sec_failed} if sec_failed else {}),
         "차입처": lenders or None,
         "연체 관련 문장": overdue[:8] or None,
         "주석 발췌(차입처·담보·보증)": notes or None,

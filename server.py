@@ -621,8 +621,13 @@ async def market_stats(
 
 def stock_position(rows, query, exclude_holdings=False):
     q = query.strip()
-    me = next((r for r in rows if r["코드"] == q or r["종목명"] == q), None) or \
-        next((r for r in rows if q in r["종목명"]), None)
+    me = next((r for r in rows if r["코드"] == q or r["종목명"] == q), None)
+    if not me and q:
+        hits = [r for r in rows if q in r["종목명"]]
+        if len(hits) > 1:
+            names = ", ".join(f"{r['종목명']}({r['코드']})" for r in sorted(hits, key=lambda r: len(r["종목명"]))[:10])
+            return {"error": f"'{query}'에 종목 {len(hits)}개가 걸린다. 정확한 종목명이나 코드로 다시 조회하라: {names}"}
+        me = hits[0] if hits else None
     if not me:
         return {"error": f"'{query}'를 시장 목록에서 찾지 못했다(코스피·코스닥 보통주만)."}
     out = {"종목명": me["종목명"], "코드": me["코드"], "시장": me["시장"], "시가총액(억)": me["시총억"],

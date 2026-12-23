@@ -13,7 +13,7 @@ import zipfile
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from mcp.server.fastmcp import FastMCP
 
@@ -36,13 +36,31 @@ def _http(url, params=None, timeout=20):
         return r.read()
 
 
+DART_HINT = {"010": "등록되지 않은 인증키입니다. Render의 DART_API_KEY 값을 다시 확인하세요.",
+             "011": "사용할 수 없는 인증키입니다.", "012": "접근할 수 없는 IP입니다.",
+             "020": "DART 하루 요청 한도를 넘었습니다. 내일 다시 시도하세요.",
+             "800": "DART 시스템 점검 중입니다.", "901": "인증키 기간이 만료됐습니다."}
+
+
+class DartError(RuntimeError):
+    """DART가 오류를 돌려줌('자료 없음'과 구별해야 함)"""
+
+    def __init__(self, code, msg=""):
+        super().__init__(f"DART 오류 {code}: {msg or ''} {DART_HINT.get(str(code), '')}".strip()
+                         + " (자료가 없는 것이 아니라 조회에 실패했습니다.)")
+        self.code = str(code)
+
+
 def _dart(path, **params):
-    """OpenDART JSON 호출. 데이터 없으면 None"""
+    """OpenDART JSON 호출. 데이터 없으면 None, 한도 초과·인증키 문제 등은 DartError"""
     params["crtfc_key"] = os.environ["DART_API_KEY"]
     data = json.loads(_http(f"{DART}/{path}", params))
-    if data.get("status") != "000":
+    status = str(data.get("status"))
+    if status == "000":
+        return data
+    if status == "013":  # 조회된 데이터 없음
         return None
-    return data
+    raise DartError(status, data.get("message"))
 
 
 _CORPS = None
@@ -63,17 +81,37 @@ def _corps():
     return _CORPS
 
 
+def _name_key(name):
+    """이름 비교용: 공백·(주)·대소문자 차이를 없앰"""
+    return re.sub(r"\(주\)|㈜|주식회사|\s", "", name or "").lower()
+
+
+class AmbiguousCompany(ValueError):
+    """이름이 여러 회사에 걸려 하나로 정할 수 없음"""
+
+    def __init__(self, query, hits):
+        hits = sorted(hits, key=lambda r: len(r[0]))
+        more = f" 외 {len(hits) - 10}곳" if len(hits) > 10 else ""
+        super().__init__(f"'{query}'에 회사 {len(hits)}곳이 걸립니다. 정확한 회사명이나 종목코드로 다시 조회하세요: "
+                         + ", ".join(f"{n}({s})" for n, _, s in hits[:10]) + more)
+
+
 def _find(company):
-    """회사명 또는 6자리 종목코드 → (회사명, corp_code, 종목코드). 못 찾으면 (None, None, None)"""
-    c = company.strip()
+    """회사명 또는 6자리 종목코드 → (회사명, corp_code, 종목코드). 못 찾으면 (None, None, None).
+    일부만 맞는 회사가 여럿이면 아무거나 고르지 않고 AmbiguousCompany로 후보를 알림"""
+    c = (company or "").strip()
+    if not c:
+        return None, None, None
     corps = _corps()
-    for row in corps:
-        if c == row[2] or c == row[0]:
-            return row
-    for row in corps:
-        if c in row[0]:
-            return row
-    return None, None, None
+    row = next((r for r in corps if c == r[2]), None)
+    if row:
+        return row
+    key = _name_key(c)
+    hits = [r for r in corps if r[0] == c] or [r for r in corps if key and _name_key(r[0]) == key] or [
+        r for r in corps if key and key in _name_key(r[0])]
+    if len(hits) > 1:
+        raise AmbiguousCompany(c, hits)
+    return hits[0] if hits else (None, None, None)
 
 
 def _num(v):
@@ -459,12 +497,13 @@ def get_capital_events(company: str, days: int = 365) -> dict:
         return _not_found(company)
     end = date.today()
     start = end - timedelta(days=max(30, min(days, 1825)))
-    out = {"회사": name, "기간": f"{start} ~ {end}"}
+    out, failed = {"회사": name, "기간": f"{start} ~ {end}"}, []
     for label, path in _EVENTS.items():
         try:
             data = _dart(path, corp_code=corp, bgn_de=start.strftime("%Y%m%d"), end_de=end.strftime("%Y%m%d"))
-        except Exception:
-            data = None
+        except Exception as ex:
+            failed.append(f"{label}: {ex}")
+            continue
         if not data:
             continue
         items = []
@@ -475,7 +514,9 @@ def get_capital_events(company: str, days: int = 365) -> dict:
             items.append(item)
         out[label] = items
         time.sleep(0.1)
-    if len(out) == 2:
+    if failed:
+        out["조회에 실패한 항목(없다는 뜻이 아님)"] = failed
+    elif len(out) == 2:
         out["info"] = "해당 기간에 증자·사채·소송 주요사항보고서가 없습니다."
     out["참고"] = "항목 이름은 OpenDART 원본 필드명입니다. 자세한 내용은 rcept_no로 get_disclosure_text를 호출하세요."
     return out
@@ -483,9 +524,64 @@ def get_capital_events(company: str, days: int = 365) -> dict:
 
 # ---------------------------------------------------------------- 10. 상장 유지 점검
 
+PROFIT_RULE_FROM = date(2027, 1, 1)   # 시가총액+이익 복합요건 시행일(2026-12-16 금융위 의결)
+CAP_RAISE_FROM = date(2028, 1, 1)     # 시가총액 기준 상향일
+PROFIT_LINE = {"코스피": 30, "코스닥": 10}  # 법인세차감전계속사업이익, 억 원 이상
+
+
+def _today_kst():
+    """Render 서버 시계는 UTC라 한국 날짜로 바꿈"""
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+
+def cap_line(market, day):
+    """그날 적용되는 상장 유지 시가총액 기준(억 원)"""
+    return ({"코스피": 500, "코스닥": 300} if day >= CAP_RAISE_FROM else {"코스피": 300, "코스닥": 200}).get(market)
+
+
+def profit_test(market, cfs, ofs):
+    """세전이익(억 원)이 이익요건을 충족하는지 True/False, 자료가 없거나 갈리면 None.
+    코스피는 연결 우선. 코스닥은 연결·별도 적용을 확인하지 못해 둘의 결과가 다르면 None"""
+    line = PROFIT_LINE[market]
+    if market == "코스피":
+        v = cfs if cfs is not None else ofs
+        return None if v is None else v >= line
+    res = {v >= line for v in (cfs, ofs) if v is not None}
+    return res.pop() if len(res) == 1 else None
+
+
+def listing_verdict(cap, line, day, profit_ok):
+    """시가총액·이익요건 → 판정 문장"""
+    if cap >= line:
+        return "주의 (여유 20% 미만)" if cap < line * 1.2 else "기준 충족"
+    if day < PROFIT_RULE_FROM:
+        after = {True: "이익요건 충족으로 지정 제외 대상", False: "이익요건도 미달", None: "이익요건 확인 필요"}[profit_ok]
+        return f"기준 미달 (2027-01-01 새 규정에서는 {after})"
+    return {True: "시가총액은 미달이지만 이익요건 충족 (관리종목 지정 제외 대상)",
+            False: "기준 미달 (시가총액·이익요건 모두 미달)",
+            None: "시가총액 미달, 이익요건 확인 필요"}[profit_ok]
+
+
+def _pretax_profit(corp):
+    """가장 최근 사업보고서의 법인세차감전 순이익 → (연도, 연결 억 원, 별도 억 원)"""
+    this = _today_kst().year
+    for y in (this - 1, this - 2):
+        data = _dart("fnlttSinglAcnt.json", corp_code=corp, bsns_year=str(y), reprt_code="11011")
+        if not data:
+            continue
+        got = {}
+        for r in data["list"]:
+            nm = re.sub(r"\s|\(손실\)", "", r.get("account_nm", ""))
+            if nm in ("법인세차감전순이익", "법인세비용차감전순이익", "법인세비용차감전계속사업이익", "법인세차감전계속사업이익"):
+                got.setdefault(r.get("fs_div"), _eok(r.get("thstrm_amount")))
+        return y, got.get("CFS"), got.get("OFS")
+    return None, None, None
+
+
 @mcp.tool()
 def check_listing_risk(company: str) -> dict:
-    """현재 시가총액을 시장별 상장 유지 시가총액 기준과 비교해 여유가 얼마나 되는지 계산합니다."""
+    """현재 시가총액을 시장별 상장 유지 기준과 비교해 여유가 얼마나 되는지 계산합니다.
+    2027-01-01부터 시행되는 이익요건(세전이익 코스피 30억·코스닥 10억 원 이상이면 시총 미달이어도 지정 제외)도 함께 봅니다."""
     name, corp, stock = _find(company)
     if not corp:
         return _not_found(company)
@@ -496,19 +592,32 @@ def check_listing_risk(company: str) -> dict:
         sh = _shares(corp)
         if price and sh:
             cap = round(price * sh["발행주식총수"] / 1e8, 1)
-    # 2026년 하반기 기준. 2027년 이후 기준은 거래소 규정 개정 결과에 따라 달라질 수 있음
-    rules = {"코스피": 300, "코스닥": 200}
+    today = _today_kst()
     out = {"회사": name, "시장": market, "현재가": price, "시가총액(억 원)": cap}
-    if market in rules and cap:
-        line = rules[market]
+    line = cap_line(market, today)
+    if line and cap:
+        year, cfs, ofs = _pretax_profit(corp)
+        ok = profit_test(market, cfs, ofs)
         out["현재 기준(억 원)"] = line
         out["기준 대비 여유(%)"] = round((cap / line - 1) * 100, 1)
         if price:
             out["기준선 주가(추정)"] = round(price * line / cap)
-        out["판정"] = "기준 미달" if cap < line else ("주의 (여유 20% 미만)" if cap < line * 1.2 else "기준 충족")
-    out["참고"] = ("2026년 하반기 기준(코스피 300억, 코스닥 200억 원)으로 계산했습니다. 30거래일 연속 미달 시 관리종목 지정, "
-                 "이후 회복하지 못하면 상장폐지될 수 있습니다. 2027년 이후 기준은 거래소 개정안 확정 여부에 따라 달라지니 "
-                 "한국거래소 공지를 확인하세요. 관리종목 지정 여부 자체는 공시 목록에서 확인하세요.")
+        out["이익요건"] = {
+            "사업연도": year, "세전이익 연결(억 원)": cfs, "세전이익 별도(억 원)": ofs, "기준(억 원 이상)": PROFIT_LINE[market],
+            "충족": {True: "충족", False: "미달", None: "확인 필요(자료 없음 또는 연결·별도 결과가 다름)"}[ok],
+            "시행": "시행 중" if today >= PROFIT_RULE_FROM else "2027-01-01부터",
+        }
+        out["판정"] = listing_verdict(cap, line, today, ok)
+        if today < CAP_RAISE_FROM:
+            up = cap_line(market, CAP_RAISE_FROM)
+            out["2028-01-01 상향 기준(억 원)"] = up
+            out["상향 기준 대비 여유(%)"] = round((cap / up - 1) * 100, 1)
+    if price and price < 1000:
+        out["동전주 주의"] = "주가 1,000원 미만 요건은 따로 적용되며, 이익요건을 충족해도 면제되지 않습니다."
+    out["참고"] = ("오늘 하루 시가총액으로 본 판정입니다. 실제 지정은 30거래일 연속 미달 기준입니다. "
+                 "2027-01-01부터 지정 후 120거래일 안에 '10거래일 연속'과 '누적 30거래일' 기준 이상을 모두 채우면 회복으로 봅니다. "
+                 "이익은 DART의 법인세차감전 순이익으로, 규정의 '계속사업이익'과 다를 수 있습니다(중단사업이 있는 회사). "
+                 "관리종목 지정 여부는 공시 목록과 한국거래소에서 확인하세요.")
     return out
 
 
