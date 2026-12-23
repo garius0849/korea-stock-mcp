@@ -6,9 +6,11 @@
 """
 import asyncio
 import io
+import json
 import os
 import re
 import statistics
+import tempfile
 import time
 import zipfile
 import xml.etree.ElementTree as ET
@@ -334,6 +336,7 @@ HEADERS = {
     "Referer": "https://m.stock.naver.com/",
 }
 _cache: dict = {}
+_load_lock = asyncio.Lock()
 
 
 def _pick(d: dict, *keys):
@@ -371,18 +374,71 @@ async def _naver_list(client: httpx.AsyncClient, market: str) -> list[dict]:
     return rows
 
 
-async def _corp_codes(client: httpx.AsyncClient) -> dict[str, str]:
-    r = await client.get(f"{DART}/corpCode.xml", params={"crtfc_key": DART_KEY})
+# DART 고유번호 파일(corpCode.xml)은 압축을 풀면 수십 MB라, 통째로 읽어 트리를 만들면
+# Render 무료 플랜(메모리 512MB)에서 서버가 꺼질 수 있다. 그래서 파일로 받아 한 줄씩 읽고
+# 상장사(종목코드 있는 회사)만 남기며, 결과는 하루 동안 메모리·파일에 둔다.
+_CORP_TTL = 86400
+_CORP_FILE = os.path.join(tempfile.gettempdir(), "korea_econ_corp_codes.json")
+_corp_cache: dict = {}
+
+
+def _parse_corp_zip(path: str) -> dict[str, str]:
+    """corpCode.xml 압축 파일 → {종목코드: 고유번호}. 한 항목씩 읽고 바로 버린다."""
     try:
-        z = zipfile.ZipFile(io.BytesIO(r.content))
+        z = zipfile.ZipFile(path)
     except zipfile.BadZipFile:
-        raise RuntimeError(f"DART 고유번호 조회 실패(키 확인): {r.text[:200]}")
-    root = ET.fromstring(z.read(z.namelist()[0]))
-    return {(el.findtext("stock_code") or "").strip(): el.findtext("corp_code")
-            for el in root.iter("list") if (el.findtext("stock_code") or "").strip()}
+        with open(path, "rb") as f:
+            head = f.read(300).decode("utf-8", "replace")
+        raise RuntimeError(f"DART 고유번호 조회 실패(키 확인): {head[:200]}")
+    out: dict[str, str] = {}
+    with z, z.open(z.namelist()[0]) as fp:
+        it = ET.iterparse(fp, events=("start", "end"))
+        _, root = next(it)
+        for ev, el in it:
+            if ev == "end" and el.tag == "list":
+                sc = (el.findtext("stock_code") or "").strip()
+                if sc:
+                    out[sc] = el.findtext("corp_code")
+                root.clear()
+    return out
+
+
+async def _corp_codes(client: httpx.AsyncClient) -> dict[str, str]:
+    if _corp_cache and time.time() - _corp_cache["at"] < _CORP_TTL:
+        return _corp_cache["map"]
+    try:
+        if time.time() - os.path.getmtime(_CORP_FILE) < _CORP_TTL:
+            with open(_CORP_FILE, encoding="utf-8") as f:
+                m = json.load(f)
+            if m:
+                _corp_cache.update(map=m, at=os.path.getmtime(_CORP_FILE))
+                return m
+    except (OSError, ValueError):
+        pass
+    zpath = _CORP_FILE + ".zip"
+    async with client.stream("GET", f"{DART}/corpCode.xml", params={"crtfc_key": DART_KEY}) as r:
+        with open(zpath, "wb") as f:
+            async for chunk in r.aiter_bytes():
+                f.write(chunk)
+    try:
+        m = await asyncio.to_thread(_parse_corp_zip, zpath)
+    finally:
+        try:
+            os.remove(zpath)
+        except OSError:
+            pass
+    try:
+        with open(_CORP_FILE, "w", encoding="utf-8") as f:
+            json.dump(m, f)
+    except OSError:
+        pass
+    _corp_cache.update(map=m, at=time.time())
+    return m
 
 
 async def _financials(client, corp_codes: list[str], year: int) -> dict[str, dict]:
+    """100개사씩 DART 주요계정을 받는다. 응답마다 영업이익·자본총계만 뽑고 나머지는 바로 버려
+    (응답 전체를 모아 두면 수백 MB가 된다) 메모리를 적게 쓴다."""
     sem = asyncio.Semaphore(5)
 
     async def batch(codes):
@@ -391,20 +447,25 @@ async def _financials(client, corp_codes: list[str], year: int) -> dict[str, dic
                 "crtfc_key": DART_KEY, "corp_code": ",".join(codes),
                 "bsns_year": str(year), "reprt_code": "11011",
             })
-        data = r.json()
+            data = r.json()
+            del r
         if data.get("status") not in ("000", "013"):
             raise RuntimeError(f"DART 오류 {data.get('status')}: {data.get('message')}")
-        return data.get("list", [])
-
-    chunks = [corp_codes[i:i + 100] for i in range(0, len(corp_codes), 100)]
-    raw: dict = {}
-    for rows in await asyncio.gather(*(batch(c) for c in chunks)):
-        for row in rows:
+        part: dict = {}
+        for row in data.get("list", []):
             acc = row.get("account_nm", "")
             key = "영업이익" if acc == "영업이익" else "자본" if acc == "자본총계" else None
             if key:
-                raw.setdefault(row["corp_code"], {}).setdefault(row.get("fs_div"), {})[key] = \
+                part.setdefault(row["corp_code"], {}).setdefault(row.get("fs_div"), {})[key] = \
                     _num(row.get("thstrm_amount"))
+        return part
+
+    chunks = [corp_codes[i:i + 100] for i in range(0, len(corp_codes), 100)]
+    raw: dict = {}
+    for part in await asyncio.gather(*(batch(c) for c in chunks)):
+        for corp, d in part.items():
+            for fs, vals in d.items():
+                raw.setdefault(corp, {}).setdefault(fs, {}).update(vals)
     return {c: (d.get("CFS") or d.get("OFS") or {}) for c, d in raw.items()}
 
 
@@ -414,6 +475,14 @@ async def _load(year: int) -> list[dict]:
     c = _cache.get(year)
     if c and time.time() - c["at"] < 3600:
         return c["rows"]
+    async with _load_lock:  # 동시에 여러 번 불려도 무거운 계산은 한 번만 돈다
+        c = _cache.get(year)
+        if c and time.time() - c["at"] < 3600:
+            return c["rows"]
+        return await _load_fresh(year)
+
+
+async def _load_fresh(year: int) -> list[dict]:
     async with httpx.AsyncClient(timeout=60, headers=HEADERS, follow_redirects=True) as client:
         kospi, kosdaq, corp = await asyncio.gather(
             _naver_list(client, "KOSPI"), _naver_list(client, "KOSDAQ"), _corp_codes(client))
