@@ -636,7 +636,7 @@ def finder():
 <section class="hero fd-hero" id="v-search"><div class="wrap">
 {stamp([("범위", "코스피·코스닥 전 종목"), ("시세", "실시간"), ("재무", "최근 사업보고서")])}
 <h1>조건으로 종목 찾기</h1>
-<p class="lead">조건을 고르면 맞는 종목이 아래에 바로 나옵니다. 종목을 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
+<p class="lead">조건을 고르고 찾기를 누르면 맞는 종목이 아래에 나옵니다. 종목을 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
 <form class="fd-form" id="f" autocomplete="off">
 <fieldset><legend>시장</legend>
 <div class="seg dark" role="group"><button type="button" data-k="market" data-v="ALL" aria-pressed="true">전체</button><button type="button" data-k="market" data-v="KOSPI" aria-pressed="false">코스피</button><button type="button" data-k="market" data-v="KOSDAQ" aria-pressed="false">코스닥</button></div>
