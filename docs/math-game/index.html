@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>고등수학 핵심 퀘스트</title>
+<!-- 홈 화면 아이콘: 아이폰에서 앱처럼 전체 화면으로 열려요 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="수학퀘스트">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#163a32">
+<meta name="description" content="고등학교 수학 핵심 단원(지수·로그, 함수, 삼각함수, 수열, 극한, 미분, 적분, 확률, 통계)을 공식 정리와 매번 바뀌는 문제로 익히는 게임입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:dark;--bg:#163a32;--bg2:#1c463c;--card:#21524a;--card2:#2a6156;--line:#3c7a6c;--ink:#f6f3ea;--soft:#bcd3c9;--yel:#ffd84d;--yel2:#d9a900;--cor:#ff8a7a;--blu:#7fd0f5;--ok:#7be08f;--okbg:#1f5a3a;--no:#ff8a7a;--nobg:#5a2a2a;--dark:#10241f}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);scroll-padding-top:80px}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 50% at 50% -10%,#245a4d 0%,transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.6 "Figtree","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.jua{font-family:"Jua","Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-align:inherit;-webkit-user-select:none;user-select:none}
+button[disabled]{cursor:default;opacity:.5}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+main{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(16px,env(safe-area-inset-left))}
+main.dock-on{padding-bottom:calc(env(safe-area-inset-bottom) + 120px)}
+main.pad-on{padding-bottom:calc(env(safe-area-inset-bottom) + 300px)}
+.katex{font-size:1.08em}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 2px;margin:.4em 0}
+/* 버튼 */
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:10px 18px;border-radius:16px;background:linear-gradient(#ffe27a,var(--yel));color:var(--dark);font-family:"Jua",system-ui,sans-serif;font-size:19px;box-shadow:0 5px 0 var(--yel2);text-align:center;transition:transform .06s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--yel2)}
+.btn.sub{background:var(--card2);color:var(--ink);box-shadow:0 5px 0 #173f37}
+.btn.sub:active{box-shadow:0 1px 0 #173f37}
+.btn.sm{min-height:44px;font-size:16px;padding:8px 14px;border-radius:14px}
+.chipb{min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:rgba(0,0,0,.15);font-weight:700;font-size:15px}
+.chipb:active{background:var(--card2)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>.btn{flex:1 1 140px}
+/* 위쪽 바 */
+.top{position:sticky;top:0;z-index:20;margin:0 -16px 12px;padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;background:rgba(22,58,50,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:2px solid var(--line);display:flex;align-items:center;gap:10px}
+.top .ttl{flex:1;font-family:"Jua",sans-serif;font-size:18px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{min-height:44px;padding:6px 12px;border-radius:12px;background:var(--card2);font-weight:800;font-size:15px;white-space:nowrap}
+.cnt{font-family:"Jua",sans-serif;font-size:17px;color:var(--yel);white-space:nowrap}
+.bar{height:10px;border-radius:9px;background:rgba(0,0,0,.25);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--yel),#ffe9a0);border-radius:9px;transition:width .3s}
+/* 홈 */
+.hero{position:relative;border-radius:24px;background:linear-gradient(160deg,#1f4c42,#173d35);border:3px solid #5b4630;box-shadow:inset 0 0 0 3px #0e2924,0 8px 0 #3d2f20;padding:16px 16px 12px;margin-bottom:14px;overflow:hidden}
+.hero h1{font-size:clamp(30px,8vw,42px);line-height:1.05;color:var(--ink);text-shadow:0 0 1px rgba(255,255,255,.4)}
+.hero p{margin:6px 0 0;color:var(--soft);font-size:15px}
+.hero svg{display:block;width:100%;height:auto;margin-top:6px}
+.hud{display:flex;align-items:center;gap:12px;margin:12px 0 4px}
+.lv{flex:none;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,var(--yel) 55%,var(--yel2));color:var(--dark);display:grid;place-items:center;line-height:1;box-shadow:0 4px 0 #8f6f00}
+.lv small{font-size:10px;font-weight:800;margin-top:7px}.lv b{font-family:"Jua",sans-serif;font-size:24px;font-weight:400;margin-top:-8px}
+.xpw{flex:1}.xpw .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);font-weight:700;margin-bottom:4px}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.2);font-weight:800;font-size:15px;white-space:nowrap;min-height:44px}
+.cont{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0;padding:14px 16px;border-radius:18px;background:var(--yel);color:var(--dark);box-shadow:0 5px 0 var(--yel2)}
+.cont b{font-family:"Jua",sans-serif;font-size:19px;font-weight:400;display:block}.cont span{font-size:14px;font-weight:700}
+.cont .go{margin-left:auto;font-family:"Jua",sans-serif;font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-top:12px}
+.stage{position:relative;border-radius:20px;background:var(--card);border:2px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px}
+.stage .hd{display:flex;align-items:center;gap:12px}
+.ico{flex:none;width:64px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--dark);border:2px dashed currentColor;font-size:15px;overflow:hidden}
+.stage h3{font-size:20px;line-height:1.2}
+.stage .meta{font-size:14px;color:var(--soft);font-weight:700}
+.stars i{font-style:normal;color:rgba(255,255,255,.22);font-size:18px;letter-spacing:1px}.stars i.on{color:var(--yel)}
+.tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--cor);color:var(--dark);font-family:"Figtree",sans-serif;font-size:12px;font-weight:800;vertical-align:middle}
+.tag.saved{background:var(--blu)}
+.stage .row .btn{min-height:46px;font-size:17px}
+.boss{background:linear-gradient(150deg,#5b3a2a,#3b2a22);border-color:#8a6040}
+.foot{margin-top:28px;display:flex;justify-content:center}
+.foot button{color:var(--soft);font-size:14px;font-weight:700;min-height:44px;padding:8px 14px;text-decoration:underline}
+/* 공식 */
+.lcard{border-radius:18px;background:var(--card);border:2px solid var(--line);padding:12px 14px;margin-bottom:10px}
+.lcard h3{font-size:18px;color:var(--yel);margin-bottom:2px}
+.lcard .nt{color:var(--soft);font-size:15px;margin:0}
+.newbox{border-radius:16px;background:rgba(255,138,122,.15);border:2px solid var(--cor);padding:10px 14px;margin-bottom:12px;font-size:15px}
+/* 문제 */
+.qcard{border-radius:22px;background:var(--card);border:2px solid var(--line);padding:16px;margin-bottom:12px}
+.qtop{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--dark);font-size:13px;font-weight:800;color:var(--soft)}
+.combo{color:var(--cor);font-family:"Jua",sans-serif;font-size:16px}
+.qtext{font-size:18px;line-height:1.75}
+.hintb{margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,216,77,.12);border:2px dashed var(--yel);font-size:16px}
+.chs{display:grid;gap:10px;margin-top:4px}
+.ch{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;border-radius:16px;background:var(--bg2);border:2px solid var(--line);font-size:18px}
+.ch .k{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--dark);font-family:"Jua",sans-serif;font-size:16px}
+.ch:active{background:var(--card2)}
+.ch.ok{background:var(--okbg);border-color:var(--ok)}.ch.no{background:var(--nobg);border-color:var(--no)}
+.ansbox{display:flex;align-items:center;gap:10px;min-height:62px;padding:10px 14px;border-radius:16px;background:var(--dark);border:2px solid var(--line);font-size:22px;margin-top:4px}
+.ansbox .ph{color:var(--soft);font-size:16px}
+.ansbox.ok{border-color:var(--ok)}.ansbox.no{border-color:var(--no)}
+.err{color:var(--cor);font-size:14px;font-weight:700;margin:6px 2px 0}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.fb{border-radius:18px;padding:12px 14px;margin-bottom:12px;border:2px solid}
+.fb.ok{background:var(--okbg);border-color:var(--ok)}.fb.no{background:var(--nobg);border-color:var(--no)}
+.fb h3{font-size:22px}.fb p{margin:4px 0 0}
+.sol{border-radius:18px;background:var(--bg2);border:2px solid var(--line);padding:12px 14px;margin-bottom:12px}
+.sol ol{margin:6px 0 8px;padding-left:22px}.sol li{margin:6px 0;padding-left:4px}
+.sol li.new{animation:pop .35s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sol li.new{animation:none}.btn,.bar i{transition:none}}
+/* 아래쪽 고정 */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(16,36,31,.97);border-top:2px solid var(--line);padding:10px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(12px,env(safe-area-inset-left))}
+.dock .in{max-width:640px;margin:0 auto;display:flex;gap:10px}
+.dock .in>.btn{flex:1}
+.pad{max-width:640px;margin:0 auto 8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.pad button{min-height:48px;border-radius:12px;background:var(--card2);font-family:"Jua",sans-serif;font-size:22px;text-align:center;box-shadow:0 3px 0 #0e2924}
+.pad button:active{transform:translateY(2px);box-shadow:0 1px 0 #0e2924}
+.pad .op{background:#33473f;color:var(--yel)}
+.pad .go{grid-column:span 2;background:var(--yel);color:var(--dark);box-shadow:0 3px 0 var(--yel2)}
+/* 결과 */
+.res{text-align:center;border-radius:24px;background:var(--card);border:2px solid var(--line);padding:20px 16px;margin-bottom:14px}
+.res .big{font-size:48px;letter-spacing:6px}
+.res .big i{font-style:normal;color:rgba(255,255,255,.2)}.res .big i.on{color:var(--yel);text-shadow:0 0 14px rgba(255,216,77,.5)}
+.res h2{font-size:30px;margin:6px 0}
+.res p{margin:4px 0;color:var(--soft);font-weight:700}
+.lvup{display:inline-block;margin-top:8px;padding:4px 14px;border-radius:999px;background:var(--cor);color:var(--dark);font-weight:800}
+.item{border-radius:16px;background:var(--card);border:2px solid var(--line);padding:12px 14px;margin-bottom:10px}
+.item .h{display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:4px;flex-wrap:wrap}
+.item .mk{font-family:"Jua",sans-serif;font-size:20px}.item .mk.ok{color:var(--ok)}.item .mk.no{color:var(--no)}
+.item .q{font-size:16px}
+.item details{margin-top:6px}.item summary{cursor:pointer;color:var(--yel);font-weight:800;min-height:40px;display:flex;align-items:center}
+.item ol{margin:4px 0;padding-left:22px}
+.empty{text-align:center;color:var(--soft);padding:30px 10px;border:2px dashed var(--line);border-radius:20px}
+/* 시트 */
+.veil{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:640px;max-height:88vh;display:flex;flex-direction:column;border-radius:24px 24px 0 0;background:var(--bg2);border-top:3px solid var(--line);padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}
+.sheet .sh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.sheet .sh h2{flex:1;font-size:22px}
+.sheet .body{overflow-y:auto;flex:1;min-height:0}
+.sheet .gap{display:grid;gap:10px}
+.msg{border-radius:16px;padding:10px 12px;margin:8px 0;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{background:var(--card2);margin-left:28px}.msg.ai{background:var(--dark);margin-right:12px}
+.note{font-size:14px;color:var(--soft);margin:4px 0 8px}
+textarea{width:100%;min-height:64px;max-height:140px;resize:vertical;border-radius:14px;border:2px solid var(--line);background:var(--dark);color:var(--ink);font:16px/1.5 inherit;padding:10px 12px}
+.askrow{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.askrow .btn{flex:none;min-height:52px}
+.qchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* 홈 화면에서 열 때 맨 위 상태 표시줄(시계·배터리) 뒤를 배경색으로 가려요 */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:60;pointer-events:none}
+main{padding-top:calc(env(safe-area-inset-top) + 12px)}
+.exitb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin-bottom:10px;border-radius:999px;background:var(--card2);color:var(--ink);font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 4px 0 #0e2924}
+.exitb:active{transform:translateY(2px);box-shadow:0 2px 0 #0e2924}
+</style>
+</head>
+<body>
+<main id="app"><p style="padding:40px 0;text-align:center;color:#bcd3c9">고등수학 핵심 퀘스트를 여는 중…</p></main>
+<div id="dock"></div>
+<div id="layer"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" id="kx"></script>
+<script>
+{
+// ===== 웹 사이트용 =====
+const BUILD = '2026-12-25-1';
+const ONSITE = /github\.io$/.test(location.hostname);
+// 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요)
+const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
+// 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요
+if (ONSITE && typeof fetch === 'function') {
+  fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD && !location.search.includes('v=' + m[1])) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(() => {});
+}
+// ===== 수학 도구 =====
+const T = String.raw, BS = "\\";
+function mkRng(seed) {
+  let a = seed >>> 0;
+  const f = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const r = {
+    f,
+    i: (lo, hi) => lo + Math.floor(f() * (hi - lo + 1)),
+    p: arr => arr[Math.floor(f() * arr.length)],
+    nz: (lo, hi) => { let v = 0; while (v === 0) v = lo + Math.floor(f() * (hi - lo + 1)); return v; },
+    sh: arr => { const a2 = arr.slice(); for (let i = a2.length - 1; i > 0; i--) { const j = Math.floor(f() * (i + 1)); [a2[i], a2[j]] = [a2[j], a2[i]]; } return a2; },
+    c: () => f() < 0.5
+  };
+  return r;
+}
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+function F(n, d = 1) {
+  if (d < 0) { n = -n; d = -d; }
+  const g = gcd(n, d); return { n: n / g, d: d / g };
+}
+const Fadd = (x, y) => F(x.n * y.d + y.n * x.d, x.d * y.d);
+const Fsub = (x, y) => F(x.n * y.d - y.n * x.d, x.d * y.d);
+const Fmul = (x, y) => F(x.n * y.n, x.d * y.d);
+const Fdiv = (x, y) => F(x.n * y.d, x.d * y.n);
+const Fv = x => x.n / x.d;
+// 분수를 TeX로
+function ft(x) {
+  if (typeof x === 'number') x = F(x);
+  if (x.d === 1) return String(x.n);
+  return (x.n < 0 ? '-' : '') + T`\frac{${Math.abs(x.n)}}{${x.d}}`;
+}
+// 괄호가 필요한 경우(음수)
+const fp = x => { const s = ft(x); return s.startsWith('-') ? '(' + s + ')' : s; };
+const np = n => n < 0 ? '(' + n + ')' : String(n);
+// +b, -b 꼴
+const sg = (k, v = '') => k === 0 ? '' : (k > 0 ? ' + ' : ' - ') + (Math.abs(k) === 1 && v ? '' : Math.abs(k)) + v;
+// 다항식 TeX (높은 차수부터 계수)
+function poly(cs, v = 'x') {
+  const n = cs.length - 1; let s = '';
+  cs.forEach((c, i) => {
+    const p = n - i; if (c === 0) return;
+    const ab = Math.abs(c), neg = c < 0;
+    const coef = (ab === 1 && p > 0) ? '' : String(ab);
+    const term = p === 0 ? String(ab) : coef + v + (p > 1 ? '^{' + p + '}' : '');
+    s += (s === '' ? (neg ? '-' : '') : (neg ? ' - ' : ' + ')) + term;
+  });
+  return s || '0';
+}
+const pev = (cs, x) => cs.reduce((a, c) => a * x + c, 0);
+const pder = cs => { const n = cs.length - 1; return cs.slice(0, -1).map((c, i) => c * (n - i)); };
+const fact = n => n <= 1 ? 1 : n * fact(n - 1);
+const nPr = (n, r) => fact(n) / fact(n - r);
+const nCr = (n, r) => Math.round(fact(n) / (fact(r) * fact(n - r)));
+// 문제 만들기 도움
+const num = (q, a, h, st, p) => ({ t: 'num', q, a: typeof a === 'number' ? F(a) : a, h, st, p });
+function mc(r, q, good, bad, h, st, p) {
+  const seen = new Set([good]); const ds = [];
+  for (const b of bad) { if (!seen.has(b) && ds.length < 3) { seen.add(b); ds.push(b); } }
+  const ch = r.sh([good].concat(ds));
+  return { t: 'mc', q, ch, k: ch.indexOf(good), h, st, p };
+}
+const M = s => '$' + s + '$';
+
+// ===== 단원 =====
+const STAGES = [
+  { id: 'exp', n: '지수와 로그', icon: T`\log_a x`, c: '#5ec8f2' },
+  { id: 'func', n: '함수와 그래프', icon: T`y=f(x)`, c: '#ffd84d' },
+  { id: 'trig', n: '삼각함수', icon: T`\sin\theta`, c: '#ff8a7a' },
+  { id: 'seq', n: '수열', icon: T`\sum a_k`, c: '#9be26b' },
+  { id: 'lim', n: '함수의 극한', icon: T`\lim`, c: '#c9a7ff' },
+  { id: 'diff', n: '미분', icon: T`f'(x)`, c: '#5ec8f2' },
+  { id: 'chain', n: '곱·몫·연쇄 미분', icon: T`(fg)'`, c: '#ffb347', isNew: true },
+  { id: 'integ', n: '적분', icon: T`\int_a^b`, c: '#ffd84d' },
+  { id: 'prob', n: '경우의 수와 확률', icon: T`{}_n\mathrm{C}_r`, c: '#ff8a7a' },
+  { id: 'stat', n: '통계', icon: T`E(X)`, c: '#9be26b' }
+];
+
+// ===== 공식 정리 =====
+const LESSONS = {
+  exp: [
+    ['지수법칙', T`a^m a^n=a^{m+n},\quad \dfrac{a^m}{a^n}=a^{m-n},\quad (a^m)^n=a^{mn}`],
+    ['음의 지수, 유리수 지수', T`a^{-n}=\dfrac{1}{a^n},\quad a^0=1,\quad a^{\frac{m}{n}}=\sqrt[n]{a^m}`],
+    ['로그의 뜻', T`\log_a x=y \iff a^y=x`, '밑 $a>0,\ a\ne1$, 진수 $x>0$'],
+    ['꼭 외울 값', T`\log_a 1=0,\qquad \log_a a=1`],
+    ['로그의 성질', T`\log_a xy=\log_a x+\log_a y,\quad \log_a\dfrac{x}{y}=\log_a x-\log_a y`],
+    ['지수 내리기', T`\log_a x^k=k\log_a x,\qquad \log_{a^m} b^n=\dfrac{n}{m}\log_a b`],
+    ['밑 바꾸기', T`\log_a b=\dfrac{\log_c b}{\log_c a},\qquad \log_a b\cdot\log_b c=\log_a c`]
+  ],
+  func: [
+    ['이차함수의 꼭짓점', T`y=a(x-p)^2+q \;\Rightarrow\; \text{꼭짓점 }(p,\,q)`],
+    ['축의 방정식', T`y=ax^2+bx+c \;\Rightarrow\; x=-\dfrac{b}{2a}`],
+    ['판별식', T`D=b^2-4ac`, '$D>0$ 서로 다른 두 실근, $D=0$ 중근, $D<0$ 서로 다른 두 허근'],
+    ['근과 계수의 관계', T`\alpha+\beta=-\dfrac{b}{a},\qquad \alpha\beta=\dfrac{c}{a}`],
+    ['자주 쓰는 변형', T`\alpha^2+\beta^2=(\alpha+\beta)^2-2\alpha\beta`],
+    ['합성함수', T`(f\circ g)(x)=f\big(g(x)\big)`, '안쪽 $g$부터 계산합니다'],
+    ['역함수', T`f(a)=b \iff f^{-1}(b)=a`]
+  ],
+  trig: [
+    ['호도법', T`\pi=180^\circ,\qquad 1^\circ=\dfrac{\pi}{180}`],
+    ['특수각', T`\begin{array}{c|ccc} & \frac{\pi}{6} & \frac{\pi}{4} & \frac{\pi}{3}\\ \hline \sin & \frac12 & \frac{\sqrt2}{2} & \frac{\sqrt3}{2}\\ \cos & \frac{\sqrt3}{2} & \frac{\sqrt2}{2} & \frac12\\ \tan & \frac{\sqrt3}{3} & 1 & \sqrt3\end{array}`],
+    ['사분면 부호', T`\text{1: 모두 }+,\ \ \text{2: }\sin+,\ \ \text{3: }\tan+,\ \ \text{4: }\cos+`],
+    ['기본 관계', T`\sin^2\theta+\cos^2\theta=1,\qquad \tan\theta=\dfrac{\sin\theta}{\cos\theta}`],
+    ['주기와 최대·최소', T`y=a\sin bx+c:\ \text{주기 }\dfrac{2\pi}{|b|},\ \ \text{최대 }|a|+c,\ \ \text{최소 }-|a|+c`, '$\\tan bx$의 주기는 $\\dfrac{\\pi}{|b|}$'],
+    ['코사인법칙', T`a^2=b^2+c^2-2bc\cos A`],
+    ['삼각형의 넓이', T`S=\dfrac12 bc\sin A`]
+  ],
+  seq: [
+    ['등차수열', T`a_n=a+(n-1)d,\qquad S_n=\dfrac{n\{2a+(n-1)d\}}{2}`],
+    ['등비수열', T`a_n=ar^{n-1},\qquad S_n=\dfrac{a(r^n-1)}{r-1}\ (r\ne1)`],
+    ['자연수의 거듭제곱 합', T`\sum_{k=1}^{n}k=\dfrac{n(n+1)}{2},\quad \sum_{k=1}^{n}k^2=\dfrac{n(n+1)(2n+1)}{6}`],
+    ['세제곱의 합', T`\sum_{k=1}^{n}k^3=\left\{\dfrac{n(n+1)}{2}\right\}^2`],
+    ['시그마 성질', T`\sum (ak+b)=a\sum k+bn`],
+    ['합과 일반항', T`a_n=S_n-S_{n-1}\ (n\ge2),\qquad a_1=S_1`]
+  ],
+  lim: [
+    ['대입', T`\lim_{x\to a}f(x)=f(a)\ \ (\text{다항함수})`],
+    ['0/0 꼴', T`\lim_{x\to a}\dfrac{(x-a)g(x)}{x-a}=g(a)`, '인수분해해서 약분합니다'],
+    ['∞/∞ 꼴', T`\lim_{x\to\infty}\dfrac{px^2+\cdots}{sx^2+\cdots}=\dfrac{p}{s}`, '분모의 최고차항으로 나눕니다'],
+    ['무리식', T`\dfrac{\sqrt{A}-B}{x}=\dfrac{A-B^2}{x(\sqrt{A}+B)}`, '분자를 유리화합니다'],
+    ['극한값 존재와 연속', T`\lim_{x\to a^-}f=\lim_{x\to a^+}f,\qquad \text{연속: }\lim_{x\to a}f(x)=f(a)`],
+    ['중요한 극한', T`\lim_{x\to0}\dfrac{\sin x}{x}=1,\quad \lim_{x\to0}\dfrac{e^x-1}{x}=1,\quad \lim_{x\to0}\dfrac{\ln(1+x)}{x}=1`]
+  ],
+  diff: [
+    ['미분계수의 정의', T`f'(a)=\lim_{h\to0}\dfrac{f(a+h)-f(a)}{h}=\lim_{x\to a}\dfrac{f(x)-f(a)}{x-a}`],
+    ['기본 도함수', T`(x^n)'=nx^{n-1},\qquad (c)'=0`],
+    ['지수·로그', T`(e^x)'=e^x,\quad (e^{ax})'=ae^{ax},\quad (\ln x)'=\dfrac1x`],
+    ['평균변화율', T`\dfrac{f(b)-f(a)}{b-a}`],
+    ['접선', T`y-f(a)=f'(a)(x-a)`],
+    ['극값', T`f'(x)=0 \text{ 이고 부호가 }+\to-\text{ 면 극대, }-\to+\text{ 면 극소}`]
+  ],
+  chain: [
+    ['곱의 미분', T`\{f(x)g(x)\}'=f'(x)g(x)+f(x)g'(x)`, '앞 미분·뒤 그대로 + 앞 그대로·뒤 미분'],
+    ['예', T`(x^2e^x)'=2x\,e^x+x^2e^x=(x^2+2x)e^x`],
+    ['몫의 미분', T`\left\{\dfrac{f(x)}{g(x)}\right\}'=\dfrac{f'(x)g(x)-f(x)g'(x)}{\{g(x)\}^2}`, '분자의 순서(위 미분이 먼저)에 주의'],
+    ['연쇄법칙 (합성함수 미분)', T`\{f(g(x))\}'=f'(g(x))\cdot g'(x)`, '겉을 미분하고, 속을 미분해서 곱합니다'],
+    ['자주 나오는 꼴', T`\{(ax+b)^n\}'=na(ax+b)^{n-1}`],
+    ['지수·로그와 연쇄법칙', T`\left(e^{g(x)}\right)'=g'(x)e^{g(x)},\qquad \{\ln g(x)\}'=\dfrac{g'(x)}{g(x)}`]
+  ],
+  integ: [
+    ['부정적분', T`\int x^n\,dx=\dfrac{x^{n+1}}{n+1}+C\ (n\ne-1)`],
+    ['지수·로그', T`\int e^x\,dx=e^x+C,\qquad \int\dfrac1x\,dx=\ln|x|+C`],
+    ['정적분 (가장 중요!)', T`\int_a^b f(x)\,dx=\Big[F(x)\Big]_a^b=F(b)-F(a)`, '위끝을 넣은 값에서 아래끝을 넣은 값을 꼭 뺍니다'],
+    ['아래끝 대입에서 자주 틀리는 값', T`e^0=1,\qquad \ln 1=0,\qquad 0^n=0`, '아래끝이 0이어도 $e^0=1$은 남습니다'],
+    ['성질', T`\int_a^a f=0,\quad \int_b^a f=-\int_a^b f,\quad \int_a^b f+\int_b^c f=\int_a^c f`],
+    ['미분과 적분', T`\dfrac{d}{dx}\int_a^x f(t)\,dt=f(x)`],
+    ['넓이', T`S=\int_a^b |f(x)-g(x)|\,dx`, '$y=x^2$과 $y=kx$ 사이 넓이는 $\\dfrac{k^3}{6}$']
+  ],
+  prob: [
+    ['순열', T`{}_n\mathrm{P}_r=\dfrac{n!}{(n-r)!}`, '순서가 있으면 순열'],
+    ['조합', T`{}_n\mathrm{C}_r=\dfrac{n!}{r!(n-r)!},\qquad {}_n\mathrm{C}_r={}_n\mathrm{C}_{n-r}`, '순서가 없으면 조합'],
+    ['원순열', T`(n-1)!`],
+    ['확률', T`P(A)=\dfrac{n(A)}{n(S)},\qquad P(A^c)=1-P(A)`],
+    ['덧셈정리', T`P(A\cup B)=P(A)+P(B)-P(A\cap B)`],
+    ['독립과 조건부확률', T`P(B|A)=\dfrac{P(A\cap B)}{P(A)},\qquad \text{독립: }P(A\cap B)=P(A)P(B)`],
+    ['이항정리', T`(x+a)^n \text{에서 } x^k \text{의 계수} = {}_n\mathrm{C}_k\, a^{n-k}`]
+  ],
+  stat: [
+    ['평균과 분산', T`E(X)=\sum x_ip_i,\qquad V(X)=E(X^2)-\{E(X)\}^2`],
+    ['일차식', T`E(aX+b)=aE(X)+b,\quad V(aX+b)=a^2V(X),\quad \sigma(aX+b)=|a|\sigma(X)`],
+    ['이항분포', T`X\sim B(n,p):\ E(X)=np,\quad V(X)=np(1-p)`],
+    ['정규분포 표준화', T`X\sim N(m,\sigma^2) \;\Rightarrow\; Z=\dfrac{X-m}{\sigma}\sim N(0,1)`],
+    ['표준정규분포', T`P(Z\le0)=0.5,\qquad P(-z\le Z\le z)=2P(0\le Z\le z)`],
+    ['표본평균', T`E(\bar X)=m,\qquad V(\bar X)=\dfrac{\sigma^2}{n},\qquad \sigma(\bar X)=\dfrac{\sigma}{\sqrt n}`]
+  ]
+};
+
+// 각도 TeX
+function radT(deg) {
+  const x = F(deg, 180);
+  if (x.n === 0) return '0';
+  const s = x.n < 0 ? '-' : '', n = Math.abs(x.n);
+  if (x.d === 1) return s + (n === 1 ? '' : n) + T`\pi`;
+  return s + T`\frac{${n === 1 ? '' : n}\pi}{${x.d}}`;
+}
+const TRIGV = [
+  ['0', 0], [T`\frac{1}{2}`, 0.5], [T`\frac{\sqrt{2}}{2}`, Math.SQRT2 / 2], [T`\frac{\sqrt{3}}{2}`, Math.sqrt(3) / 2], ['1', 1],
+  [T`\frac{\sqrt{3}}{3}`, Math.sqrt(3) / 3], [T`\sqrt{3}`, Math.sqrt(3)]
+];
+function trigTex(v) {
+  for (const [s, x] of TRIGV) {
+    if (Math.abs(Math.abs(v) - x) < 1e-9) return (v < 0 && x !== 0 ? '-' : '') + s;
+  }
+  return null;
+}
+const ALLTRIG = TRIGV.flatMap(([s, x]) => x === 0 ? [s] : [s, '-' + s]);
+
+// ===== 문제 생성기 =====
+// make(r) → { t:'num'|'mc', q, a | ch,k, h(힌트), st(풀이 단계), p(검산용 값) }
+const GEN = [
+  // ---------- 지수와 로그 ----------
+  { id: 'e1', s: 'exp', make(r) {
+    const a = r.p([2, 3, 5, 7]), m = r.i(2, 9), n = r.i(-4, 6), k = r.i(1, 8), e = m + n - k;
+    return num(T`$${a}^{${m}}\times ${a}^{${n}}\div ${a}^{${k}}=${a}^{\square}$ 일 때, $\square$에 알맞은 수는?`, e,
+      '밑이 같으면 곱셈은 지수를 더하고, 나눗셈은 지수를 뺍니다.',
+      [T`$a^m\times a^n\div a^k=a^{m+n-k}$`, T`지수만 계산: $${m}+${np(n)}-${k}=${e}$`], { a, m, n, k });
+  } },
+  { id: 'e2', s: 'exp', make(r) {
+    const c = r.p([2, 3]), q = r.p([2, 3]), p = r.p([1, 2, 3, -1, -2]);
+    const base = c ** q, val = p > 0 ? F(c ** p) : F(1, c ** (-p));
+    return num(T`$${base}^{${p < 0 ? '-' : ''}\frac{${Math.abs(p)}}{${q}}}$ 의 값은?`, val,
+      T`밑을 거듭제곱으로 바꿔 보세요: $${base}=${c}^{${q}}$`,
+      [T`$${base}=${c}^{${q}}$`, T`$(${c}^{${q}})^{\frac{${p}}{${q}}}=${c}^{${q}\times\frac{${p}}{${q}}}=${c}^{${p}}$`, T`$${c}^{${p}}=${ft(val)}$`], { base, e: p / q });
+  } },
+  { id: 'e3', s: 'exp', make(r) {
+    const b = r.p([2, 3, 5, 10]); const rg = { 2: [-3, 6], 3: [-2, 4], 5: [-2, 3], 10: [-2, 4] }[b];
+    const k = r.i(rg[0], rg[1]);
+    const arg = k >= 0 ? String(b ** k) : T`\frac{1}{${b ** -k}}`;
+    return num(T`$\log_{${b}} ${arg}$ 의 값은?`, k,
+      k === 0 ? T`진수가 1이면? $\log_a 1=0$ 입니다.` : T`$${b}$을 몇 번 곱해야 ${k >= 0 ? b ** k : '$\\frac{1}{' + b ** -k + '}$'}이 될까요?`,
+      [T`$\log_a x=y \iff a^y=x$`, k === 0 ? T`$${b}^0=1$ 이므로 $\log_{${b}}1=0$` : T`$${arg}=${b}^{${k}}$`, T`따라서 $\log_{${b}}${arg}=${k}$`], { b, k });
+  } },
+  { id: 'e4', s: 'exp', make(r) {
+    const P = [[10, 2, 5, 1], [10, 4, 25, 2], [10, 20, 5, 2], [10, 8, 125, 3], [10, 50, 2, 2], [10, 40, 25, 3], [6, 2, 3, 1], [6, 4, 9, 2], [6, 12, 3, 2], [6, 18, 2, 2], [6, 24, 9, 3], [12, 3, 4, 1], [12, 8, 18, 2]];
+    const [a, x, y, k] = r.p(P);
+    return num(T`$\log_{${a}} ${x}+\log_{${a}} ${y}$ 의 값은?`, k,
+      T`$\log_a x+\log_a y=\log_a xy$ 로 합쳐 보세요.`,
+      [T`$\log_{${a}}${x}+\log_{${a}}${y}=\log_{${a}}(${x}\times${y})=\log_{${a}}${x * y}$`, T`$${x * y}=${a}^{${k}}$ 이므로 답은 $${k}$`], { a, x, y });
+  } },
+  { id: 'e5', s: 'exp', make(r) {
+    const a = r.p([2, 3]); const y = a === 2 ? r.p([3, 5, 6, 7]) : r.p([2, 4, 5]); const k = a === 2 ? r.i(2, 5) : r.i(1, 3); const x = y * a ** k;
+    return num(T`$\log_{${a}} ${x}-\log_{${a}} ${y}$ 의 값은?`, k,
+      T`$\log_a x-\log_a y=\log_a\dfrac{x}{y}$`,
+      [T`$\log_{${a}}\dfrac{${x}}{${y}}=\log_{${a}}${x / y}$`, T`$${x / y}=${a}^{${k}}$ 이므로 답은 $${k}$`], { a, x, y });
+  } },
+  { id: 'e6', s: 'exp', make(r) {
+    const a = r.p([2, 3]), m = r.p([2, 3]); let n = r.i(1, 6); if (a === 3 && n > 4) n = 4;
+    const ans = F(n, m);
+    return num(T`$\log_{${a ** m}} ${a ** n}$ 의 값은? (분수는 / 로 입력)`, ans,
+      T`밑과 진수를 같은 수 $${a}$의 거듭제곱으로 바꾸세요.`,
+      [T`$\log_{${a}^{${m}}} ${a}^{${n}}=\dfrac{${n}}{${m}}\log_{${a}}${a}$`, T`$\log_{${a}}${a}=1$ 이므로 $${ft(ans)}$`], { a, m, n });
+  } },
+  { id: 'e7', s: 'exp', make(r) {
+    const a = r.p([2, 3]), c = r.i(-2, 3), k = a === 2 ? r.i(2, 6) : r.i(2, 4), x = k - c;
+    return num(T`방정식 $${a}^{x${sg(c)}}=${a ** k}$ 의 해는?`, x,
+      T`우변도 $${a}$의 거듭제곱으로 바꾸면 지수끼리 같아야 합니다.`,
+      [T`$${a ** k}=${a}^{${k}}$`, T`$x${sg(c)}=${k}$`, T`$x=${x}$`], { a, c, k });
+  } },
+  { id: 'e8', s: 'exp', make(r) {
+    const a = r.p([2, 3, 5]), k = a === 5 ? r.i(1, 2) : r.i(1, 4), c = r.i(1, 6), x = a ** k + c;
+    return num(T`방정식 $\log_{${a}}(x-${c})=${k}$ 의 해는?`, x,
+      T`$\log_a X=k \iff X=a^k$`,
+      [T`$x-${c}=${a}^{${k}}=${a ** k}$`, T`$x=${a ** k}+${c}=${x}$ (진수 $x-${c}>0$ 확인)`], { a, k, c });
+  } },
+  { id: 'e9', s: 'exp', make(r) {
+    const [p, q] = r.sh([2, 3, 5]).slice(0, 2); const i = r.i(2, p === 5 || q === 5 ? 3 : 4), j = r.i(2, 3);
+    return num(T`$\log_{${p}} ${q ** i}\times\log_{${q}} ${p ** j}$ 의 값은?`, i * j,
+      T`지수를 앞으로 내리고 $\log_a b\cdot\log_b a=1$ 을 쓰세요.`,
+      [T`$\log_{${p}}${q}^{${i}}=${i}\log_{${p}}${q}$, $\ \log_{${q}}${p}^{${j}}=${j}\log_{${q}}${p}$`, T`$${i}\times${j}\times\log_{${p}}${q}\cdot\log_{${q}}${p}=${i * j}\times1=${i * j}$`], { p, q, i, j });
+  } },
+
+  // ---------- 함수와 그래프 ----------
+  { id: 'f1', s: 'func', make(r) {
+    const h = r.nz(-4, 4), b = -2 * h, c = r.i(-5, 9), q = c - h * h, askY = r.c();
+    return num(T`이차함수 $y=${poly([1, b, c])}$ 의 꼭짓점의 ${askY ? '$y$' : '$x$'}좌표는?`, askY ? q : h,
+      T`$y=(x-p)^2+q$ 꼴로 바꾸세요 (완전제곱식).`,
+      [T`$y=(x${sg(-h)})^2-${h * h}${sg(c)}$`, T`$y=(x${sg(-h)})^2${sg(q) || ' + 0'}$`, T`꼭짓점 $(${h},\ ${q})$`], { b, c, askY });
+  } },
+  { id: 'f2', s: 'func', make(r) {
+    const a = r.p([2, 3, -1, -2]), b = r.i(-4, 4), c = r.i(-3, 3), k = r.i(-3, 3), fg = r.c();
+    const g = k * k + c, f = a * k + b;
+    const ans = fg ? a * g + b : f * f + c;
+    const ff = poly([a, b]), gg = poly([1, 0, c]);
+    return num(T`$f(x)=${ff},\ g(x)=${gg}$ 일 때, $(${fg ? 'f\\circ g' : 'g\\circ f'})(${k})$ 의 값은?`, ans,
+      T`안쪽 함수 $${fg ? 'g' : 'f'}(${k})$부터 계산하세요.`,
+      fg ? [T`$g(${k})=${np(k)}^2${sg(c)}=${g}$`, T`$f(${g})=${a}\times${np(g)}${sg(b)}=${ans}$`]
+        : [T`$f(${k})=${a}\times${np(k)}${sg(b)}=${f}$`, T`$g(${f})=${np(f)}^2${sg(c)}=${ans}$`], { a, b, c, k, fg });
+  } },
+  { id: 'f3', s: 'func', make(r) {
+    const a = r.p([2, 3, 4, -2, -3]), b = r.i(-6, 6), t = r.i(-4, 5), k = a * t + b;
+    return num(T`$f(x)=${poly([a, b])}$ 일 때, $f^{-1}(${k})$ 의 값은?`, t,
+      T`$f^{-1}(${k})=t$ 이면 $f(t)=${k}$ 입니다.`,
+      [T`$f(t)=${k}$ 을 풀면 $${a}t${sg(b)}=${k}$`, T`$t=\dfrac{${k}${sg(-b)}}{${a}}=${t}$`], { a, b, k });
+  } },
+  { id: 'f4', s: 'func', make(r) {
+    const a = r.p([1, 1, 2, 3]), b = r.nz(-9, 9), c = r.nz(-9, 9), v = a === 1 ? r.i(0, 2) : r.i(0, 1);
+    const sum = F(-b, a), pr = F(c, a);
+    const ask = [T`\alpha+\beta`, T`\alpha\beta`, T`\alpha^2+\beta^2`][v];
+    const ans = v === 0 ? sum : v === 1 ? pr : Fsub(Fmul(sum, sum), Fmul(F(2), pr));
+    const st = [T`$\alpha+\beta=-\dfrac{b}{a}=${ft(sum)},\quad \alpha\beta=\dfrac{c}{a}=${ft(pr)}$`];
+    if (v === 2) st.push(T`$\alpha^2+\beta^2=(\alpha+\beta)^2-2\alpha\beta=${fp(sum)}^2-2\times${fp(pr)}=${ft(ans)}$`);
+    return num(T`이차방정식 $${poly([a, b, c])}=0$ 의 두 근을 $\alpha,\beta$라 할 때, $${ask}$ 의 값은?`, ans,
+      '근과 계수의 관계를 쓰세요. 근을 직접 구할 필요가 없어요.', st, { a, b, c, v });
+  } },
+  { id: 'f5', s: 'func', make(r) {
+    const kind = r.i(0, 2), m = r.nz(-4, 4), b = 2 * m; let c;
+    if (kind === 1) c = m * m; else if (kind === 0) c = m * m - r.i(1, 6); else c = m * m + r.i(1, 6);
+    const D = b * b - 4 * c;
+    const ch = ['서로 다른 두 실근', '중근', '서로 다른 두 허근'];
+    return mc(r, T`이차방정식 $${poly([1, b, c])}=0$ 의 근은?`, ch[kind], ch.filter((_, i) => i !== kind),
+      '판별식 $D=b^2-4ac$ 의 부호를 보세요.',
+      [T`$D=${np(b)}^2-4\times1\times${np(c)}=${D}$`, D > 0 ? '$D>0$ → 서로 다른 두 실근' : D === 0 ? '$D=0$ → 중근' : '$D<0$ → 서로 다른 두 허근'], { b, c });
+  } },
+  { id: 'f6', s: 'func', make(r) {
+    const p = r.nz(-4, 4), q = r.i(-6, 8), up = r.c();
+    const cs = up ? [1, -2 * p, p * p + q] : [-1, 2 * p, q - p * p];
+    return num(T`이차함수 $y=${poly(cs)}$ 의 ${up ? '최솟값' : '최댓값'}은?`, q,
+      '완전제곱식으로 바꿔 꼭짓점을 찾으세요.',
+      [T`$y=${up ? '' : '-'}(x${sg(-p)})^2${sg(q) || ' + 0'}$`, T`$x=${p}$일 때 ${up ? '최솟값' : '최댓값'} $${q}$`], { cs });
+  } },
+  { id: 'f7', s: 'func', make(r) {
+    const m = r.nz(-5, 5), n = r.i(1, 8), askSum = r.c();
+    return num(T`곡선 $y=x^2$과 직선 $y=${poly([m, n])}$ 의 두 교점의 $x$좌표의 ${askSum ? '합' : '곱'}은?`, askSum ? m : -n,
+      T`$x^2=${poly([m, n])}$ 을 이차방정식으로 정리하고 근과 계수의 관계를 쓰세요.`,
+      [T`$${poly([1, -m, -n])}=0$`, askSum ? T`두 근의 합 $=-\dfrac{${-m}}{1}=${m}$` : T`두 근의 곱 $=\dfrac{${-n}}{1}=${-n}$`], { m, n, askSum });
+  } },
+
+  // ---------- 삼각함수 ----------
+  { id: 't1', s: 'trig', make(r) {
+    const L = [30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330];
+    const d = r.p(L), others = r.sh(L.filter(x => x !== d));
+    return mc(r, T`$${d}^\circ$ 를 호도법으로 나타내면?`, M(radT(d)), others.map(x => M(radT(x))).concat([M(radT(360 - d))]),
+      T`$180^\circ=\pi$ 이므로 $${d}^\circ=${d}\times\dfrac{\pi}{180}$`,
+      [T`$${d}\times\dfrac{\pi}{180}=${radT(d)}$`], { d });
+  } },
+  { id: 't1b', s: 'trig', make(r) {
+    const d = r.p([30, 45, 60, 120, 135, 150, 210, 225, 240, 270, 300, 315, 330]);
+    return num(T`$${radT(d)}$ 는 몇 도($^\circ$)인가요?`, d,
+      T`$\pi$ 자리에 $180^\circ$를 넣으세요.`, [T`$${radT(d)}=${(() => { const x = F(d, 180); const top = (x.n === 1 ? '' : x.n + '\\times') + '180^\\circ'; return x.d === 1 ? top : '\\dfrac{' + top + '}{' + x.d + '}'; })()}=${d}^\circ$`], { d });
+  } },
+  { id: 't2', s: 'trig', make(r) {
+    const fn = r.p(['sin', 'cos', 'tan']);
+    let d; do { d = r.p([0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330]); } while (fn === 'tan' && (d === 90 || d === 270));
+    const rad = d * Math.PI / 180, v = fn === 'sin' ? Math.sin(rad) : fn === 'cos' ? Math.cos(rad) : Math.tan(rad);
+    const good = trigTex(v);
+    const pool = r.sh(ALLTRIG.filter(s => s !== good));
+    const opp = good === '0' ? null : (good.startsWith('-') ? good.slice(1) : '-' + good);
+    const bad = (opp ? [opp] : []).concat(pool);
+    const ref = d % 90 === 0 ? null : (d < 90 ? d : d < 180 ? 180 - d : d < 270 ? d - 180 : 360 - d);
+    const quad = d === 0 || d % 90 === 0 ? 0 : Math.floor(d / 90) + 1;
+    const st = d % 90 === 0
+      ? [T`단위원 위의 점 $(\cos\theta,\sin\theta)$: $${d}^\circ$에서 점은 $(${Math.round(Math.cos(rad))},\ ${Math.round(Math.sin(rad))})$`, T`$${BS}${fn}\,${radT(d)}=${good}$`]
+      : [T`기준각 $${ref}^\circ$, 제${quad}사분면`, T`제${quad}사분면에서 $${BS}${fn}$의 부호는 $${v > 0 ? '+' : '-'}$`, T`$${BS}${fn}\,${radT(d)}=${good}$`];
+    return mc(r, T`$${BS}${fn}\,${radT(d)}$ 의 값은?`, M(good), bad.map(M),
+      '기준각(예각)의 값을 구하고, 사분면으로 부호를 정하세요.', st, { fn, d });
+  } },
+  { id: 't3', s: 'trig', make(r) {
+    const [a, b, c] = r.p([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]]);
+    const q2 = r.c(), askCos = r.c();
+    const cos = F(q2 ? -b : b, c), tan = F(q2 ? -a : a, b);
+    return num(T`$${q2 ? '\\frac{\\pi}{2}<\\theta<\\pi' : '0<\\theta<\\frac{\\pi}{2}'}$ 이고 $\sin\theta=\frac{${a}}{${c}}$ 일 때, $${BS}${askCos ? 'cos' : 'tan'}\theta$ 의 값은?`, askCos ? cos : tan,
+      T`$\sin^2\theta+\cos^2\theta=1$ 을 쓰고, 사분면으로 부호를 정하세요.`,
+      [T`$\cos^2\theta=1-\left(\frac{${a}}{${c}}\right)^2=\frac{${b * b}}{${c * c}}$`, T`제${q2 ? 2 : 1}사분면이므로 $\cos\theta=${ft(cos)}$`].concat(askCos ? [] : [T`$\tan\theta=\dfrac{\sin\theta}{\cos\theta}=${ft(tan)}$`]), { a, b, c, q2, askCos });
+  } },
+  { id: 't4', s: 'trig', make(r) {
+    const fn = r.p(['sin', 'cos', 'tan']), B = r.p([1, 2, 3, 4, 6]), A = r.p([1, 2, 3]), C = r.i(-2, 3);
+    const k = fn === 'tan' ? F(1, B) : F(2, B);
+    return num(T`함수 $y=${A === 1 ? '' : A}${BS}${fn}\,${B === 1 ? '' : B}x${sg(C)}$ 의 주기를 $k\pi$라 할 때, $k$의 값은?`, k,
+      fn === 'tan' ? T`$\tan bx$의 주기는 $\dfrac{\pi}{|b|}$` : T`$${BS}${fn}\, bx$의 주기는 $\dfrac{2\pi}{|b|}$`,
+      [fn === 'tan' ? T`주기 $=\dfrac{\pi}{${B}}$` : T`주기 $=\dfrac{2\pi}{${B}}=${ft(k)}\pi$`, T`$k=${ft(k)}$`], { fn, B });
+  } },
+  { id: 't5', s: 'trig', make(r) {
+    const fn = r.p(['sin', 'cos']), A = r.nz(-4, 4), B = r.p([1, 2, 3]), C = r.i(-3, 3), mx = r.c();
+    const ans = mx ? Math.abs(A) + C : C - Math.abs(A);
+    return num(T`함수 $y=${A === 1 ? '' : A === -1 ? '-' : A}${BS}${fn}\,${B === 1 ? '' : B}x${sg(C)}$ 의 ${mx ? '최댓값' : '최솟값'}은?`, ans,
+      T`$-1\le${BS}${fn}\le1$ 을 이용하세요.`,
+      [T`$${BS}${fn}\,${B === 1 ? '' : B}x$ 는 $-1$부터 $1$까지`, T`${mx ? '최댓값' : '최솟값'} $=${mx ? '' : '-'}|${A}|${sg(C)}=${ans}$`], { A, C, mx });
+  } },
+  { id: 't6', s: 'trig', make(r) {
+    const s = r.p([F(1, 2), F(1, 3), F(2, 3), F(3, 4), F(1, 4), F(3, 5), F(4, 5), F(-1, 2), F(-1, 3)]), plus = r.c();
+    const s2 = Fmul(s, s), ans = plus ? Fdiv(Fsub(s2, F(1)), F(2)) : Fdiv(Fsub(F(1), s2), F(2));
+    return num(T`$\sin\theta${plus ? '+' : '-'}\cos\theta=${ft(s)}$ 일 때, $\sin\theta\cos\theta$ 의 값은?`, ans,
+      '양변을 제곱하고 $\\sin^2\\theta+\\cos^2\\theta=1$ 을 쓰세요.',
+      [T`$(\sin\theta${plus ? '+' : '-'}\cos\theta)^2=1${plus ? '+' : '-'}2\sin\theta\cos\theta=${ft(s2)}$`, T`$\sin\theta\cos\theta=${ft(ans)}$`], { s: Fv(s), plus });
+  } },
+  { id: 't7', s: 'trig', make(r) {
+    const b = r.i(2, 8), c = r.i(2, 8), A = r.p([60, 90, 120]);
+    const ans = A === 60 ? b * b + c * c - b * c : A === 90 ? b * b + c * c : b * b + c * c + b * c;
+    const cosT = A === 60 ? T`\frac12` : A === 90 ? '0' : T`\left(-\frac12\right)`;
+    return num(T`삼각형 $ABC$에서 $b=${b},\ c=${c},\ A=${radT(A)}$ 일 때, $a^2$ 의 값은?`, ans,
+      T`코사인법칙 $a^2=b^2+c^2-2bc\cos A$`,
+      [T`$\cos ${radT(A)}=${cosT.replace('\\left(', '').replace('\\right)', '')}$`, T`$a^2=${b}^2+${c}^2-2\times${b}\times${c}\times${cosT}=${ans}$`], { b, c, A });
+  } },
+  { id: 't8', s: 'trig', make(r) {
+    const b = r.i(2, 10), c = r.i(2, 10), A = r.p([30, 90, 150]);
+    const ans = A === 90 ? F(b * c, 2) : F(b * c, 4);
+    return num(T`삼각형 $ABC$에서 $b=${b},\ c=${c},\ A=${radT(A)}$ 일 때, 넓이는?`, ans,
+      T`$S=\dfrac12 bc\sin A$`,
+      [T`$\sin ${radT(A)}=${A === 90 ? '1' : '\\frac12'}$`, T`$S=\dfrac12\times${b}\times${c}\times${A === 90 ? '1' : '\\frac12'}=${ft(ans)}$`], { b, c, A });
+  } },
+
+  // ---------- 수열 ----------
+  { id: 'q1', s: 'seq', make(r) {
+    const a = r.i(-10, 20), d = r.nz(-5, 7), n = r.i(5, 20), an = a + (n - 1) * d;
+    return num(T`첫째항이 $${a}$, 공차가 $${d}$인 등차수열의 제$${n}$항은?`, an,
+      T`$a_n=a+(n-1)d$`, [T`$a_{${n}}=${a}+(${n}-1)\times${np(d)}=${a}+${np((n - 1) * d)}=${an}$`], { a, d, n });
+  } },
+  { id: 'q2', s: 'seq', make(r) {
+    const a = r.i(-8, 12), d = r.nz(-4, 5), n = r.i(10, 15), a3 = a + 2 * d, a7 = a + 6 * d, an = a + (n - 1) * d;
+    return num(T`등차수열 $\{a_n\}$에서 $a_3=${a3},\ a_7=${a7}$ 일 때, $a_{${n}}$ 의 값은?`, an,
+      '$a_7-a_3=4d$ 로 공차를 먼저 구하세요.',
+      [T`$4d=${a7}-${np(a3)}=${4 * d}$ 이므로 $d=${d}$`, T`$a_{${n}}=a_3+(${n}-3)d=${a3}+${n - 3}\times${np(d)}=${an}$`], { a3, a7, n });
+  } },
+  { id: 'q3', s: 'seq', make(r) {
+    const a = r.i(-5, 10), d = r.nz(-3, 6), n = r.i(5, 20), S = n * (2 * a + (n - 1) * d) / 2;
+    return num(T`첫째항이 $${a}$, 공차가 $${d}$인 등차수열의 첫째항부터 제$${n}$항까지의 합은?`, S,
+      T`$S_n=\dfrac{n\{2a+(n-1)d\}}{2}$`,
+      [T`$S_{${n}}=\dfrac{${n}\{2\times${np(a)}+${n - 1}\times${np(d)}\}}{2}=\dfrac{${n}\times${np(2 * a + (n - 1) * d)}}{2}=${S}$`], { a, d, n });
+  } },
+  { id: 'q4', s: 'seq', make(r) {
+    const a = r.p([1, 2, 3, -1, 5]), rr = r.p([2, 3, -2, -3]), n = Math.abs(rr) === 3 ? r.i(3, 6) : r.i(3, 8), an = a * rr ** (n - 1);
+    return num(T`첫째항이 $${a}$, 공비가 $${rr}$인 등비수열의 제$${n}$항은?`, an,
+      T`$a_n=ar^{n-1}$`, [T`$a_{${n}}=${a}\times${np(rr)}^{${n - 1}}=${a}\times${np(rr ** (n - 1))}=${an}$`], { a, rr, n });
+  } },
+  { id: 'q5', s: 'seq', make(r) {
+    const a = r.p([1, 2, 3, 5]), rr = r.p([2, 3]), n = rr === 3 ? r.i(3, 6) : r.i(3, 8), S = a * (rr ** n - 1) / (rr - 1);
+    return num(T`첫째항이 $${a}$, 공비가 $${rr}$인 등비수열의 첫째항부터 제$${n}$항까지의 합은?`, S,
+      T`$S_n=\dfrac{a(r^n-1)}{r-1}$`, [T`$S_{${n}}=\dfrac{${a}(${rr}^{${n}}-1)}{${rr}-1}=\dfrac{${a}\times${rr ** n - 1}}{${rr - 1}}=${S}$`], { a, rr, n });
+  } },
+  { id: 'q6', s: 'seq', make(r) {
+    const a = r.i(1, 5), b = r.i(-5, 5), n = r.i(5, 20), s1 = n * (n + 1) / 2, ans = a * s1 + b * n;
+    return num(T`$\displaystyle\sum_{k=1}^{${n}}(${poly([a, b], 'k')})$ 의 값은?`, ans,
+      T`$\sum(ak+b)=a\sum k+bn$, $\ \sum_{k=1}^{n}k=\dfrac{n(n+1)}{2}$`,
+      [T`$\sum_{k=1}^{${n}}k=\dfrac{${n}\times${n + 1}}{2}=${s1}$`, T`$${a}\times${s1}${sg(b)}\times${n}=${ans}$`], { a, b, n });
+  } },
+  { id: 'q7', s: 'seq', make(r) {
+    const cube = r.c(), n = cube ? r.i(3, 10) : r.i(3, 12);
+    const ans = cube ? (n * (n + 1) / 2) ** 2 : n * (n + 1) * (2 * n + 1) / 6;
+    return num(T`$\displaystyle\sum_{k=1}^{${n}}k^${cube ? 3 : 2}$ 의 값은?`, ans,
+      cube ? T`$\sum k^3=\left\{\dfrac{n(n+1)}{2}\right\}^2$` : T`$\sum k^2=\dfrac{n(n+1)(2n+1)}{6}$`,
+      [cube ? T`$\left(\dfrac{${n}\times${n + 1}}{2}\right)^2=${n * (n + 1) / 2}^2=${ans}$` : T`$\dfrac{${n}\times${n + 1}\times${2 * n + 1}}{6}=${ans}$`], { n, cube });
+  } },
+  { id: 'q8', s: 'seq', make(r) {
+    const A = r.i(1, 3), B = r.i(-5, 5), k = r.i(3, 12), ans = A * (2 * k - 1) + B;
+    const Sk = A * k * k + B * k, Sk1 = A * (k - 1) ** 2 + B * (k - 1);
+    return num(T`수열 $\{a_n\}$의 첫째항부터 제$n$항까지의 합이 $S_n=${poly([A, B, 0], 'n')}$ 일 때, $a_{${k}}$ 의 값은?`, ans,
+      T`$a_n=S_n-S_{n-1}$`, [T`$S_{${k}}=${Sk},\ \ S_{${k - 1}}=${Sk1}$`, T`$a_{${k}}=${Sk}-${np(Sk1)}=${ans}$`], { A, B, k });
+  } },
+  { id: 'q9', s: 'seq', make(r) {
+    const a1 = r.i(1, 4), ty = r.c(), c = r.i(-1, 3);
+    const seq = [a1]; for (let i = 1; i < 5; i++) seq.push(ty ? 2 * seq[i - 1] + c : seq[i - 1] + 2 * i);
+    return num(T`$a_1=${a1},\ a_{n+1}=${ty ? '2a_n' + sg(c) : 'a_n+2n'}$ 일 때, $a_5$ 의 값은?`, seq[4],
+      '$n=1$부터 차례로 넣어 보세요.',
+      seq.slice(1).map((v, i) => T`$a_{${i + 2}}=${ty ? '2\\times' + np(seq[i]) + sg(c) : seq[i] + '+2\\times' + (i + 1)}=${v}$`), { a1, ty, c });
+  } },
+
+  // ---------- 함수의 극한 ----------
+  { id: 'l1', s: 'lim', make(r) {
+    const a = r.nz(-4, 5), b = r.i(-5, 5);
+    return num(T`$\displaystyle\lim_{x\to ${a}}\frac{${poly([1, b - a, -a * b])}}{x${sg(-a)}}$ 의 값은?`, a + b,
+      '대입하면 $\\frac00$ 꼴이에요. 분자를 인수분해해서 약분하세요.',
+      [T`$${poly([1, b - a, -a * b])}=(x${sg(-a)})(x${sg(b)})$`, T`약분하면 $\lim_{x\to ${a}}(x${sg(b)})=${a}${sg(b)}=${a + b}$`], { a, b });
+  } },
+  { id: 'l2', s: 'lim', make(r) {
+    const same = r.f() < 0.75, p = r.nz(-6, 6), s = r.i(1, 5), q = r.i(-5, 5), t = r.i(-5, 5), u = r.i(-5, 5);
+    const top = same ? poly([p, q, t]) : poly([p, q]), ans = same ? F(p, s) : F(0);
+    return num(T`$\displaystyle\lim_{x\to\infty}\frac{${top}}{${poly([s, u, 7])}}$ 의 값은?`, ans,
+      '분모의 최고차항 $x^2$으로 분자와 분모를 나눠 보세요.',
+      same ? [T`분자·분모의 최고차항이 둘 다 $x^2$`, T`최고차항 계수의 비 $\dfrac{${p}}{${s}}=${ft(ans)}$`] : [T`분자의 차수(1) < 분모의 차수(2)`, '따라서 극한값은 $0$'], { same, p, s });
+  } },
+  { id: 'l3', s: 'lim', make(r) {
+    const cs = [1, 0, r.i(-4, 4), r.i(-6, 6)], a = r.i(-3, 3), v = pev(cs, a);
+    return num(T`$\displaystyle\lim_{x\to ${a}}(${poly(cs)})$ 의 값은?`, v,
+      '다항함수는 그냥 대입하면 됩니다.', [T`$x=${a}$ 대입: $${np(a)}^3${sg(cs[2])}\times${np(a)}${sg(cs[3])}=${v}$`], { cs, a });
+  } },
+  { id: 'l4', s: 'lim', make(r) {
+    const a = r.nz(-4, 4), ty = r.c();
+    if (ty) return num(T`함수 $f(x)=\begin{cases}\dfrac{x^2-${a * a}}{x${sg(-a)}} & (x\ne ${a})\\ k & (x=${a})\end{cases}$ 가 $x=${a}$에서 연속일 때, $k$의 값은?`, 2 * a,
+      T`연속이면 $\lim_{x\to ${a}}f(x)=f(${a})$`,
+      [T`$\dfrac{x^2-${a * a}}{x${sg(-a)}}=x${sg(a)}\ (x\ne${a})$`, T`$\lim_{x\to${a}}(x${sg(a)})=${2 * a}=k$`], { a, ty });
+    const q = r.i(-4, 4), p = a * a + q - a;
+    return num(T`함수 $f(x)=\begin{cases}x+p & (x<${a})\\ x^2${sg(q)} & (x\ge ${a})\end{cases}$ 가 $x=${a}$에서 연속일 때, $p$의 값은?`, p,
+      '왼쪽 극한과 오른쪽 극한(=함숫값)이 같아야 합니다.',
+      [T`왼쪽: $${a}+p$, 오른쪽: $${np(a)}^2${sg(q)}=${a * a + q}$`, T`$${a}+p=${a * a + q}$ 이므로 $p=${p}$`], { a, q, ty });
+  } },
+  { id: 'l5', s: 'lim', make(r) {
+    const a = r.i(1, 6), b = r.i(1, 6), ans = F(a, b);
+    return num(T`$\displaystyle\lim_{x\to0}\frac{\sin ${a === 1 ? '' : a}x}{${b === 1 ? '' : b}x}$ 의 값은?`, ans,
+      T`$\lim_{x\to0}\dfrac{\sin ax}{ax}=1$ 이 되도록 맞추세요.`,
+      [T`$\dfrac{\sin ${a}x}{${b}x}=\dfrac{\sin ${a}x}{${a}x}\times\dfrac{${a}}{${b}}$`, T`$1\times\dfrac{${a}}{${b}}=${ft(ans)}$`], { a, b });
+  } },
+  { id: 'l6', s: 'lim', make(r) {
+    const a = r.i(1, 6), b = r.i(1, 6), ex = r.c(), ans = F(a, b);
+    const top = ex ? T`e^{${a === 1 ? '' : a}x}-1` : T`\ln(1+${a === 1 ? '' : a}x)`;
+    return num(T`$\displaystyle\lim_{x\to0}\frac{${top}}{${b === 1 ? '' : b}x}$ 의 값은?`, ans,
+      ex ? T`$\lim_{x\to0}\dfrac{e^{t}-1}{t}=1$ ($t=${a}x$)` : T`$\lim_{x\to0}\dfrac{\ln(1+t)}{t}=1$ ($t=${a}x$)`,
+      [T`$\dfrac{${top}}{${b}x}=\dfrac{${top}}{${a}x}\times\dfrac{${a}}{${b}}$`, T`$1\times\dfrac{${a}}{${b}}=${ft(ans)}$`], { a, b, ex });
+  } },
+  { id: 'l7', s: 'lim', make(r) {
+    const a = r.i(1, 5), ans = F(1, 2 * a);
+    return num(T`$\displaystyle\lim_{x\to0}\frac{\sqrt{x+${a * a}}-${a}}{x}$ 의 값은?`, ans,
+      '분자를 유리화하세요: 분자·분모에 $\\sqrt{x+' + a * a + '}+' + a + '$ 를 곱합니다.',
+      [T`$\dfrac{(x+${a * a})-${a * a}}{x(\sqrt{x+${a * a}}+${a})}=\dfrac{1}{\sqrt{x+${a * a}}+${a}}$`, T`$x\to0$: $\dfrac{1}{${a}+${a}}=${ft(ans)}$`], { a });
+  } },
+  { id: 'l8', s: 'lim', make(r) {
+    const p = r.nz(-6, 6), s = r.i(1, 6), q = r.i(-9, 9), t = r.i(1, 9), sq = r.c(), ans = F(p, s);
+    return num(T`$\displaystyle\lim_{n\to\infty}\frac{${sq ? poly([p, q, 1], 'n') : poly([p, q], 'n')}}{${sq ? poly([s, 0, t], 'n') : poly([s, t], 'n')}}$ 의 값은?`, ans,
+      '분자와 분모를 최고차항으로 나누세요.', [T`최고차항 계수의 비: $\dfrac{${p}}{${s}}=${ft(ans)}$`], { p, s });
+  } },
+  { id: 'l9', s: 'lim', make(r) {
+    const a = r.i(-3, 3), p = r.i(-5, 5), q = r.i(-5, 5), L = a + p, R = 2 * a + q;
+    return num(T`함수 $f(x)=\begin{cases}x${sg(p)} & (x<${a})\\ 2x${sg(q)} & (x\ge ${a})\end{cases}$ 에 대하여 $\displaystyle\lim_{x\to ${a}^-}f(x)+\lim_{x\to ${a}^+}f(x)$ 의 값은?`, L + R,
+      '왼쪽 극한은 $x<' + a + '$ 식, 오른쪽 극한은 $x\\ge' + a + '$ 식에 넣으세요.',
+      [T`$\lim_{x\to${a}^-}f(x)=${a}${sg(p)}=${L}$`, T`$\lim_{x\to${a}^+}f(x)=2\times${np(a)}${sg(q)}=${R}$`, T`합: $${L}+${np(R)}=${L + R}$`], { a, p, q });
+  } },
+
+  // ---------- 미분 ----------
+  { id: 'd1', s: 'diff', make(r) {
+    const cs = [r.nz(-3, 3), r.i(-4, 4), r.i(-6, 6), r.i(-5, 5)], k = r.i(-2, 3), dc = pder(cs), v = pev(dc, k);
+    return num(T`$f(x)=${poly(cs)}$ 일 때, $f'(${k})$ 의 값은?`, v,
+      T`$(x^n)'=nx^{n-1}$ 로 도함수를 먼저 구하세요.`,
+      [T`$f'(x)=${poly(dc)}$`, T`$f'(${k})=${v}$`], { cs, k });
+  } },
+  { id: 'd2', s: 'diff', make(r) {
+    const b = r.i(-5, 5), c = r.i(-5, 5), k = r.nz(-3, 3), cs = [1, b, c], fk = pev(cs, k), m = 2 * k + b, yi = fk - m * k, askM = r.c();
+    return num(T`곡선 $y=${poly(cs)}$ 위의 점 $(${k},\ ${fk})$에서의 접선의 ${askM ? '기울기' : '$y$절편'}는?`, askM ? m : yi,
+      T`접선: $y-f(a)=f'(a)(x-a)$`,
+      [T`$f'(x)=${poly(pder(cs))}$, $\ f'(${k})=${m}$`].concat(askM ? [] : [T`$y-${np(fk)}=${m}(x${sg(-k)})$ 에서 $x=0$: $y=${fk}-${m}\times${np(k)}=${yi}$`]), { cs, k, askM });
+  } },
+  { id: 'd3', s: 'diff', make(r) {
+    const p = r.i(1, 3), c = r.i(-5, 5), mx = r.c(), neg = r.c();
+    const cs = neg ? [-1, 0, 3 * p * p, c] : [1, 0, -3 * p * p, c];
+    const xs = neg ? (mx ? p : -p) : (mx ? -p : p), v = pev(cs, xs);
+    return num(T`함수 $f(x)=${poly(cs)}$ 의 ${mx ? '극댓값' : '극솟값'}은?`, v,
+      T`$f'(x)=0$ 인 $x$를 찾고 부호 변화를 보세요.`,
+      [T`$f'(x)=${poly(pder(cs))}=${neg ? '-3' : '3'}(x+${p})(x-${p})$`, T`${mx ? '극대' : '극소'}는 $x=${xs}$에서 ($f'$의 부호 ${mx ? '+ → −' : '− → +'})`, T`$f(${xs})=${v}$`], { cs, xs, mx });
+  } },
+  { id: 'd4', s: 'diff', make(r) {
+    const b = r.i(-5, 5), a = r.i(-3, 3), two = r.c(), d = 2 * a + b, ans = two ? 2 * d : d;
+    return num(T`$f(x)=${poly([1, b, 0])}$ 일 때, $\displaystyle\lim_{h\to0}\frac{f(${a}+${two ? '2h' : 'h'})-f(${a})}{h}$ 의 값은?`, ans,
+      two ? T`분모를 $2h$로 맞추면 $2f'(${a})$ 가 됩니다.` : T`미분계수의 정의 그대로예요: $f'(${a})$`,
+      [T`$f'(x)=${poly([2, b])}$, $\ f'(${a})=${d}$`].concat(two ? [T`$\dfrac{f(${a}+2h)-f(${a})}{2h}\times2 \to 2f'(${a})=${ans}$`] : []), { b, a, two });
+  } },
+  { id: 'd5', s: 'diff', make(r) {
+    const a = r.nz(-4, 5), b = r.i(-4, 4), ans = a + b;
+    return num(T`$f(x)=e^{${a === 1 ? '' : a === -1 ? '-' : a}x}${b ? sg(b, 'x') : ''}$ 일 때, $f'(0)$ 의 값은?`, ans,
+      T`$(e^{ax})'=ae^{ax}$ 이고 $e^0=1$`,
+      [T`$f'(x)=${a}e^{${a}x}${sg(b)}$`, T`$f'(0)=${a}\times e^0${sg(b)}=${a}\times1${sg(b)}=${ans}$`], { a, b });
+  } },
+  { id: 'd6', s: 'diff', make(r) {
+    const a = r.nz(-4, 6), b = r.i(-3, 3), k = r.i(1, 4), ans = Fadd(F(a, k), F(2 * b * k));
+    return num(T`$f(x)=${a === 1 ? '' : a === -1 ? '-' : a}\ln x${b ? sg(b, 'x^2') : ''}$ 일 때, $f'(${k})$ 의 값은?`, ans,
+      T`$(\ln x)'=\dfrac1x$`,
+      [T`$f'(x)=\dfrac{${a}}{x}${b ? sg(2 * b, 'x') : ''}$`, T`$f'(${k})=\dfrac{${a}}{${k}}${b ? sg(2 * b * k) : ''}=${ft(ans)}$`], { a, b, k });
+  } },
+  { id: 'd7', s: 'diff', make(r) {
+    const n = r.i(2, 5), k = r.i(1, 3), ans = n * (n - 1) * k ** (n - 2);
+    return num(T`$f(x)=x^${n}$ 일 때, $f''(${k})$ 의 값은?`, ans,
+      '두 번 미분하세요.', [T`$f'(x)=${n}x^{${n - 1}}$`, T`$f''(x)=${n * (n - 1)}${n - 2 > 0 ? 'x' + (n - 2 > 1 ? '^{' + (n - 2) + '}' : '') : ''}$`, T`$f''(${k})=${ans}$`], { n, k });
+  } },
+  { id: 'd8', s: 'diff', make(r) {
+    const b = r.i(-5, 5), p = r.i(-3, 2), q = p + r.i(1, 4), cs = [1, b, 0], fp2 = pev(cs, p), fq = pev(cs, q), ans = p + q + b;
+    return num(T`$f(x)=${poly(cs)}$ 에서 $x$의 값이 $${p}$에서 $${q}$까지 변할 때의 평균변화율은?`, ans,
+      T`$\dfrac{f(b)-f(a)}{b-a}$`, [T`$f(${q})=${fq},\ \ f(${p})=${fp2}$`, T`$\dfrac{${fq}-${np(fp2)}}{${q}-${np(p)}}=\dfrac{${fq - fp2}}{${q - p}}=${ans}$`], { cs, p, q });
+  } },
+  { id: 'd9', s: 'diff', make(r) {
+    const a = r.nz(-3, 3), b = r.i(-3, 3), ans = 3 * a * a + b;
+    return num(T`$f(x)=${poly([1, 0, b, 0])}$ 일 때, $\displaystyle\lim_{x\to ${a}}\frac{f(x)-f(${a})}{x${sg(-a)}}$ 의 값은?`, ans,
+      T`이 식은 $f'(${a})$ 의 정의입니다.`, [T`$f'(x)=${poly([3, 0, b])}$`, T`$f'(${a})=${ans}$`], { a, b });
+  } },
+
+  // ---------- 곱·몫·연쇄법칙 ----------
+  { id: 'c1', s: 'chain', make(r) {
+    const a = r.i(-3, 3), b = r.i(-4, 4), k = r.i(-2, 3), g = k * k + b, ans = g + (k + a) * 2 * k;
+    return num(T`$f(x)=(x${sg(a)})(${poly([1, 0, b])})$ 일 때, $f'(${k})$ 의 값은? (곱의 미분)`, ans,
+      T`$(fg)'=f'g+fg'$: 앞 미분·뒤 그대로 + 앞 그대로·뒤 미분`,
+      [T`$f'(x)=1\cdot(${poly([1, 0, b])})+(x${sg(a)})\cdot2x$`, T`$f'(${k})=${g}+${np(k + a)}\times${np(2 * k)}=${ans}$`], { a, b, k });
+  } },
+  { id: 'c2', s: 'chain', make(r) {
+    const a = r.i(-4, 4), n = r.p([1, 2]);
+    const f = n === 1 ? T`(x${sg(a)})e^x` : T`(x^2${sg(a)})e^x`, ans = n === 1 ? 1 + a : a;
+    return num(T`$f(x)=${f}$ 일 때, $f'(0)$ 의 값은?`, ans,
+      T`곱의 미분 $(uv)'=u'v+uv'$, $(e^x)'=e^x$, $e^0=1$`,
+      [n === 1 ? T`$f'(x)=1\cdot e^x+(x${sg(a)})e^x=(x${sg(a + 1)})e^x$` : T`$f'(x)=2x\,e^x+(x^2${sg(a)})e^x$`, T`$f'(0)=${n === 1 ? '(0' + sg(a + 1) + ')' : '(0+' + np(a) + ')'}\times e^0=${ans}$`], { a, n });
+  } },
+  { id: 'c3', s: 'chain', make(r) {
+    const a = r.i(1, 3), b = r.i(-3, 3), n = r.i(2, 4), k = r.i(-1, 2), in1 = a * k + b, ans = n * a * in1 ** (n - 1);
+    return num(T`$f(x)=(${poly([a, b])})^${n}$ 일 때, $f'(${k})$ 의 값은? (연쇄법칙)`, ans,
+      T`겉 미분 × 속 미분: $\{(ax+b)^n\}'=n(ax+b)^{n-1}\cdot a$`,
+      [T`$f'(x)=${n}(${poly([a, b])})^{${n - 1}}\times${a}$`, T`$x=${k}$: 속 $=${in1}$, $\ f'(${k})=${n}\times${np(in1)}^{${n - 1}}\times${a}=${ans}$`], { a, b, n, k });
+  } },
+  { id: 'c4', s: 'chain', make(r) {
+    const a = r.i(-4, 4); let b; do { b = r.i(-4, 4); } while (b === a);
+    let k; do { k = r.i(-2, 3); } while (k + b === 0);
+    const ans = F(b - a, (k + b) ** 2);
+    return num(T`$f(x)=\dfrac{x${sg(a)}}{x${sg(b)}}$ 일 때, $f'(${k})$ 의 값은? (몫의 미분)`, ans,
+      T`$\left(\dfrac{u}{v}\right)'=\dfrac{u'v-uv'}{v^2}$`,
+      [T`$f'(x)=\dfrac{1\cdot(x${sg(b)})-(x${sg(a)})\cdot1}{(x${sg(b)})^2}=\dfrac{${b - a}}{(x${sg(b)})^2}$`, T`$f'(${k})=\dfrac{${b - a}}{${np(k + b)}^2}=${ft(ans)}$`], { a, b, k });
+  } },
+  { id: 'c5', s: 'chain', make(r) {
+    const a = r.i(1, 5), k = r.i(-2, 3), ans = F(2 * k, k * k + a);
+    return num(T`$f(x)=\ln(x^2+${a})$ 일 때, $f'(${k})$ 의 값은?`, ans,
+      T`$\{\ln g(x)\}'=\dfrac{g'(x)}{g(x)}$`,
+      [T`$f'(x)=\dfrac{2x}{x^2+${a}}$`, T`$f'(${k})=\dfrac{${2 * k}}{${k * k + a}}=${ft(ans)}$`], { a, k });
+  } },
+  { id: 'c6', s: 'chain', make(r) {
+    const a = r.nz(-4, 4), at0 = r.c(), x0 = at0 ? 0 : -a, ans = at0 ? a : -a;
+    return num(T`$f(x)=e^{${poly([1, a, 0])}}$ 일 때, $f'(${x0})$ 의 값은?`, ans,
+      T`$\left(e^{g(x)}\right)'=g'(x)e^{g(x)}$, 그리고 $e^0=1$`,
+      [T`$f'(x)=(${poly([2, a])})e^{${poly([1, a, 0])}}$`, T`$x=${x0}$: 지수 $=${np(x0)}^2${sg(a)}\times${np(x0)}=0$, $e^0=1$`, T`$f'(${x0})=${2 * x0 + a}\times1=${ans}$`], { a, x0 });
+  } },
+  { id: 'c7', s: 'chain', make(r) {
+    const n = r.i(2, 4);
+    const good = T`(x^{${n}}+${n}x^{${n - 1}})e^x`.replace('x^{1}', 'x');
+    const g2 = T`${n}x^{${n - 1}}e^x`.replace('x^{1}', 'x'), g3 = T`x^{${n}}e^x`, g4 = T`(x^{${n}}+${n}x^{${n - 1}})e^{x-1}`.replace('x^{1}', 'x'), g5 = T`${n}x^{${n - 1}}e^{x}+e^x`.replace('x^{1}', 'x');
+    return mc(r, T`$\left(x^{${n}}e^x\right)'$ 은?`, M(good), r.sh([g2, g3, g4, g5]).map(M),
+      T`곱의 미분: $(uv)'=u'v+uv'$`,
+      [T`$u=x^{${n}},\ v=e^x$`, T`$u'v+uv'=${n}x^{${n - 1}}e^x+x^{${n}}e^x$`.replace('x^{1}', 'x'), T`$=${good}$`], { n });
+  } },
+  { id: 'c8', s: 'chain', make(r) {
+    const a = r.i(2, 5), b = r.nz(-4, 4), n = r.i(3, 5), in1 = poly([a, b]);
+    const good = T`${n * a}(${in1})^{${n - 1}}`, b1 = T`${n}(${in1})^{${n - 1}}`, b2 = T`${n * a}(${in1})^{${n}}`, b3 = T`${a}(${in1})^{${n - 1}}`, b4 = T`${n}x(${in1})^{${n - 1}}`;
+    return mc(r, T`$\left\{(${in1})^{${n}}\right\}'$ 은?`, M(good), r.sh([b1, b2, b3, b4]).map(M),
+      '겉을 미분하고 속을 미분해서 곱하세요 (연쇄법칙).',
+      [T`겉: $${n}(${in1})^{${n - 1}}$, 속: $(${in1})'=${a}$`, T`곱하면 $${good}$`], { a, b, n });
+  } },
+  { id: 'c9', s: 'chain', make(r) {
+    const a = r.i(1, 5);
+    const good = T`-\dfrac{2x}{(x^2+${a})^2}`, b1 = T`\dfrac{2x}{(x^2+${a})^2}`, b2 = T`-\dfrac{1}{(x^2+${a})^2}`, b3 = T`\dfrac{1}{2x}`, b4 = T`-\dfrac{2x}{x^2+${a}}`;
+    return mc(r, T`$\left(\dfrac{1}{x^2+${a}}\right)'$ 은?`, M(good), r.sh([b1, b2, b3, b4]).map(M),
+      T`몫의 미분에서 분자가 상수 1이면 $\left(\dfrac1g\right)'=-\dfrac{g'}{g^2}$`,
+      [T`$g=x^2+${a},\ g'=2x$`, T`$-\dfrac{g'}{g^2}=${good}$`], { a });
+  } },
+
+  // ---------- 적분 ----------
+  { id: 'i1', s: 'integ', make(r) {
+    const a = r.i(-2, 2), b = a + r.i(1, 4), p = 2 * r.i(1, 3), q = r.i(-5, 5), h = p / 2;
+    const Fb = h * b * b + q * b, Fa = h * a * a + q * a, ans = Fb - Fa;
+    return num(T`$\displaystyle\int_{${a}}^{${b}}(${poly([p, q])})\,dx$ 의 값은?`, ans,
+      T`$F(x)$를 구한 뒤 $F(${b})-F(${a})$ — 아래끝 $${a}$도 꼭 넣어서 빼세요.`,
+      [T`$F(x)=${poly([h, q, 0])}$`, T`위끝: $F(${b})=${Fb}$`, T`아래끝: $F(${a})=${Fa}$`, T`$F(${b})-F(${a})=${Fb}-${np(Fa)}=${ans}$`], { a, b, cs: [p, q] });
+  } },
+  { id: 'i2', s: 'integ', make(r) {
+    const c3 = r.nz(-2, 2), c2 = r.i(-3, 3), c1 = r.i(-4, 4), Fc = [c3, c2, c1, 0], fc = pder(Fc);
+    const a = r.nz(-2, 2), b = a + r.i(1, 3);
+    const Fb = pev(Fc, b), Fa = pev(Fc, a), ans = Fb - Fa;
+    return num(T`$\displaystyle\int_{${a}}^{${b}}(${poly(fc)})\,dx$ 의 값은?`, ans,
+      T`아래끝이 $0$이 아니에요! $F(${b})-F(${a})$ 를 모두 계산하세요.`,
+      [T`$F(x)=${poly(Fc)}$`, T`위끝: $F(${b})=${Fb}$`, T`아래끝: $F(${a})=${Fa}$`, T`$${Fb}-${np(Fa)}=${ans}$`], { a, b, cs: fc });
+  } },
+  { id: 'i3', s: 'integ', make(r) {
+    const Fc = [r.nz(-2, 2), r.i(-3, 3), r.i(-5, 5), r.i(-6, 6)], a = r.i(-2, 2), b = a + r.i(1, 3), Fb = pev(Fc, b), Fa = pev(Fc, a);
+    return num(T`$F(x)=${poly(Fc)}$ 가 $f(x)$의 한 부정적분일 때, $\displaystyle\int_{${a}}^{${b}}f(x)\,dx$ 의 값은?`, Fb - Fa,
+      T`$\int_a^b f(x)\,dx=F(b)-F(a)$. 상수항은 빼면 없어져요.`,
+      [T`$F(${b})=${Fb}$`, T`$F(${a})=${Fa}$`, T`$F(${b})-F(${a})=${Fb}-${np(Fa)}=${Fb - Fa}$`], { a, b, cs: pder(Fc) });
+  } },
+  { id: 'i4', s: 'integ', make(r) {
+    const k = r.i(1, 3), ek = k === 1 ? 'e' : T`e^{${k}}`;
+    const good = ek + '-1';
+    return mc(r, T`$\displaystyle\int_0^{${k}}e^x\,dx$ 의 값은?`, M(good), [ek, ek + '+1', T`${k}${ek}`, k === 1 ? 'e^2-1' : T`${ek}-e`].map(M),
+      T`아래끝 $0$을 넣으면 $e^0=1$ 이에요. $0$이 아닙니다!`,
+      [T`$\Big[e^x\Big]_0^{${k}}=e^{${k}}-e^0$`, T`$e^0=1$ 이므로 $${good}$`], { k });
+  } },
+  { id: 'i5', s: 'integ', make(r) {
+    const k = r.i(2, 9);
+    return num(T`$\displaystyle\int_0^{\ln ${k}}e^x\,dx$ 의 값은?`, k - 1,
+      T`$e^{\ln k}=k$ 이고 $e^0=1$`,
+      [T`$\Big[e^x\Big]_0^{\ln ${k}}=e^{\ln ${k}}-e^0$`, T`$=${k}-1=${k - 1}$`], { k });
+  } },
+  { id: 'i6', s: 'integ', make(r) {
+    const a = r.i(1, 6), k = r.i(1, 4), lo = r.c(), ans = lo ? a * (k - 1) : a * k;
+    const lower = lo ? 'e' : '1';
+    if (lo && k === 1) return num(T`$\displaystyle\int_{e}^{e}\frac{${a}}{x}\,dx$ 의 값은?`, 0, T`위끝과 아래끝이 같으면?`, [T`$\int_a^a f(x)\,dx=0$`], { a, k: 1, lo });
+    return num(T`$\displaystyle\int_{${lower}}^{${k === 1 ? 'e' : 'e^{' + k + '}'}}\frac{${a}}{x}\,dx$ 의 값은?`, ans,
+      lo ? T`$\ln e=1$ 이에요.` : T`$\ln 1=0$ 이에요.`,
+      [T`$\Big[${a}\ln x\Big]_{${lower}}^{e^{${k}}}=${a}\ln e^{${k}}-${a}\ln ${lower}$`, T`$=${a}\times${k}-${a}\times${lo ? 1 : 0}=${ans}$`], { a, k, lo });
+  } },
+  { id: 'i7', s: 'integ', make(r) {
+    const p = r.i(1, 4);
+    const pe = p === 1 ? 'e' : p + 'e';
+    const good = p === 1 ? 'e' : T`${pe}-${p - 1}`;
+    const bad = [p === 1 ? 'e-1' : T`${pe}-${p}`, T`${pe}+1`, p === 1 ? 'e+2' : pe, T`${pe}-${p + 1}`];
+    return mc(r, T`$\displaystyle\int_1^{e}\left(${p}+\frac1x\right)dx$ 의 값은?`, M(good), bad.map(M),
+      T`$F(x)=${p === 1 ? '' : p}x+\ln x$. 아래끝 $1$: $\ln 1=0$, 하지만 $${p === 1 ? '' : p}x$ 부분은 $${p}$이 남아요.`,
+      [T`$F(x)=${p === 1 ? '' : p}x+\ln x$`, T`$F(e)=${pe}+1$`, T`$F(1)=${p}+\ln1=${p}$`, T`$F(e)-F(1)=${pe}+1-${p}=${good}$`], { p });
+  } },
+  { id: 'i8', s: 'integ', make(r) {
+    const ty = r.c(), k = r.i(1, 6), m = r.i(1, 3);
+    if (ty) return num(T`곡선 $y=x^2$과 직선 $y=${k === 1 ? '' : k}x$ 로 둘러싸인 부분의 넓이는?`, F(k ** 3, 6),
+      T`교점 $x=0,\ x=${k}$. 사이에서는 직선이 위에 있어요.`,
+      [T`$\int_0^{${k}}(${k === 1 ? '' : k}x-x^2)\,dx=\Big[\frac{${k}}{2}x^2-\frac13x^3\Big]_0^{${k}}$`, T`$=\frac{${k ** 3}}{2}-\frac{${k ** 3}}{3}-0=${ft(F(k ** 3, 6))}$`], { ty, k });
+    return num(T`곡선 $y=-x^2+${m * m}$ 과 $x$축으로 둘러싸인 부분의 넓이는?`, F(4 * m ** 3, 3),
+      T`$x$축과 만나는 점 $x=\pm${m}$`,
+      [T`$\int_{-${m}}^{${m}}(-x^2+${m * m})\,dx=\Big[-\frac13x^3+${m * m}x\Big]_{-${m}}^{${m}}$`, T`$F(${m})=${ft(F(2 * m ** 3, 3))},\ \ F(-${m})=${ft(F(-2 * m ** 3, 3))}$`, T`$${ft(F(2 * m ** 3, 3))}-\left(${ft(F(-2 * m ** 3, 3))}\right)=${ft(F(4 * m ** 3, 3))}$`], { ty, m });
+  } },
+  { id: 'i9', s: 'integ', make(r) {
+    const p = r.i(-4, 4), q = r.i(-5, 5), k = r.i(-2, 3), lo = r.i(0, 2), ans = k * k + p * k + q;
+    return num(T`$\displaystyle\frac{d}{dx}\int_{${lo}}^{x}(${poly([1, p, q], 't')})\,dt$ 를 $x=${k}$에서 구한 값은?`, ans,
+      T`$\dfrac{d}{dx}\int_a^x f(t)\,dt=f(x)$ — 적분하지 말고 바로 넣으세요.`,
+      [T`$\dfrac{d}{dx}\int_{${lo}}^{x}f(t)\,dt=${poly([1, p, q])}$`, T`$x=${k}$: $${ans}$`], { p, q, k });
+  } },
+  { id: 'i10', s: 'integ', make(r) {
+    const n = r.i(1, 4), m = r.nz(-3, 4), a = (n + 1) * m;
+    const xp = e => e === 1 ? 'x' : T`x^{${e}}`, co = c => c === 1 ? '' : c === -1 ? '-' : String(c);
+    const good = T`${co(m)}${xp(n + 1)}+C`;
+    const bad = [T`${co(a * n)}${n - 1 === 0 ? '' : xp(n - 1)}+C`.replace(/^\+C$/, a * n + '+C'), T`${co(a)}${xp(n + 1)}+C`, T`${ft(F(a, n))}${xp(n)}+C`.replace(/^1x/, 'x'), T`${co(m)}${xp(n + 1)}`];
+    return mc(r, T`$\displaystyle\int ${co(a)}${xp(n)}\,dx$ 는?`, M(good), bad.map(M),
+      T`$\int x^n dx=\dfrac{x^{n+1}}{n+1}+C$. 적분상수 $C$도 잊지 마세요.`,
+      [T`$${a}\times\dfrac{x^{${n + 1}}}{${n + 1}}+C=${good}$`], { a, n });
+  } },
+  { id: 'i11', s: 'integ', make(r) {
+    const p = r.i(-6, 9), q = r.i(-6, 9), rev = r.c();
+    return num(T`$\displaystyle\int_0^2 f(x)\,dx=${p},\ \int_2^5 f(x)\,dx=${q}$ 일 때, $\displaystyle\int_${rev ? '5' : '0'}^${rev ? '0' : '5'} f(x)\,dx$ 의 값은?`, rev ? -(p + q) : p + q,
+      rev ? '구간을 이어 붙인 뒤, 위끝과 아래끝을 바꾸면 부호가 바뀌어요.' : '구간을 이어 붙이세요.',
+      [T`$\int_0^5 f=\int_0^2 f+\int_2^5 f=${p}+${np(q)}=${p + q}$`].concat(rev ? [T`$\int_5^0 f=-\int_0^5 f=${-(p + q)}$`] : []), { p, q, rev });
+  } },
+
+  // ---------- 경우의 수와 확률 ----------
+  { id: 'p1', s: 'prob', make(r) {
+    const n = r.i(4, 9), k = r.i(2, Math.min(4, n)), ans = nPr(n, k);
+    return num(T`$${n}$명 중 $${k}$명을 뽑아 한 줄로 세우는 경우의 수 $({}_{${n}}\mathrm{P}_{${k}})$는?`, ans,
+      T`$_n\mathrm{P}_r=n(n-1)\cdots(n-r+1)$ — $r$개를 곱합니다.`,
+      [T`${'$' + Array.from({ length: k }, (_, i) => n - i).join('\\times') + '=' + ans + '$'}`], { n, k });
+  } },
+  { id: 'p2', s: 'prob', make(r) {
+    const n = r.i(5, 12), k = r.i(2, 4), sym = r.c(), kk = sym ? n - k : k, ans = nCr(n, k);
+    return num(T`${"$"}{}_{${n}}\mathrm{C}_{${kk}}$ 의 값은?`, ans,
+      sym ? T`$_n\mathrm{C}_r={}_n\mathrm{C}_{n-r}$ 을 쓰면 계산이 짧아져요.` : T`$_n\mathrm{C}_r=\dfrac{_n\mathrm{P}_r}{r!}$`,
+      (sym ? [T`$_{${n}}\mathrm{C}_{${kk}}={}_{${n}}\mathrm{C}_{${k}}$`] : []).concat([T`$\dfrac{${Array.from({ length: k }, (_, i) => n - i).join('\\times')}}{${k}!}=\dfrac{${nPr(n, k)}}{${fact(k)}}=${ans}$`]), { n, k });
+  } },
+  { id: 'p3', s: 'prob', make(r) {
+    const n = r.i(4, 7), ans = fact(n - 1);
+    return num(T`$${n}$명이 원탁에 둘러앉는 경우의 수는?`, ans,
+      '회전하면 같은 것이므로 $(n-1)!$', [T`$(${n}-1)!=${n - 1}!=${ans}$`], { n });
+  } },
+  { id: 'p4', s: 'prob', make(r) {
+    const a = r.i(2, 6), b = r.i(2, 6), ty = r.c(), tot = nCr(a + b, 2), good = ty ? nCr(a, 2) : a * b, ans = F(good, tot);
+    return num(T`흰 공 $${a}$개, 검은 공 $${b}$개가 든 주머니에서 공 2개를 동시에 꺼낼 때, ${ty ? '2개 모두 흰 공일' : '두 공의 색이 다를'} 확률은?`, ans,
+      '전체 경우의 수는 $_{' + (a + b) + '}\\mathrm{C}_2$ 입니다.',
+      [T`전체: $_{${a + b}}\mathrm{C}_2=${tot}$`, ty ? T`모두 흰 공: $_{${a}}\mathrm{C}_2=${good}$` : T`흰 1, 검 1: $${a}\times${b}=${good}$`, T`확률 $=\dfrac{${good}}{${tot}}=${ft(ans)}$`], { a, b, ty });
+  } },
+  { id: 'p5', s: 'prob', make(r) {
+    const d = r.p([10, 12]); let i, j, k;
+    do { i = r.i(2, d - 2); j = r.i(2, d - 2); k = r.i(1, Math.min(i, j) - 1); } while (i + j - k > d);
+    const ans = F(i + j - k, d);
+    return num(T`$P(A)=${ft(F(i, d))},\ P(B)=${ft(F(j, d))},\ P(A\cap B)=${ft(F(k, d))}$ 일 때, $P(A\cup B)$ 는?`, ans,
+      T`$P(A\cup B)=P(A)+P(B)-P(A\cap B)$`,
+      [T`$\dfrac{${i}}{${d}}+\dfrac{${j}}{${d}}-\dfrac{${k}}{${d}}=\dfrac{${i + j - k}}{${d}}=${ft(ans)}$`], { i, j, k, d });
+  } },
+  { id: 'p6', s: 'prob', make(r) {
+    const p = r.p([F(1, 2), F(1, 3), F(2, 3), F(1, 4), F(3, 4), F(2, 5)]), q = r.p([F(1, 2), F(1, 3), F(1, 4), F(3, 5), F(1, 5)]), un = r.c();
+    const pq = Fmul(p, q), ans = un ? Fsub(Fadd(p, q), pq) : pq;
+    return num(T`두 사건 $A, B$가 서로 독립이고 $P(A)=${ft(p)},\ P(B)=${ft(q)}$ 일 때, $P(A${un ? '\\cup' : '\\cap'} B)$ 는?`, ans,
+      T`독립이면 $P(A\cap B)=P(A)P(B)$`,
+      [T`$P(A\cap B)=${ft(p)}\times${ft(q)}=${ft(pq)}$`].concat(un ? [T`$P(A\cup B)=${ft(p)}+${ft(q)}-${ft(pq)}=${ft(ans)}$`] : []), { p: Fv(p), q: Fv(q), un });
+  } },
+  { id: 'p7', s: 'prob', make(r) {
+    const a = r.i(3, 9), b = r.i(1, a - 1), ans = F(b, a);
+    return num(T`$P(A)=${ft(F(a, 10))},\ P(A\cap B)=${ft(F(b, 10))}$ 일 때, $P(B|A)$ 는?`, ans,
+      T`$P(B|A)=\dfrac{P(A\cap B)}{P(A)}$`,
+      [T`$\dfrac{${ft(F(b, 10))}}{${ft(F(a, 10))}}=\dfrac{${b}}{${a}}=${ft(ans)}$`], { a, b });
+  } },
+  { id: 'p8', s: 'prob', make(r) {
+    const n = r.i(3, 6), a = r.p([1, 2, 3, -1, -2]), k = r.i(1, n - 1), ans = nCr(n, k) * a ** (n - k);
+    return num(T`$(x${sg(a)})^${n}$ 의 전개식에서 $${k === 1 ? 'x' : 'x^' + k}$ 의 계수는?`, ans,
+      T`일반항 $_n\mathrm{C}_r\,x^{r}a^{n-r}$`,
+      [T`$_{${n}}\mathrm{C}_{${k}}\times${np(a)}^{${n - k}}=${nCr(n, k)}\times${np(a ** (n - k))}=${ans}$`], { n, a, k });
+  } },
+  { id: 'p9', s: 'prob', make(r) {
+    const coin = r.c(), n = coin ? r.i(2, 5) : r.i(2, 3);
+    const ans = coin ? Fsub(F(1), F(1, 2 ** n)) : Fsub(F(1), F(5 ** n, 6 ** n));
+    return num(coin ? T`동전 한 개를 $${n}$번 던질 때, 앞면이 적어도 한 번 나올 확률은?` : T`주사위 한 개를 $${n}$번 던질 때, 6의 눈이 적어도 한 번 나올 확률은?`, ans,
+      '"적어도"는 여사건: $1-P(\\text{한 번도 안 나옴})$',
+      [coin ? T`한 번도 앞면이 안 나올 확률: $\left(\frac12\right)^${n}=\frac{1}{${2 ** n}}$` : T`한 번도 6이 안 나올 확률: $\left(\frac56\right)^${n}=\frac{${5 ** n}}{${6 ** n}}$`, T`$1-${coin ? '\\frac{1}{' + 2 ** n + '}' : '\\frac{' + 5 ** n + '}{' + 6 ** n + '}'}=${ft(ans)}$`], { coin, n });
+  } },
+
+  // ---------- 통계 ----------
+  { id: 's1', s: 'stat', make(r) {
+    const xs = r.c() ? [0, 1, 2] : [1, 2, 3], d = r.p([10, 8]); let p1, p2; do { p1 = r.i(1, d - 2); p2 = r.i(1, d - 1 - p1); } while (p1 + p2 >= d);
+    const ps = [p1, p2, d - p1 - p2].map(x => F(x, d)), E = ps.reduce((s, p, i) => Fadd(s, Fmul(p, F(xs[i]))), F(0)), wantV = r.c();
+    const E2 = ps.reduce((s, p, i) => Fadd(s, Fmul(p, F(xs[i] * xs[i]))), F(0)), V = Fsub(E2, Fmul(E, E));
+    const tbl = T`\begin{array}{c|ccc} X & ${xs.join(' & ')}\\ \hline P & ${ps.map(ft).join(' & ')}\end{array}`;
+    const st = [T`$E(X)=${xs.map((x, i) => x + '\\cdot' + ft(ps[i])).join('+')}=${ft(E)}$`];
+    if (wantV) st.push(T`$E(X^2)=${xs.map((x, i) => x * x + '\\cdot' + ft(ps[i])).join('+')}=${ft(E2)}$`, T`$V(X)=E(X^2)-\{E(X)\}^2=${ft(E2)}-${fp(E)}^2=${ft(V)}$`);
+    return num(T`확률분포가 다음과 같을 때 $${wantV ? 'V(X)' : 'E(X)'}$ 는? $$${tbl}$$`, wantV ? V : E,
+      wantV ? T`$V(X)=E(X^2)-\{E(X)\}^2$` : T`$E(X)=\sum x_ip_i$`, st, { xs, ps: ps.map(Fv), wantV });
+  } },
+  { id: 's2', s: 'stat', make(r) {
+    const a = r.nz(-4, 5), b = r.i(-6, 8), m = r.i(-3, 9), v = r.i(1, 9), ty = r.i(0, 2);
+    const ans = ty === 0 ? a * m + b : ty === 1 ? a * a * v : Math.abs(a) * v;
+    const q = ty === 0 ? T`$E(X)=${m}$ 일 때, $E(${poly([a, b], 'X')})$ 는?` : ty === 1 ? T`$V(X)=${v}$ 일 때, $V(${poly([a, b], 'X')})$ 는?` : T`$\sigma(X)=${v}$ 일 때, $\sigma(${poly([a, b], 'X')})$ 는?`;
+    return num(q, ans, ty === 0 ? T`$E(aX+b)=aE(X)+b$` : ty === 1 ? T`$V(aX+b)=a^2V(X)$ — $b$는 상관없어요.` : T`$\sigma(aX+b)=|a|\sigma(X)$`,
+      [ty === 0 ? T`$${a}\times${np(m)}${sg(b)}=${ans}$` : ty === 1 ? T`$${np(a)}^2\times${v}=${ans}$` : T`$|${a}|\times${v}=${ans}$`], { a, b, m, v, ty });
+  } },
+  { id: 's3', s: 'stat', make(r) {
+    const p = r.p([F(1, 2), F(1, 3), F(1, 4), F(1, 5), F(2, 5), F(3, 4)]), n = p.d * r.i(2, 30), wantV = r.c();
+    const E = Fmul(F(n), p), V = Fmul(E, Fsub(F(1), p));
+    return num(T`확률변수 $X$가 이항분포 $B\left(${n},\ ${ft(p)}\right)$ 를 따를 때, $${wantV ? 'V(X)' : 'E(X)'}$ 는?`, wantV ? V : E,
+      wantV ? T`$V(X)=np(1-p)$` : T`$E(X)=np$`,
+      [T`$E(X)=${n}\times${ft(p)}=${ft(E)}$`].concat(wantV ? [T`$V(X)=${ft(E)}\times${ft(Fsub(F(1), p))}=${ft(V)}$`] : []), { n, p: Fv(p), wantV });
+  } },
+  { id: 's4', s: 'stat', make(r) {
+    const m = r.i(4, 20) * 5, s = r.p([2, 4, 5, 10]), z = r.p([F(-2), F(-3, 2), F(-1), F(1, 2), F(1), F(3, 2), F(2), F(5, 2)]), x = m + Fv(z) * s;
+    if (!Number.isInteger(x)) return this.make(r);
+    return num(T`$X$가 정규분포 $N(${m},\ ${s}^2)$ 을 따를 때, $X=${x}$ 를 표준화한 $Z$ 값은? (소수도 됨)`, z,
+      T`$Z=\dfrac{X-m}{\sigma}$`, [T`$Z=\dfrac{${x}-${m}}{${s}}=\dfrac{${x - m}}{${s}}=${ft(z)}$`], { m, s, x });
+  } },
+  { id: 's5', s: 'stat', make(r) {
+    const n = r.p([4, 9, 16, 25, 36, 100]), sig = r.i(2, 20), wantSd = r.c();
+    const ans = wantSd ? F(sig, Math.sqrt(n)) : F(sig * sig, n);
+    return num(T`모평균 $m$, 모표준편차 $${sig}$ 인 모집단에서 크기 $${n}$인 표본을 뽑을 때, $${wantSd ? '\\sigma(\\bar X)' : 'V(\\bar X)'}$ 는?`, ans,
+      wantSd ? T`$\sigma(\bar X)=\dfrac{\sigma}{\sqrt n}$` : T`$V(\bar X)=\dfrac{\sigma^2}{n}$`,
+      [wantSd ? T`$\dfrac{${sig}}{\sqrt{${n}}}=\dfrac{${sig}}{${Math.sqrt(n)}}=${ft(ans)}$` : T`$\dfrac{${sig}^2}{${n}}=\dfrac{${sig * sig}}{${n}}=${ft(ans)}$`], { n, sig, wantSd });
+  } },
+  { id: 's6', s: 'stat', make(r) {
+    const [z, pz] = r.p([[1, 3413], [2, 4772], [F(3, 2), 4332], [F(1, 2), 1915]]); const zz = typeof z === 'number' ? F(z) : z;
+    const ty = r.i(0, 3), P = F(pz, 10000);
+    const half = F(1, 2);
+    const ans = ty === 0 ? Fadd(half, P) : ty === 1 ? Fsub(half, P) : ty === 2 ? Fmul(F(2), P) : Fadd(half, P);
+    const m = r.i(5, 15) * 10, s = r.p([2, 4, 5, 10]), xv = m + Fv(zz) * s;
+    const zt = ft(zz).replace(T`\frac{3}{2}`, '1.5').replace(T`\frac{1}{2}`, '0.5');
+    const ask = ty === 0 ? T`P(Z\le ${zt})` : ty === 1 ? T`P(Z\ge ${zt})` : ty === 2 ? T`P(-${zt}\le Z\le ${zt})` : T`P(X\le ${xv})`;
+    const pre = ty === 3 ? T`$X\sim N(${m},\ ${s}^2)$ 이고 ` : '';
+    const pt = (pz / 10000).toFixed(4);
+    const st = (ty === 3 ? [T`$P(X\le ${xv})=P\left(Z\le\dfrac{${xv}-${m}}{${s}}\right)=P(Z\le ${zt})$`] : [])
+      .concat([ty === 2 ? T`$2\times P(0\le Z\le ${zt})=2\times${pt}$` : ty === 1 ? T`$P(Z\ge ${zt})=0.5-P(0\le Z\le${zt})=0.5-${pt}$` : T`$P(Z\le ${zt})=0.5+P(0\le Z\le ${zt})=0.5+${pt}$`, T`$=${(Fv(ans)).toFixed(4)}$`]);
+    return num(T`${pre}$P(0\le Z\le ${zt})=${pt}$ 일 때, $${ask}$ 는? (소수로)`, ans,
+      T`$P(Z\le0)=P(Z\ge0)=0.5$ 와 대칭을 쓰세요.`, st, { ty, pz });
+  } }
+];
+const GBY = Object.fromEntries(GEN.map(g => [g.id, g]));
+// 주관식 문제 일부를 객관식으로 바꿔 내기 (같은 씨앗이면 늘 같은 모양)
+function toMc(q, r) {
+  const a = q.a;
+  const cands = [Fadd(a, F(1)), Fsub(a, F(1)), F(-a.n, a.d), Fmul(a, F(2)), Fadd(a, F(2)), Fsub(a, F(2)), Fdiv(a, F(2))].filter(x => !(x.n === a.n && x.d === a.d));
+  const qq = q.q.replace(/\s*\((분수는 \/ 로 입력|소수도 됨|소수로)\)/, '');
+  return Object.assign(mc(r, qq, M(ft(a)), r.sh(cands).map(x => M(ft(x))), q.h, q.st, q.p), { av: a });
+}
+GEN.forEach(g => {
+  const mk = g.make;
+  g.make = function (r) {
+    const q = mk.call(this, r);
+    if (q.t === 'num' && q.a.d < 100 && !/^(s4|s6)$/.test(g.id) && r.f() < 0.3) return toMc(q, r);
+    return q;
+  };
+});
+
+// ===== 저장 =====
+const KEY = 'hsmath.v1';
+const fresh = () => ({ xp: 0, st: {}, wrong: {}, saved: {}, last: null, askNote: false, ans: 0, ok: 0, updated: 0 });
+function load() { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return fresh(); } }
+let S = load(), DOC = null, pushT = 0, SAMPLE = null;
+let view = 'home', R = null, lessonId = null, resultR = null, sheet = null, ASK = null, flash = '';
+function save() {
+  S.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  clearTimeout(pushT); pushT = setTimeout(push, 800);
+}
+function push() { if (DOC) DOC.set(JSON.parse(JSON.stringify(S))).catch(() => {}); }
+async function cloud() {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    window.claude.use('sample').then(s => { SAMPLE = s || null; if (view === 'play') render(); }).catch(() => {});
+    const db = await window.claude.use('db'); if (!db) return;
+    const user = await window.claude.use('user'); if (!user) return;
+    const id = await user.id(); if (!id) return;
+    const doc = db.doc('data/users/' + id + '/progress');
+    const snap = await doc.get(); DOC = doc;
+    if (snap.exists) {
+      const d = snap.data();
+      if ((d.updated || 0) > (S.updated || 0)) {
+        S = Object.assign(fresh(), JSON.parse(JSON.stringify(d)));
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        if (view === 'home' || view === 'review') render();
+      } else if ((S.updated || 0) > (d.updated || 0)) push();
+    } else if (S.updated) push();
+  } catch (e) {}
+}
+
+// ===== 도움 =====
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SBY = Object.fromEntries(STAGES.map(s => [s.id, s]));
+const LVXP = 200;
+const level = () => Math.floor(S.xp / LVXP) + 1;
+const starsHtml = (n, cls) => '<span class="' + (cls || 'stars') + '" aria-label="별 ' + n + '개">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>';
+const totalStars = () => STAGES.reduce((a, s) => a + ((S.st[s.id] || {}).stars || 0), 0) + ((S.st.boss || {}).stars || 0);
+function tex(t, disp) {
+  if (window.katex) { try { return katex.renderToString(t, { throwOnError: false, displayMode: !!disp, strict: 'ignore' }); } catch (e) {} }
+  return '<code>' + esc(t) + '</code>';
+}
+// $...$ 은 수식, 나머지는 글자 (글자는 항상 escape)
+function md(s) {
+  s = String(s); let out = '', i = 0;
+  while (i < s.length) {
+    if (s[i] === '$') {
+      const disp = s[i + 1] === '$', o = disp ? 2 : 1, e = s.indexOf(disp ? '$$' : '$', i + o);
+      if (e < 0) { out += esc(s.slice(i)); break; }
+      out += tex(s.slice(i + o, e), disp); i = e + o;
+    } else { const j = s.indexOf('$', i), e = j < 0 ? s.length : j; out += esc(s.slice(i, e)).replace(/\n/g, '<br>'); i = e; }
+  }
+  return out;
+}
+const GC = {};
+function getQ(id) {
+  if (GC[id]) return GC[id];
+  const [gid, seed] = String(id).split('@'); const g = GBY[gid];
+  if (!g || seed === undefined) return null;
+  try { return (GC[id] = Object.assign({ id, gid, s: g.s }, g.make(mkRng(+seed)))); } catch (e) { return null; }
+}
+const newSeed = () => (Math.floor(Math.random() * 2 ** 31) ^ (Date.now() & 0x7fffffff)) >>> 0;
+function decStr(a) { const v = a.n / a.d; return String(Math.round(v * 1e6) / 1e6); }
+function ansTex(a) {
+  if (a.d === 1) return '$' + a.n + '$';
+  const term = 10000 % a.d === 0;
+  if (term && a.d >= 100) return '$' + decStr(a) + '$';
+  return '$' + ft(a) + '$' + (term ? ' (= ' + decStr(a) + ')' : '');
+}
+function toF(t) { // "0.75" → 분수
+  const m = t.match(/^(-?)(\d+)(?:\.(\d+))?$/); if (!m) return null;
+  const dec = m[3] || '', d = 10 ** dec.length, n = parseInt(m[2] + dec, 10);
+  return F(m[1] ? -n : n, d);
+}
+function parseIn(s) {
+  const m = String(s).match(/^(-?\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/); if (!m) return null;
+  const a = toF(m[1]); if (!m[2]) return a;
+  const b = toF(m[2]); if (!b || b.n === 0) return null;
+  return Fdiv(a, b);
+}
+function inTex(s) { // 입력 미리보기
+  if (!s) return '';
+  const m = s.match(/^(-?)([\d.]*)\/(-?[\d.]*)$/);
+  if (m) return '$' + m[1] + '\\dfrac{' + (m[2] || '\\square') + '}{' + (m[3] || '\\square') + '}$';
+  return '$' + s + '$';
+}
+
+// ===== 판 만들기 =====
+function makeIds(key) {
+  const base = newSeed(); let gids = [];
+  if (key === 'boss') {
+    const order = []; for (let k = 0; k < 2; k++) order.push(...STAGES.map(s => s.id));
+    gids = order.slice(0, 15).map(sid => { const gs = GEN.filter(g => g.s === sid); return gs[Math.floor(Math.random() * gs.length)].id; });
+    gids.sort(() => Math.random() - 0.5);
+  } else {
+    const gs = GEN.filter(g => g.s === key).map(g => g.id);
+    while (gids.length < 10) gids.push(...gs.slice().sort(() => Math.random() - 0.5));
+    gids = gids.slice(0, 10);
+  }
+  return gids.map((g, i) => g + '@' + ((base + i * 2654435761) >>> 0));
+}
+function wrongIds() { return Object.keys(S.wrong).filter(id => getQ(id)).sort((a, b) => S.wrong[b].t - S.wrong[a].t); }
+function startRound(key, ids) {
+  R = { v: 1, key, ids: ids || makeIds(key), i: 0, res: [], combo: 0, xp: 0, ph: 'q', inp: '', pick: -1, hint: false, step: 0, err: '' };
+  ASK = null; view = 'play'; persistR(); render(); scrollTop();
+}
+function persistR() { if (!R) return; S.saved[R.key] = JSON.parse(JSON.stringify(R)); S.last = R.key; save(); }
+function resume(key) {
+  const r = S.saved[key]; if (!r || r.v !== 1 || !r.ids || !getQ(r.ids[r.i] || r.ids[0])) { delete S.saved[key]; save(); startRound(key); return; }
+  R = JSON.parse(JSON.stringify(r)); ASK = null; view = 'play'; render(); scrollTop();
+}
+const curQ = () => R && getQ(R.ids[R.i]);
+function stageName(key) { return key === 'boss' ? '종합 시험' : key === 'review' ? '오답 다시 풀기' : (SBY[key] || {}).n || ''; }
+
+// ===== 답하기 =====
+function submit(choice) {
+  const q = curQ(); if (!q || R.ph !== 'q') return;
+  let ok, given;
+  if (q.t === 'mc') { ok = choice === q.k; given = choice; R.pick = choice; }
+  else {
+    const v = parseIn(R.inp);
+    if (!v) { R.err = R.inp ? '숫자나 분수로 입력해 주세요 (예: -3, 0.5, 7/4)' : '답을 먼저 입력해 주세요'; render(); return; }
+    ok = v.n === q.a.n && v.d === q.a.d; given = R.inp;
+  }
+  grade(q, ok, given);
+}
+function grade(q, ok, given) {
+  let pts = 0;
+  if (ok) { R.combo++; pts = (R.hint ? 5 : 10) + (R.combo >= 3 ? 2 : 0); delete S.wrong[q.id]; }
+  else { R.combo = 0; S.wrong[q.id] = { s: q.s, t: Date.now() }; }
+  const lv0 = level(); R.xp += pts; S.xp += pts; S.ans++; if (ok) S.ok++;
+  R.res.push({ id: q.id, ok, pts, given, hint: R.hint });
+  R.ph = 'a'; R.err = ''; R.step = ok ? 0 : 1;
+  flash = level() > lv0 ? '레벨 업! Lv.' + level() : '';
+  persistR(); render();
+}
+function giveUp() { const q = curQ(); if (!q || R.ph !== 'q') return; grade(q, false, null); }
+function next() {
+  if (R.i + 1 >= R.ids.length) return finish();
+  R.i++; R.ph = 'q'; R.inp = ''; R.pick = -1; R.hint = false; R.step = 0; R.err = ''; ASK = null; flash = '';
+  persistR(); render(); scrollTop();
+}
+function finish() {
+  const n = R.res.length, c = R.res.filter(x => x.ok).length, ratio = n ? c / n : 0;
+  const stars = ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : ratio >= 0.5 ? 1 : 0;
+  R.stars = stars; R.correct = c;
+  if (R.key !== 'review') {
+    const st = S.st[R.key] || { best: 0, stars: 0, plays: 0 };
+    st.best = Math.max(st.best, c); st.total = n; st.stars = Math.max(st.stars, stars); st.plays++;
+    S.st[R.key] = st;
+  }
+  delete S.saved[R.key]; if (S.last === R.key) S.last = null;
+  resultR = R; R = null; view = 'result'; save(); render(); scrollTop();
+}
+function saveExit() { if (R) persistR(); R = null; ASK = null; view = 'home'; render(); scrollTop(); }
+function scrollTop() { try { window.scrollTo(0, 0); } catch (e) {} }
+
+// ===== Claude에게 질문 =====
+function askCtx(q) {
+  const last = R && R.ph === 'a' ? R.res[R.res.length - 1] : null;
+  const ansTxt = q.t === 'mc' ? q.ch[q.k] : ft(q.a);
+  let state;
+  if (!last) state = '학생은 아직 답을 내지 않았어. 정답이나 마지막 계산 결과는 절대 말하지 말고, 다음에 할 일을 공식으로 힌트만 줘.';
+  else state = '학생이 이미 답을 냈어. 학생의 답: ' + (last.given === null ? '모르겠다고 함' : q.t === 'mc' ? q.ch[last.given] : last.given) + ' (' + (last.ok ? '정답' : '오답') + '). 이제는 정답과 풀이를 자유롭게 설명해도 돼.';
+  return '너는 고등학교 수학 선생님이야. 규칙: 한국어로만 답해. 공식(식) 중심으로 짧게, 8줄 이내. 수식은 $...$ 안에 LaTeX로 써. 제목, 표, 굵은 글씨는 쓰지 마.\n'
+    + '[단원] ' + (SBY[q.s] || {}).n + '\n[문제] ' + q.q + '\n' + (q.t === 'mc' ? '[보기] ' + q.ch.join(' / ') + '\n' : '')
+    + '[정답] ' + ansTxt + '\n[풀이 단계] ' + q.st.join(' → ') + '\n[학생 상태] ' + state;
+}
+async function askSend(text) {
+  text = String(text || '').trim(); const q = curQ();
+  if (!text || !q || !SAMPLE || (ASK && ASK.busy)) return;
+  if (!ASK || ASK.qid !== q.id) ASK = { qid: q.id, msgs: [], busy: false, live: '' };
+  ASK.msgs.push({ role: 'user', content: text }); ASK.busy = true; ASK.live = ''; ASK.err = '';
+  renderSheet();
+  const msgs = ASK.msgs.map((m, i) => ({ role: m.role, content: i === 0 ? askCtx(q) + '\n\n[학생 질문] ' + m.content : m.content }));
+  try {
+    const res = await SAMPLE(msgs, { cache: false, onText: ({ text }) => { ASK.live = text; const el = document.getElementById('live'); if (el) el.innerHTML = md(text); } });
+    ASK.msgs.push({ role: 'assistant', content: res.text || '' });
+  } catch (e) {
+    ASK.msgs.pop();
+    ASK.err = e && e.code === 'rate_limited' ? '질문이 너무 잦아요. 잠시 뒤에 다시 해 주세요.' : e && e.code === 'not_granted' ? '이 화면에서는 질문하기를 쓸 수 없어요.' : '답을 받지 못했어요. 잠시 뒤에 다시 해 주세요.';
+    if (e && e.code === 'not_granted') SAMPLE = null;
+  }
+  ASK.busy = false; ASK.live = ''; renderSheet();
+}
+
+// ===== 화면 =====
+const $app = document.getElementById('app'), $dock = document.getElementById('dock'), $layer = document.getElementById('layer');
+function render() {
+  $app.className = ''; $dock.innerHTML = '';
+  if (view === 'home') $app.innerHTML = vHome();
+  else if (view === 'lesson') $app.innerHTML = vLesson();
+  else if (view === 'play') $app.innerHTML = vPlay();
+  else if (view === 'result') $app.innerHTML = vResult();
+  else if (view === 'review') $app.innerHTML = vReview();
+  renderSheet();
+}
+const HERO_SVG = '<svg viewBox="0 0 360 140" role="img" aria-label="칠판에 그린 포물선, 사인 곡선, 접선 그래프">'
+  + '<g fill="none" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M18 112H342M180 132V10" stroke="#e8efe9" stroke-width="2.5" opacity=".7"/>'
+  + '<path d="M336 106l8 6-8 6M174 16l6-8 6 8" stroke="#e8efe9" stroke-width="2.5" opacity=".7"/>'
+  + '<path d="M96 20Q180 200 264 20" stroke="#ffd84d" stroke-width="4"/>'
+  + '<path d="M20 80C40 40 60 40 80 80S120 120 140 80 180 40 200 80 240 120 260 80 300 40 320 80" stroke="#7fd0f5" stroke-width="3.5" stroke-dasharray="1 0"/>'
+  + '<path d="M206 124L318 30" stroke="#ff8a7a" stroke-width="3.5"/>'
+  + '<circle cx="246" cy="90" r="6" fill="#ff8a7a" stroke="none"/>'
+  + '</g><g font-family="Jua,sans-serif" font-size="17" fill="#f6f3ea">'
+  + '<text x="270" y="26">y = x²</text><text x="22" y="40" fill="#7fd0f5">sin x</text><text x="300" y="62" fill="#ff8a7a">접선</text>'
+  + '<text x="186" y="130" font-size="13" fill="#bcd3c9">O</text></g></svg>';
+function vHome() {
+  const lv = level(), xin = S.xp % LVXP, wn = wrongIds().length;
+  const last = S.last && S.saved[S.last] ? S.saved[S.last] : null;
+  const cont = last ? '<button type="button" class="cont" data-a="resume" data-v="' + esc(S.last) + '"><div><b>이어하기 · ' + esc(stageName(S.last)) + '</b><span>' + (last.i + 1) + ' / ' + last.ids.length + ' 번째 문제부터</span></div><span class="go">›</span></button>' : '';
+  const card = s => {
+    const st = S.st[s.id] || {}, sv = S.saved[s.id];
+    return '<div class="stage"><div class="hd"><div class="ico" style="color:' + s.c + '">' + tex(s.icon) + '</div><div><h3>' + esc(s.n) + (s.isNew ? '<span class="tag">새로 배우기</span>' : '') + (sv ? '<span class="tag saved">이어 하기</span>' : '') + '</h3>'
+      + '<div class="meta">' + starsHtml(st.stars || 0) + (st.plays ? ' · 최고 ' + st.best + '/' + (st.total || 10) : ' · 아직 안 풂') + '</div></div></div>'
+      + '<div class="row"><button type="button" class="btn sub sm" data-a="lesson" data-v="' + s.id + '">공식 보기</button><button type="button" class="btn sm" data-a="stage" data-v="' + s.id + '">문제 풀기 ›</button></div></div>';
+  };
+  const bs = S.st.boss || {};
+  return (ONSITE && !APP ? '<a class="exitb" href="../">‹ 나가기</a>' : '') + '<section class="hero"><h1>고등수학<br>핵심 퀘스트</h1><p>공식을 보고, 매번 바뀌는 문제로 익혀요.</p>' + HERO_SVG + '</section>'
+    + '<div class="hud"><div class="lv"><small>LV</small><b>' + lv + '</b></div><div class="xpw"><div class="lab"><span>경험치 ' + xin + ' / ' + LVXP + '</span><span>총 ' + S.xp + ' XP</span></div><div class="bar"><i style="width:' + (xin / LVXP * 100) + '%"></i></div></div></div>'
+    + '<div class="row" style="margin-top:8px"><span class="pill">★ ' + totalStars() + ' / ' + (STAGES.length + 1) * 3 + '</span><button type="button" class="pill" data-a="review">오답 노트 ' + wn + '</button>' + (S.ans ? '<span class="pill">정답률 ' + Math.round(S.ok / S.ans * 100) + '%</span>' : '') + '</div>'
+    + cont
+    + '<div class="grid">' + STAGES.map(card).join('')
+    + '<div class="stage boss"><div class="hd"><div class="ico" style="color:#ffd84d">' + tex('\\star') + '</div><div><h3>종합 시험' + (S.saved.boss ? '<span class="tag saved">이어 하기</span>' : '') + '</h3><div class="meta">' + starsHtml(bs.stars || 0) + ' · 모든 단원에서 15문제' + (bs.plays ? ' · 최고 ' + bs.best + '/15' : '') + '</div></div></div>'
+    + '<div class="row"><button type="button" class="btn sm" data-a="stage" data-v="boss">시험 보기 ›</button></div></div></div>'
+    + '<div class="foot"><button type="button" data-a="resetask">진도 초기화</button></div>';
+}
+function vLesson() {
+  const s = SBY[lessonId]; if (!s) { view = 'home'; return vHome(); }
+  $app.className = 'dock-on';
+  $dock.innerHTML = '<div class="dock"><div class="in"><button type="button" class="btn sub" data-a="home">지도로</button><button type="button" class="btn" data-a="stage" data-v="' + s.id + '">문제 풀기 ›</button></div></div>';
+  return '<div class="top"><button type="button" class="back" data-a="home">‹ 지도</button><div class="ttl">' + esc(s.n) + ' 공식</div></div>'
+    + (s.isNew ? '<div class="newbox">아직 배우지 않은 내용이에요. 공식 세 개(곱, 몫, 연쇄법칙)만 외우면 됩니다. 문제마다 힌트와 풀이가 있어요.</div>' : '')
+    + (s.id === 'integ' ? '<div class="newbox">정적분은 언제나 <b>위끝 넣은 값 − 아래끝 넣은 값</b>. 아래끝이 0이어도 $e^0=1$처럼 0이 아닌 값이 남을 수 있어요.</div>'.replace('$e^0=1$', tex('e^0=1')) : '')
+    + LESSONS[s.id].map(([h, f, n]) => '<div class="lcard"><h3>' + esc(h) + '</h3>' + tex(f, true) + (n ? '<p class="nt">' + md(n) + '</p>' : '') + '</div>').join('');
+}
+function vPlay() {
+  const q = curQ(); if (!q) { view = 'home'; R = null; return vHome(); }
+  const n = R.ids.length, done = R.ph === 'a', last = done ? R.res[R.res.length - 1] : null;
+  let h = '<div class="top"><button type="button" class="back" data-a="saveexit">‹ 저장하고 나가기</button><div class="ttl">' + esc(stageName(R.key)) + '</div><div class="cnt">' + (R.i + 1) + ' / ' + n + '</div></div>'
+    + '<div class="bar" style="margin-bottom:12px"><i style="width:' + ((R.i + (done ? 1 : 0)) / n * 100) + '%"></i></div>'
+    + '<div class="qcard"><div class="qtop"><span class="chip">' + esc((SBY[q.s] || {}).n) + '</span><span class="chip">' + (q.t === 'mc' ? '객관식' : '주관식') + '</span>' + (R.combo >= 2 ? '<span class="combo">콤보 ' + R.combo + '</span>' : '') + '<span class="chip" style="margin-left:auto">+' + R.xp + ' XP</span></div>'
+    + '<div class="qtext">' + md(q.q) + '</div>'
+    + (R.hint ? '<div class="hintb"><b>힌트</b> · ' + md(q.h) + '</div>' : '') + '</div>';
+  if (q.t === 'mc') {
+    h += '<div class="chs">' + q.ch.map((c, i) => {
+      let cls = 'ch'; if (done) { if (i === q.k) cls += ' ok'; else if (i === R.pick) cls += ' no'; }
+      return '<button type="button" class="' + cls + '" data-a="pick" data-v="' + i + '"' + (done ? ' disabled style="opacity:1"' : '') + '><span class="k">' + '①②③④⑤'[i] + '</span><span>' + md(c) + '</span></button>';
+    }).join('') + '</div>';
+  } else {
+    const shown = done ? (last.given === null ? '<span class="ph">모르겠어요</span>' : md(inTex(last.given))) : (R.inp ? md(inTex(R.inp)) : '<span class="ph">아래 숫자판으로 입력하세요</span>');
+    h += '<div class="ansbox' + (done ? (last.ok ? ' ok' : ' no') : '') + '" aria-live="polite">' + shown + '</div>' + (R.err ? '<p class="err">' + esc(R.err) + '</p>' : '');
+  }
+  if (!done) {
+    h += '<div class="tools" style="margin-top:12px">' + (R.hint ? '' : '<button type="button" class="chipb" data-a="hint">힌트 보기 (점수 반)</button>') + '<button type="button" class="chipb" data-a="giveup">모르겠어요 · 풀이 보기</button>' + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div>';
+  } else {
+    h += '<div class="fb ' + (last.ok ? 'ok' : 'no') + '" style="margin-top:12px"><h3>' + (last.ok ? '정답! +' + last.pts + ' XP' : last.given === null ? '같이 풀어 봐요' : '아쉬워요') + '</h3>'
+      + (last.ok ? '' : '<p>정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansTex(q.a))) + '</p>')
+      + (flash ? '<p class="lvup">' + esc(flash) + '</p>' : '') + '</div>';
+    const st = q.st, k = R.step;
+    h += '<div class="sol"><b class="jua" style="font-size:18px">풀이</b>' + (k ? '<ol>' + st.slice(0, k).map((x, i) => '<li' + (i === k - 1 ? ' class="new"' : '') + '>' + md(x) + '</li>').join('') + '</ol>' : '<p class="note">한 단계씩 넘기며 볼 수 있어요.</p>')
+      + '<div class="tools" style="margin:6px 0 0">' + (k < st.length ? '<button type="button" class="chipb" data-a="step">' + (k ? '다음 단계 (' + (k + 1) + '/' + st.length + ')' : '풀이 한 단계씩 보기') + '</button>' + (st.length > 1 ? '<button type="button" class="chipb" data-a="stepall">전체 보기</button>' : '') : '<span class="note">풀이 끝 ✓</span>')
+      + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div></div>';
+  }
+  if (q.t === 'num' && !done) {
+    $app.className = 'pad-on';
+    const keys = [['7'], ['8'], ['9'], ['⌫', 'del', 'op'], ['4'], ['5'], ['6'], ['/', '/', 'op'], ['1'], ['2'], ['3'], ['−', '-', 'op'], ['0'], ['.', '.', 'op'], ['확인', 'ok', 'go']];
+    $dock.innerHTML = '<div class="dock"><div class="pad" role="group" aria-label="숫자 입력판">' + keys.map(([l, v, c]) => '<button type="button" class="' + (c || '') + '" data-a="key" data-v="' + (v || l) + '"' + (v === 'del' ? ' aria-label="지우기"' : '') + '>' + l + '</button>').join('') + '</div></div>';
+  } else if (done) {
+    $app.className = 'dock-on';
+    $dock.innerHTML = '<div class="dock"><div class="in"><button type="button" class="btn sub" data-a="saveexit">저장하고 나가기</button><button type="button" class="btn" data-a="next">' + (R.i + 1 >= n ? '결과 보기 ›' : '다음 문제 ›') + '</button></div></div>';
+  }
+  return h;
+}
+function itemHtml(id, mark, extra) {
+  const q = getQ(id); if (!q) return '';
+  return '<div class="item"><div class="h">' + (mark ? '<span class="mk ' + mark + '">' + (mark === 'ok' ? '○' : '✕') + '</span>' : '') + '<span class="chip">' + esc((SBY[q.s] || {}).n) + '</span>' + (extra || '') + '</div>'
+    + '<div class="q">' + md(q.q) + '</div>'
+    + '<details><summary>정답과 풀이</summary><p style="margin:4px 0">정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansTex(q.a))) + '</p><ol>' + q.st.map(x => '<li>' + md(x) + '</li>').join('') + '</ol></details></div>';
+}
+function vResult() {
+  const r = resultR; if (!r) { view = 'home'; return vHome(); }
+  const n = r.res.length, wrongs = r.res.filter(x => !x.ok).map(x => x.id);
+  $app.className = 'dock-on';
+  $dock.innerHTML = '<div class="dock"><div class="in"><button type="button" class="btn sub" data-a="home">지도로</button><button type="button" class="btn" data-a="again">' + (r.key === 'review' ? '오답 노트로' : '새 문제로 한 판 더') + '</button></div></div>';
+  const msg = r.stars === 3 ? '완벽해요!' : r.stars === 2 ? '아주 잘했어요!' : r.stars === 1 ? '좋아요, 한 번 더!' : '공식을 보고 다시 도전!';
+  return '<div class="top"><button type="button" class="back" data-a="home">‹ 지도</button><div class="ttl">' + esc(stageName(r.key)) + ' 결과</div></div>'
+    + '<div class="res"><div class="big">' + [0, 1, 2].map(i => '<i class="' + (i < r.stars ? 'on' : '') + '">★</i>').join('') + '</div><h2>' + msg + '</h2><p>' + n + '문제 중 ' + r.correct + '개 정답 · +' + r.xp + ' XP</p><p>Lv.' + level() + ' · 경험치 ' + (S.xp % LVXP) + ' / ' + LVXP + '</p></div>'
+    + (wrongs.length ? '<div class="row" style="margin-bottom:12px"><button type="button" class="btn sub" data-a="retrywrong">틀린 ' + wrongs.length + '문제 다시 풀기</button></div>' : '')
+    + '<h2 style="font-size:20px;margin:6px 0 10px">이번 판 문제</h2>'
+    + r.res.map(x => itemHtml(x.id, x.ok ? 'ok' : 'no', x.hint ? '<span class="chip">힌트 사용</span>' : '')).join('');
+}
+function vReview() {
+  const ids = wrongIds();
+  $app.className = ids.length ? 'dock-on' : '';
+  if (ids.length) $dock.innerHTML = '<div class="dock"><div class="in"><button type="button" class="btn sub" data-a="home">지도로</button><button type="button" class="btn" data-a="reviewplay">오답 다시 풀기 (' + Math.min(10, ids.length) + ')</button></div></div>';
+  return '<div class="top"><button type="button" class="back" data-a="home">‹ 지도</button><div class="ttl">오답 노트 ' + ids.length + '</div></div>'
+    + (ids.length ? '<p class="note">틀린 문제가 모여요. 다시 맞히면 저절로 빠져요.</p>' + ids.map(id => itemHtml(id, '', '<button type="button" class="chipb" style="margin-left:auto;min-height:36px;padding:4px 12px" data-a="delwrong" data-v="' + esc(id) + '">지우기</button>')).join('')
+      : '<div class="empty"><p class="jua" style="font-size:22px;color:var(--ink)">오답 노트가 비어 있어요</p><p>틀린 문제가 여기 모여요.</p></div>');
+}
+function renderSheet() {
+  if (!sheet) { $layer.innerHTML = ''; return; }
+  let inner = '';
+  if (sheet.t === 'resume') {
+    const r = S.saved[sheet.key];
+    inner = '<div class="sh"><h2>' + esc(stageName(sheet.key)) + '</h2></div><p class="note">저장된 판이 있어요 (' + (r.i + 1) + ' / ' + r.ids.length + ' 번째 문제).</p><div class="gap"><button type="button" class="btn" data-a="resume" data-v="' + esc(sheet.key) + '">이어 하기</button><button type="button" class="btn sub" data-a="restart" data-v="' + esc(sheet.key) + '">새로 시작</button><button type="button" class="btn sub" data-a="close">닫기</button></div>';
+  } else if (sheet.t === 'reset') {
+    inner = '<div class="sh"><h2>진도를 처음부터?</h2></div><p class="note">레벨, 별, 오답 노트, 저장된 판이 모두 지워져요. 되돌릴 수 없어요.</p><div class="gap"><button type="button" class="btn" data-a="resetgo" style="background:var(--cor);box-shadow:0 5px 0 #b35648">모두 지우기</button><button type="button" class="btn sub" data-a="close">취소</button></div>';
+  } else if (sheet.t === 'ask') {
+    const q = curQ(); const msgs = ASK && q && ASK.qid === q.id ? ASK.msgs : [];
+    const quick = R && R.ph === 'a' ? ['이 공식을 왜 쓰나요?', '풀이를 더 쉽게 설명해 주세요', '비슷한 문제 하나 내 주세요'] : ['어디서부터 시작해야 하나요?', '어떤 공식을 써야 하나요?'];
+    inner = '<div class="sh"><h2>Claude에게 질문</h2><button type="button" class="back" data-a="close">닫기</button></div>'
+      + '<div class="body" id="askbody">' + (!S.askNote || sheet.note ? '<p class="note">질문할 때마다 Claude 사용량이 조금 들어요. 답을 내기 전에는 정답 대신 힌트를 줘요.</p>' : '')
+      + msgs.map(m => '<div class="msg ' + (m.role === 'user' ? 'me' : 'ai') + '">' + (m.role === 'user' ? esc(m.content) : md(m.content)) + '</div>').join('')
+      + (ASK && ASK.busy ? '<div class="msg ai" id="live">' + (ASK.live ? md(ASK.live) : '생각하는 중…') + '</div>' : '')
+      + (ASK && ASK.err ? '<p class="err">' + esc(ASK.err) + '</p>' : '')
+      + (msgs.length ? '' : '<div class="qchips">' + quick.map(t => '<button type="button" class="chipb" data-a="askquick" data-v="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>') + '</div>'
+      + '<div class="askrow"><label class="sr" for="askq">질문</label><textarea id="askq" rows="2" placeholder="궁금한 것을 적어 주세요"></textarea><button type="button" class="btn" data-a="asksend"' + (ASK && ASK.busy ? ' disabled' : '') + '>보내기</button></div>';
+  }
+  const keep = document.getElementById('askq'), val = keep ? keep.value : '';
+  $layer.innerHTML = '<div class="veil" data-a="veil"><div class="sheet" role="dialog" aria-modal="true">' + inner + '</div></div>';
+  const ta = document.getElementById('askq'); if (ta && val) ta.value = val;
+  const b = document.getElementById('askbody'); if (b) b.scrollTop = b.scrollHeight;
+}
+
+// ===== 버튼 =====
+function act(a, v) {
+  switch (a) {
+    case 'home': view = 'home'; sheet = null; render(); scrollTop(); break;
+    case 'lesson': lessonId = v; view = 'lesson'; render(); scrollTop(); break;
+    case 'stage': if (S.saved[v]) { sheet = { t: 'resume', key: v }; renderSheet(); } else startRound(v); break;
+    case 'resume': sheet = null; resume(v); break;
+    case 'restart': sheet = null; delete S.saved[v]; startRound(v); break;
+    case 'close': sheet = null; renderSheet(); break;
+    case 'veil': sheet = null; renderSheet(); break;
+    case 'review': view = 'review'; render(); scrollTop(); break;
+    case 'reviewplay': { const ids = wrongIds().slice(0, 10); if (ids.length) startRound('review', ids); break; }
+    case 'delwrong': delete S.wrong[v]; save(); render(); break;
+    case 'retrywrong': { const ids = resultR.res.filter(x => !x.ok).map(x => x.id); startRound('review', ids); break; }
+    case 'again': if (resultR && resultR.key === 'review') { view = 'review'; render(); scrollTop(); } else startRound(resultR.key); break;
+    case 'resetask': sheet = { t: 'reset' }; renderSheet(); break;
+    case 'resetgo': S = fresh(); save(); push(); sheet = null; view = 'home'; render(); break;
+    case 'saveexit': saveExit(); break;
+    case 'pick': submit(+v); break;
+    case 'key': {
+      if (!R || R.ph !== 'q') break;
+      let s = R.inp; R.err = '';
+      if (v === 'ok') { submit(); break; }
+      if (v === 'del') s = s.slice(0, -1);
+      else if (v === '-') { const p = s.lastIndexOf('/'); const part = s.slice(p + 1); if (part === '') s += '-'; else if (part === '-') s = s.slice(0, -1); }
+      else if (v === '/') { if (/\d$/.test(s) && !s.includes('/')) s += '/'; }
+      else if (v === '.') { const part = s.slice(s.lastIndexOf('/') + 1); if (/\d$/.test(part) && !part.includes('.')) s += '.'; }
+      else if (s.length < 12) s += v;
+      R.inp = s; render(); break;
+    }
+    case 'hint': if (R && R.ph === 'q') { R.hint = true; persistR(); render(); } break;
+    case 'giveup': giveUp(); break;
+    case 'step': if (R) { R.step = Math.min(R.step + 1, curQ().st.length); persistR(); render(); } break;
+    case 'stepall': if (R) { R.step = curQ().st.length; persistR(); render(); } break;
+    case 'next': next(); break;
+    case 'askopen': if (SAMPLE) { sheet = { t: 'ask', note: !S.askNote }; if (!S.askNote) { S.askNote = true; save(); } renderSheet(); } break;
+    case 'askquick': askSend(v); break;
+    case 'asksend': { const ta = document.getElementById('askq'); const t = ta ? ta.value : ''; if (t.trim()) { ta.value = ''; askSend(t); } break; }
+  }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]'); if (!t) return;
+  if (t.dataset.a === 'veil' && e.target !== t) return; // 시트 안쪽 클릭은 닫지 않음
+  if (t.disabled) return;
+  act(t.dataset.a, t.dataset.v);
+});
+document.addEventListener('keydown', e => {
+  if (view !== 'play' || sheet || !R || R.ph !== 'q') return;
+  const q = curQ(); if (!q || q.t !== 'num') return;
+  const map = { Enter: 'ok', Backspace: 'del', '-': '-', '/': '/', '.': '.' };
+  const v = /^\d$/.test(e.key) ? e.key : map[e.key]; if (v) { e.preventDefault(); act('key', v); }
+});
+
+// ===== 시작 =====
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ view, key: R ? R.key : null, lessonId }));
+function boot(d) {
+  d = d || {};
+  if (d.key && S.saved[d.key]) resume(d.key);
+  else { if (d.view === 'lesson' && SBY[d.lessonId]) { lessonId = d.lessonId; view = 'lesson'; } render(); }
+  cloud();
+}
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+if (!window.katex) { const kx = document.getElementById('kx'); if (kx) kx.addEventListener('load', () => render()); }
+}
+</script>
+</body>
+</html>
