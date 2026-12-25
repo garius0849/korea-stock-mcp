@@ -144,8 +144,8 @@
   function setGo(d) {
     goBtn.textContent = d && d.total != null ? fmt(d.total) + '곳 보기' : '찾기';
   }
-  function runSearch(p, scroll) {
-    var vr = $('#v-result'), st = $('#st'), res = $('#res'), my = ++seq;
+  function runSearch(p, scroll, tries) {
+    var vr = $('#v-result'), st = $('#st'), res = $('#res'), my = tries ? seq : ++seq, t0 = tries ? runSearch.t0 : (runSearch.t0 = Date.now());
     showView('search');
     vr.hidden = false;
     if (!last) res.innerHTML = skel(6);
@@ -154,7 +154,7 @@
     goBtn.textContent = '찾는 중…';
     if (scroll) vr.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
     if (!p.has('limit')) p.set('limit', '60');
-    api('/api/screen?' + p.toString(), function (s) { if (my === seq) st.textContent = waitMsg(s); }).then(function (d) {
+    api('/api/screen?' + p.toString(), function () { if (my === seq) st.textContent = waitMsg(Math.round((Date.now() - t0) / 1000)); }).then(function (d) {
       if (my !== seq) return;
       last = d; lastKey = p.toString(); st.textContent = ''; res.classList.remove('busy');
       d.byName = p.has('q');
@@ -162,6 +162,12 @@
       renderResults(d);
     }, function (e) {
       if (my !== seq) return;
+      // 무료 서버가 잠에서 깨는 동안에는 연결이 끊기거나 502가 온다: 잠깐 뒤 저절로 다시 시도
+      if ((tries || 0) < 6 && /연결하지 못|\((502|503|504)\)|오류 50[234]/.test(e.message)) {
+        st.textContent = waitMsg(Math.max(5, Math.round((Date.now() - t0) / 1000)));
+        setTimeout(function () { if (my === seq) runSearch(p, false, (tries || 0) + 1); }, 8000);
+        return;
+      }
       st.textContent = ''; res.classList.remove('busy'); setGo(null);
       res.innerHTML = ''; res.appendChild(errBox(e.message, function () { runSearch(p); }));
     });
