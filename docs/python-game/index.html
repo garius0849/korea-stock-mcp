@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>파이썬 탐험대</title>
+<meta name="claude:search" content="휴대폰에서 푸는 파이썬 복습 게임입니다. 짧은 코드를 보고 출력 맞히기, 틀린 줄 찾기, 빈칸 고르기, 직접 답 쓰기를 풀며 일곱 단계와 종합 시험을 차례로 엽니다. 문제는 할 때마다 새로 바뀌고, 힌트와 Claude에게 질문하기, 하트와 점수, 별 평가, 오답 노트와 진도 저장이 있습니다. 짙은 남색 바탕에 파랑에서 노랑, 빨강으로 이어지는 단계 지도가 있는 퀴즈 앱 모습입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--deep:#060c24;--card:#121d47;--line:#24336e;--ink:#eef2ff;--soft:#a9b4d9;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--ok:#5fd39a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(rgba(169,180,217,.09) 1.2px,transparent 1.3px) 0 0/22px 22px;color:var(--ink);font:16px/1.6 "Apple SD Gothic Neo","Noto Sans KR","Red Hat Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.big,.num,.sn,.node,.meter b{font-family:"Jua","Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-align:inherit}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(16px,env(safe-area-inset-left))}
+.hero{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{margin:0;font-size:clamp(38px,11vw,52px);line-height:1.05;color:var(--yel);text-shadow:0 3px 0 #a8961c}
+.lead{margin:8px 0 0;color:var(--soft);max-width:30em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 0}
+.stats div{background:var(--card);border-radius:16px;padding:10px 12px;border:1px solid var(--line)}
+.stats b{display:block;font-size:28px;line-height:1.1}
+.stats small{font-size:15px;color:var(--soft)}
+.stats span{font-size:13px;color:var(--soft)}
+.map{position:relative;margin:26px 0 6px}
+.trail{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.tr-all{fill:none;stroke:var(--line);stroke-width:6;stroke-linecap:round;stroke-dasharray:2 12}
+.tr-done{fill:none;stroke:var(--yel);stroke-width:6;stroke-linecap:round;stroke-dasharray:2 12}
+.st{position:absolute;left:calc((100% - 150px) * var(--f));width:150px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:0 4px}
+.node{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:30px;color:#0b1433;background:var(--c);box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 0 0 6px var(--bg);margin-bottom:6px;transition:transform .12s}
+.st:not([disabled]):active .node{transform:translateY(3px)}
+.st.lock .node{background:var(--card);color:var(--soft);box-shadow:0 0 0 6px var(--bg)}
+.st.lock .sn,.st.lock .sub{opacity:.5}
+.st.cur .node{box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 0 0 6px var(--bg),0 0 0 10px var(--yel);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 0 0 6px var(--bg),0 0 0 16px rgba(247,228,99,.25)}}
+.here{position:absolute;top:-24px;font-size:13px;font-weight:700;color:#0b1433;background:var(--yel);padding:1px 10px;border-radius:999px}
+.sn{font-size:19px;line-height:1.2}
+.sub{font-size:13px;line-height:1.35;color:var(--soft)}
+.stars{font-size:17px;letter-spacing:2px;color:var(--line);white-space:nowrap}
+.stars i{font-style:normal}.stars i.on{color:var(--yel)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 0 #0a1230;font-weight:700;padding:8px 14px;text-align:center;transition:transform .08s,box-shadow .08s}
+.btn:not([disabled]):active{transform:translateY(3px);box-shadow:0 1px 0 #0a1230}
+.btn.main{background:var(--yel);border-color:var(--yel);color:#0b1433;font-size:18px;min-height:56px;box-shadow:0 4px 0 #a8961c}
+.btn.main:not([disabled]):active{box-shadow:0 1px 0 #a8961c}
+.btn[disabled]{opacity:.45;cursor:default}
+.note{font-size:14px;color:var(--soft);margin:12px 0 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.x{min-height:44px;padding:0 4px;color:var(--soft);font-size:15px}
+.hearts{font-size:20px;letter-spacing:2px;color:var(--red)}
+.hearts i{font-style:normal}.hearts i.off{color:var(--line)}
+.meter{display:flex;gap:16px;align-items:baseline;margin-top:4px;flex-wrap:wrap}
+.meter b{font-size:24px}
+.meter span{font-size:13px;color:var(--soft);margin-left:3px}
+.combo{color:var(--yel);font-weight:700;font-size:15px}
+.prog{height:8px;background:var(--card);border-radius:4px;margin:12px 0 16px;overflow:hidden}
+.prog i{display:block;height:100%;transition:width .3s}
+.q{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px 16px}
+.kind{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;color:#0b1433}
+.ask{font-size:18px;font-weight:700;line-height:1.4;margin:10px 0 12px}
+.code{background:var(--deep);border-radius:14px;padding:10px 0;overflow-x:auto;font:14px/1.6 "Red Hat Mono",ui-monospace,Menlo,monospace}
+.ln{display:flex;width:100%;min-height:30px;align-items:center;padding:1px 12px 1px 0;white-space:pre}
+.ln .no{flex:none;width:30px;text-align:right;padding-right:10px;color:#5b6797;font-size:12px}
+.ln .dot{color:#3a4a85}
+button.ln{border-left:3px solid transparent}
+button.ln:not([disabled]):hover{background:#18245a}
+.ln.right{background:rgba(95,211,154,.18);border-left-color:var(--ok)}
+.ln.wrong{background:rgba(232,69,44,.2);border-left-color:var(--red)}
+.tip{font-size:13px;color:var(--soft);margin:8px 2px 0}
+.opts{display:grid;gap:10px;margin-top:14px}
+.opt{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font:15px/1.45 "Red Hat Mono",ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.opt.word{font:500 17px/1.35 "Red Hat Text","Apple SD Gothic Neo",sans-serif}
+.opt .n{flex:none;width:26px;height:26px;border-radius:8px;background:var(--card);display:grid;place-items:center;font:700 13px "Red Hat Text",sans-serif}
+.opt{transition:transform .08s}
+.opt:not([disabled]):active{transform:scale(.98)}
+.opt.right{border-color:var(--ok);background:rgba(95,211,154,.14)}
+.opt.wrong{border-color:var(--red);background:rgba(232,69,44,.16)}
+.opt.dim{opacity:.45}
+.fb{margin-top:14px;padding:14px;border-radius:16px;background:var(--deep)}
+.fb .res{font-weight:800;font-size:18px;margin:0}
+.fb .ok{color:var(--ok)}.fb .no{color:var(--red)}
+.fb p{margin:6px 0 0}
+.go{margin-top:14px;width:100%}
+.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.res-card{background:var(--card);border-radius:22px;padding:22px 18px;text-align:center;margin-top:16px}
+.big{font-size:60px;line-height:1;margin:6px 0}
+.bigstars{font-size:44px;letter-spacing:6px;color:var(--line)}
+.bigstars i{font-style:normal}.bigstars i.on{color:var(--yel)}
+.list{margin-top:14px;text-align:start}
+.it{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.it b{display:block}
+.it span{color:var(--soft);font-size:14px}
+.today{margin:8px 0 0;font-size:15px;color:var(--soft)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chipb{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:15px;font-weight:700}
+.hint{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(247,228,99,.12);border:1px solid rgba(247,228,99,.4)}
+.hint b{color:var(--yel);margin-right:6px}
+.tform{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+.tin{width:100%;min-height:52px;font:16px "Red Hat Text","Apple SD Gothic Neo",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 14px}
+.tin.mono{font-family:"Red Hat Mono",ui-monospace,Menlo,monospace}
+.tin:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+.tin:disabled{opacity:.7}
+.askbox{margin-top:14px;padding:14px;border-radius:16px;background:var(--deep)}
+.askh{margin:0 0 8px;font-weight:800}
+.msg{margin:8px 0;padding:10px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.msg.me{background:var(--blue);margin-left:18%}
+.msg.ai{background:var(--card);margin-right:6%}
+.fb code{font-family:"Red Hat Mono",ui-monospace,monospace;background:var(--card);padding:2px 6px;border-radius:6px}
+.sol{margin-top:14px;padding:14px;border-radius:16px;background:var(--deep)}
+.solh{margin:12px 0 4px;font-weight:800;color:var(--yel);font-size:15px}
+.solh:first-child{margin-top:0}
+.solp{margin:0}
+.ansb{margin:0;font:15px/1.5 "Red Hat Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.steps{margin:6px 0 0;padding-left:22px;display:grid;gap:8px}
+.steps li{font-size:15px}
+.steps li.call{color:var(--teal);font-weight:700;list-style:none;margin-left:-22px}
+.lno{display:inline-block;font-size:13px;color:var(--soft);margin-right:8px}
+.steps code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.nt{display:block;margin-top:2px;color:var(--ink);padding-left:10px;border-left:2px solid var(--line)}
+.nt.out{color:var(--ok);border-left-color:var(--ok)}
+.errb{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(232,69,44,.16);color:var(--ink)}
+.rh{margin:22px 0 8px;font-size:20px}
+.rlist{display:grid;gap:8px}
+.ri{background:var(--card);border-radius:16px;padding:4px 12px}
+.rbtn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:52px;text-align:start}
+.rk{font-size:13px;font-weight:800;padding:2px 8px;border-radius:999px;color:#0b1433}
+.rk.ok{background:var(--ok)}.rk.no{background:var(--red);color:#fff}
+.rq{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv{font-size:14px;color:var(--yel);font-weight:700}
+.ri .sol{margin:4px 0 10px}
+claude-share{flex:none;margin-top:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><h1>파이썬 탐험대</h1><p class="lead">불러오는 중…</p></div></div>
+<script>
+{
+// ===== 단계 =====
+const STAGES = [
+  { id: 's1', name: '상자와 글자', sub: '변수, 글자와 숫자, f-string', color: '#3b4fd8' },
+  { id: 's2', name: '함수와 return', sub: 'def, return, 콜론', color: '#4588d4' },
+  { id: 's3', name: '갈림길 if', sub: 'if, None, 한 줄 if, and', color: '#4fc1c6' },
+  { id: 's4', name: '돌고 도는 for', sub: 'for, append, break, continue', color: '#a3d49a' },
+  { id: 's5', name: '리스트와 딕셔너리', sub: '0부터 번호, 자르기, 열쇠, .get()', color: '#f7e463' },
+  { id: 's6', name: '글자 다루기', sub: 'replace, strip, 튜플 풀어 담기', color: '#f3a24a' },
+  { id: 's7', name: '우리 서버 코드', sub: 'try, import, lambda, _num', color: '#e8452c' },
+  { id: 'boss', name: '종합 시험', sub: '모든 단계에서 15문제', color: '#ffffff' }
+];
+const KIND = { out: ['출력 맞히기', '#4fc1c6'], line: ['틀린 줄 찾기', '#e8452c'], fill: ['빈칸 고르기', '#f7e463'], type: ['직접 쓰기', '#a3d49a'] };
+
+const Q = [
+  // s1 상자와 글자
+  { id: 's1a', s: 's1', t: 'out', c: ['price = 2379', 'price = 2500', 'print(price)'], o: ['2500', '2379', '2379\n2500', '에러'], w: '상자에 새 값을 담으면 옛 값은 사라지고 마지막 값만 남아요.' },
+  { id: 's1b', s: 's1', t: 'out', c: ['a = "46"', 'b = "억"', 'print(a + b)'], o: ['46억', '46 억', 'a + b', '에러'], w: '글자 + 글자는 그대로 이어 붙여요. 띄어쓰기는 저절로 들어가지 않아요.' },
+  { id: 's1c', s: 's1', t: 'out', c: ['a = "2"', 'b = 3', 'print(a + b)'], o: ['에러', '5', '23', '2 3'], w: '글자("2")와 숫자(3)는 바로 더할 수 없어요. int(a)나 str(b)로 종류를 맞춰야 해요.' },
+  { id: 's1d', s: 's1', t: 'out', c: ['n = 6', 'amt = 46', 'print(f"{n}회차 {amt}억")'], o: ['6회차 46억', '{n}회차 {amt}억', 'n회차 amt억', '6회차46억'], w: '앞에 f가 붙은 글자에서는 중괄호 안의 상자가 값으로 바뀌어요. 띄어쓰기는 쓴 그대로 남아요.' },
+  { id: 's1e', s: 's1', t: 'out', c: ['price = 2379', 'print(f"전환가 {price:,}원")'], o: ['전환가 2,379원', '전환가 2379원', '전환가 {price:,}원', '2,379원'], w: '{price:,}처럼 중괄호 안에 :, 를 붙이면 세 자리마다 쉼표가 들어가요. 앞의 "전환가 " 글자도 그대로 찍혀요.' },
+  { id: 's1f', s: 's1', t: 'fill', ask: '"종목 디모아"가 찍히게 하려면 빈칸에 무엇이 들어갈까요?', c: ['name = "디모아"', 'print(___"종목 {name}")'], o: ['f', 's', '$', 'str'], w: '따옴표 바로 앞에 f를 붙여야 중괄호가 값으로 바뀌어요.' },
+  { id: 's1g', s: 's1', t: 'line', ask: '이 코드를 실행하면 에러가 나요. 틀린 줄은?', c: ['name = "디모아"', 'print(f"{nmae} 6회차")'], a: 1, w: '변수 이름 오타예요(nmae). 만든 적 없는 상자라서 에러가 나요.' },
+  { id: 's1h', s: 's1', t: 'out', c: ['x = 15 / 3', 'print(x)'], o: ['5.0', '5', '3', '에러'], w: '/ 로 나누면 결과에 항상 소수점이 붙어요. 그래서 5가 아니라 5.0으로 보여요.' },
+  { id: 's1i', s: 's1', t: 'out', c: ['won = 4600000000', 'print(round(won / 100000000, 1))'], o: ['46.0', '46', '4.6', '0.46'], w: '46억을 1억으로 나누면 46.0이에요. round(…, 1)은 소수 첫째 자리까지 남겨요.' },
+
+  // s2 함수와 return
+  { id: 's2a', s: 's2', t: 'out', c: ['def to_eok(won):', '    return won / 100000000', '', 'print(to_eok(4600000000))'], o: ['46.0', '4600000000', 'None', '에러'], w: 'to_eok는 받은 금액을 1억으로 나눈 값을 돌려줘요(return). 나누기라서 46.0이에요.' },
+  { id: 's2b', s: 's2', t: 'line', ask: '에러가 나는 줄은?', c: ['def money_text(eok)', '    return f"{eok}억"'], a: 0, w: 'def 줄 끝에는 콜론(:)이 꼭 있어야 해요.' },
+  { id: 's2c', s: 's2', t: 'out', c: ['def check(n):', '    return "끝"', '    print("여기")', '', 'print(check(1))'], o: ['끝', '여기', '여기\n끝', '에러'], w: 'return을 만나면 함수는 그 자리에서 끝나요. 그 아래 print는 실행되지 않아요.' },
+  { id: 's2d', s: 's2', t: 'out', c: ['def show(n):', '    print(n)', '', 'r = show(5)', 'print(r)'], o: ['5\nNone', '5\n5', 'None', '5'], w: 'show는 5를 찍기만 하고 return이 없어요. return이 없는 함수는 None을 돌려줘요.' },
+  { id: 's2e', s: 's2', t: 'fill', ask: '함수가 "46억"을 돌려주게 하려면?', c: ['def eok_text(n):', '    ___ str(n) + "억"', '', 'x = eok_text(46)'], o: ['return', 'print', 'def', '='], w: 'return 뒤에 쓴 값이 함수를 부른 곳으로 돌아가요. print는 화면에 찍기만 해요.' },
+  { id: 's2f', s: 's2', t: 'line', ask: '숫자를 모두 더해서 돌려주려는 함수예요. 고쳐야 할 줄은?', c: ['def total(nums):', '    s = 0', '    for n in nums:', '        s = s + n', '        return s'], a: 4, w: 'return이 for 안에 있으면 첫 바퀴에서 바로 끝나요. for와 같은 칸으로 빼야 다 더한 뒤 돌려줘요.' },
+  { id: 's2g', s: 's2', t: 'out', ask: 'return 위치를 잘 보세요. 출력은?', c: ['def total(nums):', '    s = 0', '    for n in nums:', '        s = s + n', '        return s', '', 'print(total([3, 4, 5]))'], o: ['3', '12', '7', '0'], w: 'return이 for 안쪽이라 첫 바퀴(s = 3)에서 바로 돌려주고 끝나요.' },
+  { id: 's2h', s: 's2', t: 'out', c: ['def total(nums):', '    s = 0', '    for n in nums:', '        s = s + n', '    return s', '', 'print(total([3, 4, 5]))'], o: ['12', '3', '5', '0'], w: 'return이 for와 같은 칸이라 세 바퀴를 다 돈 뒤 3+4+5=12를 돌려줘요.' },
+  { id: 's2i', s: 's2', t: 'out', c: ['def unit(won):', '    if won < 100000000:', '        return "만"', '    return "억"', '', 'print(unit(4600000000))'], o: ['억', '만', '만\n억', 'None'], w: '46억은 1억보다 작지 않아서 if 안을 건너뛰고 마지막 return "억"으로 가요.' },
+
+  // s3 갈림길 if
+  { id: 's3a', s: 's3', t: 'line', ask: '에러가 나는 줄은?', c: ['price = 2379', 'if price > 2000', '    print("비싸다")'], a: 1, w: 'if 줄 끝에도 콜론(:)이 필요해요.' },
+  { id: 's3b', s: 's3', t: 'line', ask: '에러가 나는 줄은?', c: ['price = 2379', 'if price > 2000:', 'print("비싸다")'], a: 2, w: 'if 안에서 할 일은 한 칸(빈칸 4개) 안으로 들여써야 해요.' },
+  { id: 's3c', s: 's3', t: 'out', c: ['price = 0', 'if price is None:', '    print("가격없음")', 'else:', '    print("가격있음")'], o: ['가격있음', '가격없음', '0', 'None'], w: '0은 "값이 0"이고 None은 "값이 아예 없음"이에요. 0은 None이 아니에요.' },
+  { id: 's3d', s: 's3', t: 'line', ask: '에러가 나는 줄은?', c: ['price = none', 'if price is None:', '    print("없음")'], a: 0, w: 'None은 첫 글자가 대문자예요. none은 없는 이름이라 에러가 나요.' },
+  { id: 's3e', s: 's3', t: 'out', c: ['b = 0', 'r = None if b == 0 else 5 / b', 'print(r)'], o: ['None', '0', '5', '에러'], w: 'A if 조건 else B는 조건이 참이면 A예요. b == 0이 참이라 None이 담겨요.' },
+  { id: 's3f', s: 's3', t: 'out', c: ['def ratio(held, denom):', '    return held / denom * 100 if denom else None', '', 'print(ratio(5, 200))'], o: ['2.5', '0.025', 'None', '40.0'], w: 'denom이 200이라 참이에요. 5 / 200 * 100 = 2.5예요.' },
+  { id: 's3g', s: 's3', t: 'out', c: ['def ratio(held, denom):', '    return held / denom * 100 if denom else None', '', 'print(ratio(5, 0))'], o: ['None', '0', '에러', '2.5'], w: '0은 거짓으로 쳐요. 그래서 else 쪽 None이 돌아와요. 0으로 나누는 에러도 막아 줘요.' },
+  { id: 's3h', s: 's3', t: 'out', c: ['def _pct(a, b):', '    if a is not None and b not in (None, 0):', '        return round(a / b * 100, 1)', '    return None', '', 'print(_pct(30, 200))'], o: ['15.0', '15', 'None', '0.15'], w: 'a는 None이 아니고 b는 None도 0도 아니라 둘 다 참이에요. 30 / 200 * 100 = 15.0이에요.' },
+  { id: 's3i', s: 's3', t: 'fill', ask: '코드가 있을 때만 찍으려면 빈칸에 무엇이 들어갈까요?', c: ['code = "078860"', 'if code ___ None:', '    print("코드 있음")'], o: ['is not', 'is', '==', 'not in'], w: 'is not None은 "값이 있다"는 뜻이에요. is None은 반대로 "값이 없다"예요.' },
+  { id: 's3j', s: 's3', t: 'out', c: ['amt = 46', 'if amt >= 100:', '    print("대형")', 'else:', '    print("소형")'], o: ['소형', '대형', '대형\n소형', '46'], w: '46은 100보다 작아서 if가 거짓이에요. 그래서 else 쪽이 실행돼요.' },
+
+  // s4 돌고 도는 for
+  { id: 's4a', s: 's4', t: 'out', c: ['prices = []', 'prices.append(2379)', 'prices.append(3100)', 'print(prices)'], o: ['[2379, 3100]', '[3100]', '[2379]', '[[2379, 3100]]'], w: 'append는 리스트 끝에 하나씩 쌓아요. 앞에 넣은 것은 그대로 남아요.' },
+  { id: 's4b', s: 's4', t: 'out', c: ['out = []', 'for n in [10, 20, 30]:', '    if n > 15:', '        out.append(n)', 'print(out)'], o: ['[20, 30]', '[30]', '[10, 20, 30]', '20'], w: '15보다 큰 20과 30이 차례로 쌓여요. 마지막 것만 남는 게 아니에요.' },
+  { id: 's4c', s: 's4', t: 'out', c: ['for n in ["유클리드", "디모아", "MSDI"]:', '    print(n)', '    if n == "디모아":', '        break', 'print("끝")'], o: ['유클리드\n디모아\n끝', '유클리드\n끝', '유클리드\n디모아\nMSDI\n끝', '디모아\n끝'], w: 'print가 if보다 먼저라 디모아까지 찍힌 뒤 break로 for를 빠져나가요. "끝"은 for 밖이라 찍혀요.' },
+  { id: 's4d', s: 's4', t: 'out', c: ['for n in [1, 2, 3, 4]:', '    if n == 2:', '        continue', '    print(n)'], o: ['1\n3\n4', '1', '1\n2\n3\n4', '3\n4'], w: 'continue는 이번 바퀴만 건너뛰고 다음 바퀴로 가요. 그래서 2만 빠져요.' },
+  { id: 's4e', s: 's4', t: 'line', ask: '100억 넘는 CB 이름만 모으려는 코드예요. 에러가 나는 줄은?', c: ['big = []', 'for cb in cbs:', '    if cb["amount"] > 100:', '    big.append(cb["name"])'], a: 3, w: 'if 안의 줄은 if보다 한 칸 더 들어가야 해요. 계단처럼 한 칸씩 내려가요.' },
+  { id: 's4f', s: 's4', t: 'out', ask: 'print가 모두 몇 번 찍힐까요?', c: ['for n in [5, 50, 500]:', '    if n > 10:', '        print("큼")', '    print("다음")'], o: ['5번', '2번', '3번', '6번'], w: '"다음"은 for 안·if 밖이라 세 바퀴 모두 찍혀요(3번). "큼"은 50, 500일 때만(2번). 합해서 5번이에요.' },
+  { id: 's4g', s: 's4', t: 'out', c: ['names = ["디모아", "MSDI"]', 'names.append("IOK")', 'print(f"종목 {len(names)}개")'], o: ['종목 3개', '종목 2개', '종목 {len(names)}개', '종목 len개'], w: 'append로 하나가 쌓여 3개가 됐어요. len(names)은 개수를 세요.' },
+  { id: 's4h', s: 's4', t: 'fill', ask: '짝 묶음을 두 상자로 풀어 담는 for예요. 빈칸은?', c: ['pairs = ((2000, 1), (5000, 5))', 'for limit, tick ___ pairs:', '    print(limit, tick)'], o: ['in', 'of', '=', ':'], w: 'for 상자 in 묶음: 모양이에요. 짝 묶음이면 상자 두 개로 풀어 담아요.' },
+  { id: 's4i', s: 's4', t: 'line', ask: '에러가 나는 줄은?', c: ['names = ["디모아", "MSDI"]', 'for n in names', '    print(n)'], a: 1, w: 'for 줄 끝에도 콜론(:)이 있어야 해요. def, if, else, for, try 모두 같아요.' },
+
+  // s5 리스트와 딕셔너리
+  { id: 's5a', s: 's5', t: 'out', c: ['names = ["디모아", "MSDI", "IOK"]', 'print(names[1])'], o: ['MSDI', '디모아', 'IOK', '에러'], w: '번호는 0부터 세요. [0]이 디모아, [1]이 MSDI예요.' },
+  { id: 's5b', s: 's5', t: 'out', c: ['names = ["디모아", "MSDI", "IOK"]', 'print(names[-1])'], o: ['IOK', '디모아', 'MSDI', '에러'], w: '[-1]은 뒤에서 첫 번째예요.' },
+  { id: 's5c', s: 's5', t: 'out', c: ['names = ["디모아", "MSDI", "IOK"]', 'print(names[:2])'], o: ["['디모아', 'MSDI']", "['디모아', 'MSDI', 'IOK']", "['MSDI', 'IOK']", "'MSDI'"], w: '[:2]는 처음부터 2개만 잘라요. [0]과 [1]까지예요.' },
+  { id: 's5d', s: 's5', t: 'out', c: ['names = ["디모아", "MSDI", "IOK"]', 'print(names[1:])'], o: ["['MSDI', 'IOK']", "['디모아', 'MSDI']", "['IOK']", "'MSDI'"], w: '[1:]은 1번부터 끝까지예요. 맨 앞 하나만 빠져요.' },
+  { id: 's5e', s: 's5', t: 'out', c: ['cb = {"name": "디모아", "amount": 46}', 'print(cb["amount"])'], o: ['46', 'amount', '디모아', '에러'], w: '딕셔너리는 열쇠로 값을 꺼내요. "amount" 열쇠의 값은 46이에요.' },
+  { id: 's5f', s: 's5', t: 'line', ask: '에러가 나는 줄은?', c: ['cb = {"name": "디모아", "amount": 46}', 'if cb[amount] > 40:', '    print("큼")'], a: 1, w: '열쇠는 글자라서 따옴표로 감싸야 해요. cb["amount"]처럼 써요.' },
+  { id: 's5g', s: 's5', t: 'out', c: ['cb = {"name": "디모아", "amount": 46}', 'print(cb.get("price"))'], o: ['None', '에러', '0', 'price'], w: '.get()은 열쇠가 없으면 에러 대신 None을 돌려줘요.' },
+  { id: 's5h', s: 's5', t: 'out', c: ['cb = {"name": "디모아", "amount": 46}', 'print(cb["price"])'], o: ['에러', 'None', '0', '46'], w: '없는 열쇠를 대괄호로 꺼내면 에러가 나요. 그래서 서버 코드는 .get()을 써요.' },
+  { id: 's5i', s: 's5', t: 'out', c: ['cbs = [{"n": 5, "amt": 30},', '       {"n": 6, "amt": 46}]', 'total = 0', 'for cb in cbs:', '    total = total + cb["amt"]', 'print(total)'], o: ['76', '46', '30', '11'], w: '두 바퀴를 돌며 30과 46을 더해요. 30 + 46 = 76이에요.' },
+
+  // s6 글자 다루기
+  { id: 's6a', s: 's6', t: 'out', c: ['s = "2,379"', 's = s.replace(",", "")', 'print(s)'], o: ['2379', '2,379', '2 379', '에러'], w: 'replace(",", "")는 쉼표를 빈 글자로 바꿔요. 결과를 s에 다시 담았으니 바뀐 값이 찍혀요.' },
+  { id: 's6b', s: 's6', t: 'out', ask: '앞 문제와 무엇이 다를까요? 출력은?', c: ['s = "2,379"', 's.replace(",", "")', 'print(s)'], o: ['2,379', '2379', 'None', '에러'], w: 'replace는 새 글자를 돌려줄 뿐 원래 상자를 바꾸지 않아요. s = s.replace(...)로 다시 담아야 해요.' },
+  { id: 's6c', s: 's6', t: 'line', ask: '앞뒤 빈칸을 지우려는 코드인데 그대로 찍혀요. 고칠 줄은?', c: ['name = " 디모아 "', 'name.strip()', 'print(name)'], a: 1, w: 'strip도 새 글자를 돌려줄 뿐이에요. name = name.strip()으로 다시 담아야 해요.' },
+  { id: 's6d', s: 's6', t: 'out', c: ['name = " (주)디모아 "', 'name = name.strip().replace("(주)", "")', 'print(name)'], o: ['디모아', '(주)디모아', ' 디모아 ', '에러'], w: '앞에서부터 차례로 해요. strip으로 빈칸을 지우고, replace로 (주)를 지워요.' },
+  { id: 's6e', s: 's6', t: 'out', c: ['t = "6회차"', 'print(t.startswith("6"))'], o: ['True', 'False', '6', '6회차'], w: 'startswith는 "이걸로 시작하나요?"를 묻고 True나 False로 답해요.' },
+  { id: 's6f', s: 's6', t: 'out', c: ['s = "4,600"', 'n = int(s.replace(",", ""))', 'print(n + 1)'], o: ['4601', '4,6001', '4600', '에러'], w: '쉼표를 지운 "4600"을 int로 숫자로 바꿨어요. 이제 더하기가 돼서 4601이에요.' },
+  { id: 's6g', s: 's6', t: 'out', c: ['row = ("디모아", 6, 2379)', 'name, n, price = row', 'print(f"{name} {price:,}원")'], o: ['디모아 2,379원', '디모아 6원', '디모아 2379원', '에러'], w: '튜플 세 칸이 순서대로 name, n, price에 풀려 담겨요. {price:,}라 쉼표가 들어가요.' },
+  { id: 's6h', s: 's6', t: 'out', ask: '오타가 하나 있어요. 출력은?', c: ['name = " 디모아 "', 'nmae = name.strip()', 'print(f"[{name}]")'], o: ['[ 디모아 ]', '[디모아]', '에러', '[nmae]'], w: '오타로 nmae라는 새 상자가 생겼어요. name은 그대로라 빈칸이 남아요. 에러 없이 조용히 틀리는 버그예요.' },
+  { id: 's6i', s: 's6', t: 'fill', ask: '"주식회사 " 글자를 지우려면?', c: ['name = "주식회사 디모아"', 'name = name.___("주식회사 ", "")'], o: ['replace', 'strip', 'startswith', 'append'], w: 'replace(찾을 글자, 바꿀 글자)예요. 빈 글자로 바꾸면 지워져요.' },
+
+  // s7 우리 서버 코드
+  { id: 's7a', s: 's7', t: 'out', c: ['try:', '    n = int("합계")', 'except:', '    n = None', 'print(n)'], o: ['None', '합계', '0', '에러'], w: '"합계"는 숫자로 못 바꿔서 에러가 나요. 그러면 except 쪽으로 가서 None이 담겨요.' },
+  { id: 's7b', s: 's7', t: 'out', c: ['def _num(v):', '    try:', '        return int(str(v).replace(",", "").strip())', '    except (ValueError, TypeError):', '        return None', '', 'print(_num("2,379"))'], o: ['2379', '2,379', 'None', '에러'], w: '안쪽부터 봐요. 글자로 바꾸고, 쉼표 지우고, 빈칸 지우고, int로 숫자로 바꿔요.' },
+  { id: 's7c', s: 's7', t: 'out', ask: '같은 _num이에요. _num("합계")는?', c: ['def _num(v):', '    try:', '        return int(str(v).replace(",", "").strip())', '    except (ValueError, TypeError):', '        return None', '', 'print(_num("합계"))'], o: ['None', '0', '합계', '에러'], w: 'int("합계")에서 에러가 나면 except로 가서 None을 돌려줘요. 서버는 멈추지 않아요.' },
+  { id: 's7d', s: 's7', t: 'fill', ask: 'requests 도구를 가져와 쓰려면 맨 위에 무엇을 쓸까요?', c: ['___ requests', '', 'r = requests.get(url)'], o: ['import', 'return', 'def', 'from'], w: 'import 이름으로 남이 만든 도구 묶음을 가져와요.' },
+  { id: 's7e', s: 's7', t: 'fill', ask: 'Claude가 쓸 수 있는 도구로 등록하는 표시예요. 빈칸은?', c: ['@mcp.___()', 'def get_cb_status(company):', '    ...'], o: ['tool', 'def', 'import', 'return'], w: '함수 바로 위의 @mcp.tool()이 "이 함수를 Claude 도구로 써라"는 표시예요.' },
+  { id: 's7f', s: 's7', t: 'out', c: ['def tick_size(price):', '    for limit, tick in ((2000, 1), (5000, 5)):', '        if price < limit:', '            return tick', '    return 1000', '', 'print(tick_size(2379))'], o: ['5', '1', '1000', '2000'], w: '2379는 2000보다 작지 않아서 첫 바퀴는 넘어가요. 5000보다는 작으니 둘째 바퀴에서 5를 돌려줘요.' },
+  { id: 's7g', s: 's7', t: 'out', ask: '같은 tick_size예요. tick_size(9000)은?', c: ['def tick_size(price):', '    for limit, tick in ((2000, 1), (5000, 5)):', '        if price < limit:', '            return tick', '    return 1000', '', 'print(tick_size(9000))'], o: ['1000', '5', '1', 'None'], w: '9000은 어느 limit보다도 작지 않아서 for가 그냥 끝나요. 그다음 줄 return 1000으로 가요.' },
+  { id: 's7h', s: 's7', t: 'out', ask: '_num은 숫자가 아니면 None을 돌려줘요. 출력은?', c: ['def _row_nums(tokens, start, stop):', '    out = []', '    for t in tokens[start:]:', '        if t.startswith(stop):', '            break', '        n = _num(t)', '        if n is not None:', '            out.append(n)', '    return out', '', 'tk = ["6회차", "4,600", "원",', '      "2,379", "합계", "100"]', 'print(_row_nums(tk, 1, "합계"))'], o: ['[4600, 2379]', '[2379]', '[4600, 2379, 100]', '[6, 4600, 2379]'], w: 'start가 1이라 "6회차"는 건너뛰어요. "원"은 None이라 안 담기고, "합계"에서 break해서 100은 못 가요. append는 쌓이니 둘 다 남아요.' },
+  { id: 's7i', s: 's7', t: 'out', c: ['v = {"매출액": 200}', 'g = lambda k: v.get(k)', 'print(g("판관비"))'], o: ['None', '에러', '0', '200'], w: 'g는 v.get(k)를 한 줄로 줄인 함수예요. .get()이라 없는 열쇠는 None이에요.' },
+  { id: 's7j', s: 's7', t: 'out', c: ['rev = 200', 'cost = -170', 'gross = rev - abs(cost)', 'print(gross)'], o: ['30', '370', '-30', '170'], w: 'abs는 부호를 떼요. abs(-170)은 170이라 200 - 170 = 30이에요.' },
+  { id: 's7k', s: 's7', t: 'out', c: ['data = {"status": "000",', '        "list": [{"corp": "디모아"}]}', 'print(data["list"][0]["corp"])'], o: ['디모아', '000', "{'corp': '디모아'}", '에러'], w: '바깥부터 차례로 꺼내요. "list" 열쇠 → 0번 칸 → "corp" 열쇠 순서예요.' }
+];
+// 직접 써서 답하는 문제 (k: out = 출력을 쓰기, code = 코드를 쓰기)
+// ans에 맞는 답을 여러 개 넣을 수 있어요. 채점할 때 빈칸과 따옴표 종류는 따지지 않아요.
+const QT = [
+  { id: 's1t1', s: 's1', t: 'type', k: 'code', ask: '상자 price에 2379를 담는 한 줄을 쓰세요.', c: [], ans: ['price = 2379'], w: '상자 이름 = 값 모양이에요. 숫자라서 따옴표는 없어요.', h: '이름을 왼쪽, 값을 오른쪽에 두고 가운데에 = 를 써요.' },
+  { id: 's1t2', s: 's1', t: 'type', k: 'out', c: ['a = "6"', 'b = "회차"', 'print(a + b)'], ans: ['6회차'], w: '글자 + 글자는 그대로 이어 붙여요.' },
+  { id: 's1t3', s: 's1', t: 'type', k: 'out', c: ['n = 6', 'print(f"{n}회차")'], ans: ['6회차'], w: 'f-string이라 {n}이 6으로 바뀌어요.' },
+  { id: 's1t4', s: 's1', t: 'type', k: 'code', ask: '"전환가 2,379원"이 찍히게 빈칸에 들어갈 두 글자를 쓰세요.', c: ['price = 2379', 'print(f"전환가 {price___}원")'], ans: [':,'], w: '{price:,}처럼 콜론과 쉼표를 붙이면 세 자리마다 쉼표가 들어가요.', h: '세 자리마다 쉼표를 넣는 표시예요. 콜론으로 시작해요.' },
+  { id: 's1t5', s: 's1', t: 'type', k: 'out', c: ['x = 10', 'x = x + 5', 'print(x)'], ans: ['15'], w: '오른쪽(x + 5 = 15)을 먼저 계산해서 다시 x에 담아요.', h: '= 의 오른쪽을 먼저 계산해요.' },
+  { id: 's1t6', s: 's1', t: 'type', k: 'out', c: ['print(str(46) + "억")'], ans: ['46억'], w: 'str(46)이 숫자를 글자 "46"으로 바꿔서 "억"과 이어 붙일 수 있어요.' },
+  { id: 's1t7', s: 's1', t: 'type', k: 'out', c: ['print(int("46") + 4)'], ans: ['50'], w: 'int("46")이 글자를 숫자 46으로 바꿔서 4를 더할 수 있어요.' },
+
+  { id: 's2t1', s: 's2', t: 'type', k: 'code', ask: 'to_eok 함수의 첫 줄(def 줄)을 쓰세요. 받는 값 이름은 won이에요.', c: [], ans: ['def to_eok(won):'], w: 'def 이름(받는 값): 모양이에요. 끝의 콜론을 잊지 마세요.', h: 'def로 시작해서 콜론(:)으로 끝나요.' },
+  { id: 's2t2', s: 's2', t: 'type', k: 'code', ask: '빈칸에 들어갈 단어를 쓰세요. 함수가 값을 돌려줘야 해요.', c: ['def eok_text(n):', '    ___ f"{n}억"'], ans: ['return'], w: 'return 뒤에 쓴 값이 함수를 부른 곳으로 돌아가요.' },
+  { id: 's2t3', s: 's2', t: 'type', k: 'out', c: ['def add(a, b):', '    return a + b', '', 'print(add(46, 4))'], ans: ['50'], w: 'a에 46, b에 4가 들어가서 50을 돌려줘요.' },
+  { id: 's2t4', s: 's2', t: 'type', k: 'out', c: ['def f():', '    return "끝"', '    return "여기"', '', 'print(f())'], ans: ['끝'], w: '첫 return에서 함수가 끝나요. 두 번째 return까지 가지 않아요.' },
+  { id: 's2t5', s: 's2', t: 'type', k: 'out', c: ['def plus_one(n):', '    n = n + 1', '', 'print(plus_one(5))'], ans: ['None'], w: '계산은 했지만 return이 없어요. return이 없는 함수는 None을 돌려줘요.', h: '이 함수에 return이 있나요?' },
+  { id: 's2t6', s: 's2', t: 'type', k: 'code', ask: 'def, if, for 줄 끝에 꼭 있어야 하는 기호 하나를 쓰세요.', c: [], ans: [':'], w: '콜론(:)이에요. 빠지면 에러가 나요.' },
+
+  { id: 's3t1', s: 's3', t: 'type', k: 'out', c: ['b = 0', 'print("없음" if b == 0 else "있음")'], ans: ['없음'], w: 'b == 0이 참이라 앞쪽 "없음"이 골라져요.' },
+  { id: 's3t2', s: 's3', t: 'type', k: 'code', ask: 'price에 값이 없는지(None인지) 묻는 if 줄을 쓰세요.', c: [], ans: ['if price is None:'], w: 'is None으로 물어요. None은 첫 글자가 대문자이고, 줄 끝에 콜론이 있어요.', h: 'if 상자 is None: 모양이에요.' },
+  { id: 's3t3', s: 's3', t: 'type', k: 'out', c: ['x = None', 'print(x is None)'], ans: ['True'], w: 'x에 None이 들어 있으니 "None인가요?"의 답은 True예요.' },
+  { id: 's3t4', s: 's3', t: 'type', k: 'out', c: ['a = 30', 'b = 0', 'r = a / b if b else None', 'print(r)'], ans: ['None'], w: 'b가 0이라 거짓이에요. 그래서 else 쪽 None이 담겨요.' },
+  { id: 's3t5', s: 's3', t: 'type', k: 'out', c: ['code = "078860"', 'if code not in ("005930", "000660"):', '    print("다른 종목")', 'else:', '    print("대형주")'], ans: ['다른 종목'], w: '"078860"은 묶음 안에 없어요. not in이 참이라 "다른 종목"이에요.' },
+  { id: 's3t6', s: 's3', t: 'type', k: 'code', ask: '"값이 있으면"이 되게 빈칸에 두 단어를 쓰세요.', c: ['if price ___ None:', '    print(price)'], ans: ['is not'], w: 'is not None이 "값이 있다"는 뜻이에요.' },
+
+  { id: 's4t1', s: 's4', t: 'type', k: 'out', c: ['nums = []', 'for n in [1, 2, 3]:', '    nums.append(n * 10)', 'print(nums)'], ans: ['[10, 20, 30]'], w: '바퀴마다 n * 10을 쌓아요. 세 개가 다 남아요.' },
+  { id: 's4t2', s: 's4', t: 'type', k: 'out', c: ['total = 0', 'for n in [5, 6, 7]:', '    total = total + n', 'print(total)'], ans: ['18'], w: '0 → 5 → 11 → 18 순서로 쌓여요.', h: '한 바퀴씩 total이 얼마가 되는지 적어 보세요.' },
+  { id: 's4t3', s: 's4', t: 'type', k: 'code', ask: 'names 리스트 끝에 "IOK"를 더하는 한 줄을 쓰세요.', c: ['names = ["디모아", "MSDI"]'], ans: ['names.append("IOK")'], w: '리스트.append(값) 모양이에요. 글자라서 따옴표로 감싸요.' },
+  { id: 's4t4', s: 's4', t: 'type', k: 'out', c: ['count = 0', 'for n in [10, 200, 30, 400]:', '    if n > 100:', '        count = count + 1', 'print(count)'], ans: ['2'], w: '100보다 큰 건 200과 400 두 개예요.' },
+  { id: 's4t5', s: 's4', t: 'type', k: 'out', ask: 'break 뒤에 n에는 무엇이 남아 있을까요? 직접 써 보세요.', c: ['for n in [3, 6, 9]:', '    if n == 6:', '        break', 'print(n)'], ans: ['6'], w: 'n이 6일 때 break로 나왔어요. 상자 n에는 마지막 값 6이 그대로 남아요.', h: 'break는 for를 그 자리에서 멈춰요. 그때 n은 얼마였을까요?' },
+  { id: 's4t6', s: 's4', t: 'type', k: 'out', c: ['names = ["디모아", "MSDI", "IOK"]', 'print(len(names))'], ans: ['3'], w: 'len은 개수를 세요.' },
+
+  { id: 's5t1', s: 's5', t: 'type', k: 'out', c: ['names = ["디모아", "MSDI", "IOK"]', 'print(names[0])'], ans: ['디모아'], w: '[0]이 맨 앞이에요.' },
+  { id: 's5t2', s: 's5', t: 'type', k: 'code', ask: '딕셔너리 cb에서 "amount" 값을 꺼내는 코드를 쓰세요.', c: ['cb = {"name": "디모아", "amount": 46}'], ans: ['cb["amount"]', 'print(cb["amount"])'], w: '열쇠는 글자라 따옴표로 감싸요: cb["amount"]', h: '대괄호 안에 열쇠를 넣어요. 열쇠는 글자예요.' },
+  { id: 's5t3', s: 's5', t: 'type', k: 'code', ask: '없으면 에러 대신 None을 주는 방법으로 cb에서 "price"를 꺼내세요.', c: [], ans: ['cb.get("price")', 'print(cb.get("price"))'], w: '.get("열쇠")를 쓰면 없을 때 None이 와요.' },
+  { id: 's5t4', s: 's5', t: 'type', k: 'out', c: ['nums = [10, 20, 30, 40]', 'print(nums[-2])'], ans: ['30'], w: '뒤에서 두 번째예요. [-1]이 40, [-2]가 30이에요.' },
+  { id: 's5t5', s: 's5', t: 'type', k: 'out', c: ['nums = [10, 20, 30, 40]', 'print(nums[1:3])'], ans: ['[20, 30]'], w: '[1:3]은 1번부터 3번 앞까지예요. 3번은 안 들어가요.', h: '[시작:끝]에서 끝 번호는 포함하지 않아요.' },
+  { id: 's5t6', s: 's5', t: 'type', k: 'out', c: ['cb = {"n": 6, "amt": 46}', 'cb["amt"] = 31', 'print(cb["amt"])'], ans: ['31'], w: '같은 열쇠에 새 값을 담으면 옛 값이 바뀌어요.' },
+
+  { id: 's6t1', s: 's6', t: 'type', k: 'code', ask: 's에서 쉼표를 지우고 결과를 s에 다시 담는 한 줄을 쓰세요.', c: ['s = "2,379"'], ans: ['s = s.replace(",", "")'], w: 's = s.replace(",", "") 모양이에요. 다시 담지 않으면 s는 그대로예요.', h: '왼쪽에 s =, 오른쪽에 s.replace(찾을 것, 바꿀 것)을 써요.' },
+  { id: 's6t2', s: 's6', t: 'type', k: 'out', c: ['s = " 46억 "', 's = s.strip()', 'print(f"[{s}]")'], ans: ['[46억]'], w: 'strip이 앞뒤 빈칸을 지웠고 다시 담았어요.' },
+  { id: 's6t3', s: 's6', t: 'type', k: 'out', c: ['t = "합계 100"', 'print(t.startswith("소계"))'], ans: ['False'], w: '"합계"로 시작하니 "소계"로 시작하나요?의 답은 False예요.' },
+  { id: 's6t4', s: 's6', t: 'type', k: 'out', c: ['name, price = ("MSDI", 3100)', 'print(price)'], ans: ['3100'], w: '두 칸이 순서대로 name과 price에 풀려 담겨요.' },
+  { id: 's6t5', s: 's6', t: 'type', k: 'out', c: ['s = "1,234,567"', 's = s.replace(",", "")', 'print(int(s) + 3)'], ans: ['1234570'], w: '쉼표를 모두 지우면 1234567이고, 3을 더하면 1234570이에요.' },
+  { id: 's6t6', s: 's6', t: 'type', k: 'code', ask: 'name에서 "(주)"를 지우고 name에 다시 담는 한 줄을 쓰세요.', c: ['name = "(주)디모아"'], ans: ['name = name.replace("(주)", "")'], w: 'name = name.replace("(주)", "") 모양이에요.' },
+
+  { id: 's7t1', s: 's7', t: 'type', k: 'code', ask: '맨 위에서 requests 도구를 가져오는 한 줄을 쓰세요.', c: [], ans: ['import requests'], w: 'import 이름 모양이에요.' },
+  { id: 's7t2', s: 's7', t: 'type', k: 'out', c: ['def _num(v):', '    try:', '        return int(str(v).replace(",", "").strip())', '    except (ValueError, TypeError):', '        return None', '', 'print(_num(" 46 "))'], ans: ['46'], w: 'strip이 앞뒤 빈칸을 지워서 int("46")이 돼요.' },
+  { id: 's7t3', s: 's7', t: 'type', k: 'out', c: ['try:', '    n = int("4,600")', 'except:', '    n = -1', 'print(n)'], ans: ['-1'], w: '쉼표가 있는 "4,600"은 int로 바로 못 바꿔서 에러가 나요. 그래서 except 쪽 -1이에요.', h: 'int()는 쉼표가 섞인 글자를 숫자로 바꿀 수 있을까요?' },
+  { id: 's7t4', s: 's7', t: 'type', k: 'out', c: ['print(abs(-2379))'], ans: ['2379'], w: 'abs는 부호를 떼요.' },
+  { id: 's7t5', s: 's7', t: 'type', k: 'out', c: ['eok = lambda n: round(n / 1e8, 1)', 'print(eok(4600000000))'], ans: ['46.0'], w: '1e8은 1억이에요. 46억 / 1억 = 46.0이에요.', h: '1e8은 1 뒤에 0이 8개, 즉 1억이에요.' },
+  { id: 's7t6', s: 's7', t: 'type', k: 'code', ask: '함수를 Claude 도구로 등록하는 표시 한 줄을 쓰세요.', c: ['', 'def get_cb_status(company):'], ans: ['@mcp.tool()'], w: '@mcp.tool()이에요. 함수 바로 위에 써요.' }
+];
+
+// 단계별 기본 힌트 (문제에 따로 힌트가 없을 때)
+const SH = {
+  s1: '상자에는 마지막에 담은 값만 남아요. 따옴표가 있으면 글자, 없으면 숫자예요.',
+  s2: 'return을 만나면 함수는 바로 끝나요. return이 어느 칸에 있는지 먼저 보세요.',
+  s3: 'if, else 줄 끝의 콜론과 한 칸 들여쓰기를 확인해요. 0과 None은 달라요.',
+  s4: '한 바퀴씩 손으로 따라가 보세요. append는 쌓이고, break는 멈추고, continue는 건너뛰어요.',
+  s5: '번호는 0부터, [-1]은 맨 끝이에요. 딕셔너리 열쇠는 따옴표로 감싸요.',
+  s6: 'replace, strip은 새 글자를 돌려줄 뿐이에요. 다시 담았는지 보세요.',
+  s7: '안쪽 괄호부터 차례로 계산해요. 에러가 나면 except로 가요.'
+};
+const H = {
+  s1d: '{n}은 n 상자의 값, {amt}는 amt 상자의 값으로 바뀌어요.',
+  s1h: '나누기(/) 결과에는 항상 소수점이 붙어요.',
+  s2c: 'return을 만나면 그 아래 줄은 실행될까요?',
+  s2d: 'show 안에 return이 있나요? 없으면 무엇을 돌려줄까요?',
+  s2f: 'return이 for 안쪽에 있어요. 첫 바퀴에서 무슨 일이 생길까요?',
+  s2g: 'return이 for 안쪽에 있어요. 첫 바퀴에서 무슨 일이 생길까요?',
+  s3c: '0은 None일까요? 0은 "값이 0", None은 "값이 없음"이에요.',
+  s3f: '"A if 조건 else B"에서 denom이 0이 아니면 A를 계산해요.',
+  s3h: 'and는 양쪽이 모두 참이어야 참이에요.',
+  s4c: 'print가 if보다 먼저 있어요. 디모아를 찍은 뒤에 break해요.',
+  s4f: '"다음"은 if 밖이라 매 바퀴 찍혀요. "큼"은 10보다 클 때만요.',
+  s5c: '[:2]는 앞에서 2개예요.',
+  s6b: 'replace 결과를 s에 다시 담았나요?',
+  s6h: '둘째 줄 왼쪽 상자 이름을 잘 보세요.',
+  s7h: '한 바퀴씩 보세요. "6회차"는 start 1이라 빠지고, "합계"에서 멈춰요.',
+  s7f: '2379 < 2000은 거짓, 2379 < 5000은 참이에요.'
+};
+
+// ===== 날마다 새로 만드는 문제 =====
+function hashStr(s) { let h = 2166136261 >>> 0; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
+function mkRng(seed) {
+  let a = hashStr(seed);
+  const f = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  f.int = (x, y) => x + Math.floor(f() * (y - x + 1));
+  f.pick = arr => arr[Math.floor(f() * arr.length)];
+  f.shuf = arr => { arr = arr.slice(); for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(f() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+  f.bool = () => f() < 0.5;
+  return f;
+}
+const comma = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const L = a => '[' + a.join(', ') + ']';
+const LS = a => '[' + a.map(x => "'" + x + "'").join(', ') + ']';
+const LD = a => '[' + a.map(x => '"' + x + '"').join(', ') + ']';
+function opts4(c, ds) {
+  const out = [String(c)];
+  for (const d of ds.concat(['에러', 'None', '0'])) { const s = String(d); if (s !== '' && !out.includes(s) && out.length < 4) out.push(s); }
+  return out;
+}
+const NM = ['디모아', 'MSDI', '유클리드', '스퀘어텍', 'IOK', '이렉스'];
+const NUMC = ['def _num(v):', '    try:', '        return int(str(v).replace(",", "").strip())', '    except (ValueError, TypeError):', '        return None'];
+const TICKC = ['def tick_size(price):', '    table = ((2000, 1), (5000, 5),', '             (20000, 10), (50000, 50),', '             (200000, 100), (500000, 500))', '    for limit, tick in table:', '        if price < limit:', '            return tick', '    return 1000'];
+const tick = p => { for (const [l, t] of [[2000, 1], [5000, 5], [20000, 10], [50000, 50], [200000, 100], [500000, 500]]) if (p < l) return t; return 1000; };
+const PCTC = ['def _pct(a, b):', '    if a is not None and b not in (None, 0):', '        return round(a / b * 100, 1)', '    return None'];
+const ROWC = ['def _row_nums(tokens, start, stop):', '    out = []', '    for t in tokens[start:]:', '        if t.startswith(stop):', '            break', '        n = _num(t)', '        if n is not None:', '            out.append(n)', '    return out'];
+const sum = a => a.reduce((x, y) => x + y, 0);
+
+const GEN = [
+  // s1
+  { id: 'g1a', s: 's1', make: r => { const x = r.int(1000, 4000); let y = r.int(1000, 4000); if (y === x) y += 7; return { t: 'out', c: ['price = ' + x, 'price = ' + y, 'print(price)'], o: opts4(y, [x, x + '\n' + y, '에러']), w: '같은 상자에 새 값을 담으면 옛 값(' + x + ')은 사라지고 마지막 값만 남아요.', h: '같은 상자에 두 번 담았어요. 어느 값이 남을까요?' }; } },
+  { id: 'g1b', s: 's1', make: r => { const n = r.int(2, 9), a = r.int(10, 99); return { t: 'type', k: 'out', c: ['n = ' + n, 'amt = ' + a, 'print(f"{n}회차 {amt}억")'], ans: [n + '회차 ' + a + '억'], w: '중괄호 안의 상자가 값으로 바뀌어요. 나머지 글자는 그대로예요.', h: '{n}은 n 상자의 값, {amt}는 amt 상자의 값으로 바뀌어요.' }; } },
+  { id: 'g1c', s: 's1', make: r => { const p = r.int(1001, 98765); return { t: 'type', k: 'out', c: ['price = ' + p, 'print(f"전환가 {price:,}원")'], ans: ['전환가 ' + comma(p) + '원'], w: '{price:,}는 세 자리마다 쉼표를 넣어요: ' + comma(p), h: '뒤에서부터 세 자리씩 끊어서 쉼표를 넣어요.' }; } },
+  { id: 'g1d', s: 's1', make: r => { const a = r.int(1, 9), b = r.int(1, 9); return { t: 'type', k: 'out', c: ['a = "' + a + '"', 'b = "' + b + '"', 'print(a + b)'], ans: ['' + a + b], w: '따옴표 안의 숫자는 글자예요. 글자 + 글자는 이어 붙여서 ' + a + b + '가 돼요. 더하기가 아니에요.', h: '따옴표가 있으면 숫자가 아니라 글자예요.' }; } },
+  { id: 'g1e', s: 's1', make: r => { const a = r.int(10, 60), b = r.int(2, 9); return { t: 'out', c: ['a = ' + a, 'b = ' + b, 'print(a + b)'], o: opts4(a + b, ['' + a + b, '에러', a * b]), w: '따옴표가 없으니 진짜 숫자예요. ' + a + ' + ' + b + ' = ' + (a + b), h: '따옴표가 있나요, 없나요?' }; } },
+  { id: 'g1f', s: 's1', make: r => { const k = r.int(2, 30), y = r.pick([2, 4, 5, 10]); return { t: 'type', k: 'out', c: ['x = ' + k * y + ' / ' + y, 'print(x)'], ans: [k + '.0'], w: '/ 로 나누면 딱 떨어져도 소수점이 붙어요: ' + k + '.0', h: '나누기(/) 결과에는 항상 .0 같은 소수점이 붙어요.' }; } },
+  // s2
+  { id: 'g2a', s: 's2', make: r => { const k = r.int(2, 99); return { t: 'type', k: 'out', c: ['def to_eok(won):', '    return won / 100000000', '', 'print(to_eok(' + k * 100000000 + '))'], ans: [k + '.0'], w: k + '억을 1억으로 나누면 ' + k + '.0이에요. 나누기라 .0이 붙어요.', h: '0의 개수를 세어 보세요. 1억은 0이 8개예요.' }; } },
+  { id: 'g2b', s: 's2', make: r => { const n = [r.int(1, 20), r.int(1, 20), r.int(1, 20)]; return { t: 'out', c: ['def total(nums):', '    s = 0', '    for n in nums:', '        s = s + n', '        return s', '', 'print(total(' + L(n) + '))'], o: opts4(n[0], [sum(n), n[2], 0]), w: 'return이 for 안쪽이라 첫 바퀴(s = ' + n[0] + ')에서 바로 돌려주고 끝나요.', h: 'return이 for 안쪽 칸에 있어요. 몇 바퀴를 돌까요?' }; } },
+  { id: 'g2c', s: 's2', make: r => { const n = [r.int(1, 20), r.int(1, 20), r.int(1, 20)]; return { t: 'type', k: 'out', c: ['def total(nums):', '    s = 0', '    for n in nums:', '        s = s + n', '    return s', '', 'print(total(' + L(n) + '))'], ans: ['' + sum(n)], w: 'return이 for와 같은 칸이라 다 더한 뒤 돌려줘요: ' + n.join(' + ') + ' = ' + sum(n), h: 'return이 for와 같은 칸이에요. 다 돈 다음에 돌려줘요.' }; } },
+  { id: 'g2d', s: 's2', make: r => { const x = r.int(10, 99), y = r.int(1, 99); return { t: 'type', k: 'out', c: ['def add(a, b):', '    return a + b', '', 'print(add(' + x + ', ' + y + '))'], ans: ['' + (x + y)], w: 'a에 ' + x + ', b에 ' + y + '가 들어가서 더한 값을 돌려줘요.', h: '괄호 안 값이 순서대로 a와 b에 들어가요.' }; } },
+  { id: 'g2e', s: 's2', make: r => { const T = r.pick([50, 100]); let x = r.int(1, 200); if (x === T) x++; const big = x > T; return { t: 'type', k: 'out', c: ['def size(n):', '    if n > ' + T + ':', '        return "큼"', '    return "작음"', '', 'print(size(' + x + '))'], ans: [big ? '큼' : '작음'], w: x + ' > ' + T + '는 ' + (big ? '참이라 return "큼"에서 끝나요.' : '거짓이라 if를 건너뛰고 return "작음"으로 가요.'), h: 'if가 참이면 거기서 return하고 끝나요.' }; } },
+  { id: 'g2f', s: 's2', make: r => { const small = r.bool(); const won = small ? r.int(1, 9) * 10000000 : r.int(2, 99) * 100000000; const a = small ? '만' : '억'; return { t: 'out', c: ['def unit(won):', '    if won < 100000000:', '        return "만"', '    return "억"', '', 'print(unit(' + won + '))'], o: opts4(a, [small ? '억' : '만', '만\n억', 'None']), w: won + '은 1억(100000000)보다 ' + (small ? '작아서 "만"이에요.' : '작지 않아서 "억"이에요.'), h: '0의 개수를 세어 1억(0이 8개)과 비교해 보세요.' }; } },
+  // s3
+  { id: 'g3a', s: 's3', make: r => { const a = r.int(10, 300); const big = a >= 100; return { t: 'out', c: ['amt = ' + a, 'if amt >= 100:', '    print("대형")', 'else:', '    print("소형")'], o: opts4(big ? '대형' : '소형', [big ? '소형' : '대형', '대형\n소형', a]), w: a + ' >= 100은 ' + (big ? '참이라 "대형"이에요.' : '거짓이라 else 쪽 "소형"이에요.') }; } },
+  { id: 'g3b', s: 's3', make: r => { const b = r.pick([100, 200, 400, 500]), zero = r() < 0.3, k = r.int(1, 40), a = k * b / 100; return { t: 'type', k: 'out', c: PCTC.concat(['', 'print(_pct(' + a + ', ' + (zero ? 0 : b) + '))']), ans: [zero ? 'None' : k + '.0'], w: zero ? 'b가 0이라 조건이 거짓이에요. 그래서 None을 돌려줘요.' : a + ' / ' + b + ' * 100 = ' + k + '.0이에요. round(…, 1)이라 .0이 붙어요.', h: '먼저 b가 None이나 0인지 보세요. 아니면 a / b * 100을 계산해요.' }; } },
+  { id: 'g3c', s: 's3', make: r => { let x = r.int(-50, 50); if (x === 0) x = 7; return { t: 'type', k: 'out', c: ['x = ' + x, 'r = "오름" if x > 0 else "내림"', 'print(r)'], ans: [x > 0 ? '오름' : '내림'], w: x + ' > 0은 ' + (x > 0 ? '참이라 "오름"이에요.' : '거짓이라 "내림"이에요.'), h: '조건이 참이면 if 앞의 값, 거짓이면 else 뒤의 값이에요.' }; } },
+  { id: 'g3d', s: 's3', make: r => { const p = r.pick(['0', 'None', '2379']); const none = p === 'None'; return { t: 'out', c: ['price = ' + p, 'if price is None:', '    print("없음")', 'else:', '    print("있음")'], o: opts4(none ? '없음' : '있음', [none ? '있음' : '없음', p, '에러']), w: none ? 'price에 None이 들어 있어서 "없음"이에요.' : p === '0' ? '0은 None이 아니에요. 값이 0일 뿐이라 "있음"이에요.' : '2379는 None이 아니라 "있음"이에요.', h: '0과 None은 달라요. None만 "없음"이에요.' }; } },
+  { id: 'g3e', s: 's3', make: r => { const a = r.int(1, 20), b = r.int(1, 20); const ok = a > 10 && b > 10; return { t: 'type', k: 'out', c: ['a = ' + a, 'b = ' + b, 'if a > 10 and b > 10:', '    print("둘 다")', 'else:', '    print("아님")'], ans: [ok ? '둘 다' : '아님'], w: 'and는 양쪽이 모두 참이어야 해요. a > 10은 ' + (a > 10 ? '참' : '거짓') + ', b > 10은 ' + (b > 10 ? '참' : '거짓') + '이에요.', h: 'and는 둘 다 참이어야 참이에요.' }; } },
+  { id: 'g3f', s: 's3', make: r => { const c = r.pick(['005930', '000660', '078860', '016670']); const out = ['005930', '000660'].includes(c) ? '대형주' : '소형주'; return { t: 'out', c: ['code = "' + c + '"', 'if code not in ("005930", "000660"):', '    print("소형주")', 'else:', '    print("대형주")'], o: opts4(out, [out === '대형주' ? '소형주' : '대형주', c, '에러']), w: out === '소형주' ? c + '는 묶음 안에 없어서 not in이 참이에요.' : c + '는 묶음 안에 있어서 not in이 거짓이에요. 그래서 else 쪽이에요.', h: 'not in은 "안에 없으면 참"이에요.' }; } },
+  // s4
+  { id: 'g4a', s: 's4', make: r => { const n = r.shuf([5, 15, 25, 35, 45, 55, 65, 75, 85, 95]).slice(0, 4), T = r.pick([30, 50, 70]); return { t: 'type', k: 'out', c: ['out = []', 'for n in ' + L(n) + ':', '    if n > ' + T + ':', '        out.append(n)', 'print(out)'], ans: [L(n.filter(x => x > T))], w: T + '보다 큰 것만 차례로 쌓여요. 쌓인 건 사라지지 않아요.', h: '한 바퀴씩 n이 ' + T + '보다 큰지 보고, 크면 쌓아요. 대괄호까지 써 주세요.' }; } },
+  { id: 'g4b', s: 's4', make: r => { const ns = r.shuf(NM).slice(0, 4), k = r.int(0, 3); const lines = a => a.concat(['끝']).join('\n'); return { t: 'out', c: ['names = ' + LD(ns), 'for n in names:', '    print(n)', '    if n == "' + ns[k] + '":', '        break', 'print("끝")'], o: opts4(lines(ns.slice(0, k + 1)), [lines(ns.slice(0, k)), lines(ns), ns.slice(0, k + 1).join('\n')]), w: 'print가 if보다 먼저라 ' + ns[k] + '까지 찍힌 뒤 break해요. "끝"은 for 밖이라 찍혀요.', h: '줄 순서를 보세요. print가 먼저, break가 나중이에요.' }; } },
+  { id: 'g4c', s: 's4', make: r => { const v = r.int(1, 5), all = [1, 2, 3, 4, 5]; return { t: 'out', c: ['for n in [1, 2, 3, 4, 5]:', '    if n == ' + v + ':', '        continue', '    print(n)'], o: opts4(all.filter(x => x !== v).join('\n'), [all.filter(x => x < v).join('\n'), all.join('\n'), '' + v]), w: 'continue는 그 바퀴만 건너뛰고 다음 바퀴로 가요. 그래서 ' + v + '만 빠져요.', h: 'continue는 멈추는 게 아니라 이번 바퀴만 건너뛰어요.' }; } },
+  { id: 'g4d', s: 's4', cnt: true, make: r => { const len = r.int(3, 4), n = Array.from({ length: len }, () => r.int(1, 99)), T = r.pick([10, 30, 50]); const big = n.filter(x => x > T).length, c = len + big; return { t: 'out', ask: 'print가 모두 몇 번 찍힐까요?', c: ['for n in ' + L(n) + ':', '    if n > ' + T + ':', '        print("큼")', '    print("다음")'], o: opts4(c + '번', [len + '번', (big || len + 2) + '번', len * 2 + '번', c + 1 + '번']), w: '"다음"은 매 바퀴(' + len + '번), "큼"은 ' + T + '보다 클 때만(' + big + '번) 찍혀요. 합해서 ' + c + '번이에요.', h: '들여쓰기를 보세요. "다음"은 if 밖, "큼"은 if 안이에요.' }; } },
+  { id: 'g4e', s: 's4', make: r => { const ns = r.shuf(NM), m = r.int(1, 3), k = r.int(1, 2); return { t: 'type', k: 'out', c: ['names = ' + LD(ns.slice(0, m))].concat(ns.slice(m, m + k).map(x => 'names.append("' + x + '")'), ['print(f"종목 {len(names)}개")']), ans: ['종목 ' + (m + k) + '개'], w: '처음 ' + m + '개에 append로 ' + k + '개가 쌓여 ' + (m + k) + '개예요.', h: 'append할 때마다 하나씩 늘어요.' }; } },
+  { id: 'g4f', s: 's4', make: r => { const n = [r.int(1, 50), r.int(1, 50), r.int(1, 50)]; return { t: 'type', k: 'out', c: ['total = 0', 'for n in ' + L(n) + ':', '    total = total + n', 'print(total)'], ans: ['' + sum(n)], w: '바퀴마다 더해서 쌓여요: ' + n.join(' + ') + ' = ' + sum(n), h: '한 바퀴씩 total이 얼마가 되는지 적어 보세요.' }; } },
+  // s5
+  { id: 'g5a', s: 's5', make: r => { const ns = r.shuf(NM).slice(0, 4), i = r.pick([0, 1, 2, 3, -1, -2]); return { t: 'type', k: 'out', c: ['names = ' + LD(ns), 'print(names[' + i + '])'], ans: [ns[(i + 4) % 4]], w: i >= 0 ? '번호는 0부터 세요. [' + i + ']는 ' + (i + 1) + '번째예요.' : '[' + i + ']는 뒤에서 ' + (-i) + '번째예요.', h: '번호는 0부터, 음수는 뒤에서부터 세요.' }; } },
+  { id: 'g5b', s: 's5', make: r => { const ns = r.shuf(NM).slice(0, 4), k = r.int(1, 3), front = r.bool(); const res = front ? ns.slice(0, k) : ns.slice(k), oth = front ? ns.slice(k) : ns.slice(0, k); return { t: 'out', c: ['names = ' + LD(ns), 'print(names[' + (front ? ':' + k : k + ':') + '])'], o: opts4(LS(res), [LS(oth), LS(ns), "'" + ns[k] + "'", LS(front ? ns.slice(0, k + 1) : ns.slice(k + 1))]), w: front ? '[:' + k + ']는 앞에서 ' + k + '개예요.' : '[' + k + ':]는 ' + k + '번부터 끝까지예요. 앞의 ' + k + '개가 빠져요.', h: '[:n]은 앞에서 n개, [n:]은 n번부터 끝까지예요.' }; } },
+  { id: 'g5c', s: 's5', make: r => { const N = r.pick(NM), A = r.int(10, 99), key = r.pick(['name', 'amount']); return { t: 'type', k: 'out', c: ['cb = {"name": "' + N + '", "amount": ' + A + '}', 'print(cb["' + key + '"])'], ans: [key === 'name' ? N : '' + A], w: '"' + key + '" 열쇠의 값을 꺼내요.', h: '콜론 왼쪽이 열쇠, 오른쪽이 값이에요.' }; } },
+  { id: 'g5d', s: 's5', make: r => { const a = r.int(10, 99), b = r.int(10, 99); return { t: 'type', k: 'out', c: ['cbs = [{"n": 5, "amt": ' + a + '},', '       {"n": 6, "amt": ' + b + '}]', 'total = 0', 'for cb in cbs:', '    total = total + cb["amt"]', 'print(total)'], ans: ['' + (a + b)], w: '두 바퀴를 돌며 amt를 더해요: ' + a + ' + ' + b + ' = ' + (a + b), h: '바퀴마다 cb는 딕셔너리 하나예요. cb["amt"]를 더해요.' }; } },
+  { id: 'g5e', s: 's5', make: r => { const N = r.pick(NM), A = r.int(10, 99), g = r.bool(); return { t: 'out', c: ['cb = {"name": "' + N + '", "amount": ' + A + '}', g ? 'print(cb.get("price"))' : 'print(cb["price"])'], o: opts4(g ? 'None' : '에러', [g ? '에러' : 'None', '0', 'price']), w: g ? '.get()은 없는 열쇠면 None을 줘요.' : '없는 열쇠를 대괄호로 꺼내면 에러가 나요.', h: '"price" 열쇠가 있나요? 대괄호와 .get()은 없을 때 다르게 행동해요.' }; } },
+  { id: 'g5f', s: 's5', make: r => { const n = Array.from({ length: r.int(3, 6) }, () => r.int(1, 99)); return { t: 'type', k: 'out', c: ['nums = ' + L(n), 'print(len(nums))'], ans: ['' + n.length], w: 'len은 개수를 세요. ' + n.length + '개예요.', h: '쉼표로 나뉜 칸이 몇 개인지 세요.' }; } },
+  // s6
+  { id: 'g6a', s: 's6', make: r => { const p = r.int(1001, 99999), k = r.int(1, 9); return { t: 'type', k: 'out', c: ['s = "' + comma(p) + '"', 's = s.replace(",", "")', 'print(int(s) + ' + k + ')'], ans: ['' + (p + k)], w: '쉼표를 지우면 ' + p + ', 숫자로 바꿔 ' + k + '를 더하면 ' + (p + k) + '예요.', h: '쉼표를 지우고, 숫자로 바꾼 다음 더해요.' }; } },
+  { id: 'g6b', s: 's6', make: r => { const p = r.int(1001, 99999), re = r.bool(); return { t: 'type', k: 'out', c: ['s = "' + comma(p) + '"', re ? 's = s.replace(",", "")' : 's.replace(",", "")', 'print(s)'], ans: [re ? '' + p : comma(p)], w: re ? '결과를 s에 다시 담아서 쉼표가 사라졌어요.' : 'replace 결과를 다시 담지 않아서 s는 그대로예요.', h: '둘째 줄 왼쪽에 s = 가 있나요?' }; } },
+  { id: 'g6c', s: 's6', make: r => { const N = r.pick(NM); return { t: 'type', k: 'out', c: ['name = " (주)' + N + ' "', 'name = name.strip().replace("(주)", "")', 'print(name)'], ans: [N], w: 'strip으로 빈칸을, replace로 (주)를 지웠어요.', h: '앞에서부터 차례로: strip 다음 replace예요.' }; } },
+  { id: 'g6d', s: 's6', make: r => { const t = r.pick(['6회차', '합계 100', '소계 99', '5회차']), p = r.pick(['6', '합계', '소계', '5']); const y = t.startsWith(p); return { t: 'out', c: ['t = "' + t + '"', 'print(t.startswith("' + p + '"))'], o: opts4(y ? 'True' : 'False', [y ? 'False' : 'True', t, '에러']), w: '"' + t + '"는 "' + p + '"로 ' + (y ? '시작해서 True예요.' : '시작하지 않아서 False예요.'), h: '글자의 맨 앞만 보세요.' }; } },
+  { id: 'g6e', s: 's6', make: r => { const N = r.pick(NM), n = r.int(2, 9), p = r.int(1000, 9999); return { t: 'type', k: 'out', c: ['row = ("' + N + '", ' + n + ', ' + p + ')', 'name, n, price = row', 'print(f"{name} {n}회차")'], ans: [N + ' ' + n + '회차'], w: '세 칸이 순서대로 name, n, price에 풀려 담겨요.', h: '왼쪽 상자 순서와 튜플 칸 순서가 같아요.' }; } },
+  { id: 'g6f', s: 's6', make: r => { const N = r.pick(NM); return { t: 'out', ask: '오타가 하나 있어요. 출력은?', c: ['name = " ' + N + ' "', 'nmae = name.strip()', 'print(f"[{name}]")'], o: opts4('[ ' + N + ' ]', ['[' + N + ']', '에러', '[nmae]']), w: '오타로 nmae라는 새 상자가 생겼어요. name은 그대로라 빈칸이 남아요.', h: '둘째 줄 왼쪽 상자 이름을 한 글자씩 보세요.' }; } },
+  // s7
+  { id: 'g7a', s: 's7', make: r => { const p = r.int(1001, 99999), q = r.int(10, 99); const v = r.pick([comma(p), '합계', '-', ' ' + q + ' ', '원']); const num = v === comma(p) ? '' + p : v === ' ' + q + ' ' ? '' + q : 'None'; return { t: 'type', k: 'out', c: NUMC.concat(['', 'print(_num("' + v + '"))']), ans: [num], w: num === 'None' ? '"' + v + '"는 숫자로 못 바꿔서 except로 가고 None을 돌려줘요.' : '쉼표와 빈칸을 지우고 int로 바꿔서 ' + num + '이에요.', h: '안쪽부터: 글자로 → 쉼표 지우기 → 빈칸 지우기 → int. 에러면 None이에요.' }; } },
+  { id: 'g7b', s: 's7', make: r => { const p = r.pick([r.int(500, 1999), r.int(2000, 4999), r.int(5000, 19999), r.int(20000, 49999), r.int(50000, 199999), r.int(200000, 600000)]); return { t: 'type', k: 'out', c: TICKC.concat(['', 'print(tick_size(' + p + '))']), ans: ['' + tick(p)], w: p + '보다 처음으로 큰 limit을 찾으면 호가단위는 ' + tick(p) + '예요.', h: '표를 위에서부터 보며 price < limit이 처음 참이 되는 곳을 찾아요.' }; } },
+  { id: 'g7c', s: 's7', make: r => { const N = r.int(2, 9), a = r.int(100, 9999), b = r.int(100, 9999), mid = r.pick(['원', '-', '주']), stop = r.pick(['합계', '소계']), tail = r.int(10, 999); return { t: 'out', ask: '_num은 숫자가 아니면 None을 돌려줘요. 출력은?', c: ROWC.concat(['', 'tk = ["' + N + '회차", "' + comma(a) + '", "' + mid + '",', '      "' + comma(b) + '", "' + stop + '", "' + tail + '"]', 'print(_row_nums(tk, 1, "' + stop + '"))']), o: opts4(L([a, b]), [L([b]), L([a, b, tail]), L([N, a, b])]), w: 'start가 1이라 "' + N + '회차"는 건너뛰어요. "' + mid + '"는 None이라 안 담기고, "' + stop + '"에서 break해요.', h: '한 바퀴씩: 건너뛰기 → 숫자면 쌓기 → 멈춤 글자에서 break예요.' }; } },
+  { id: 'g7d', s: 's7', make: r => { const rev = r.int(100, 500), cost = r.int(50, rev - 1); return { t: 'type', k: 'out', c: ['rev = ' + rev, 'cost = -' + cost, 'gross = rev - abs(cost)', 'print(gross)'], ans: ['' + (rev - cost)], w: 'abs(-' + cost + ')는 ' + cost + '이라 ' + rev + ' - ' + cost + ' = ' + (rev - cost) + '이에요.', h: 'abs는 마이너스 부호를 떼요.' }; } },
+  { id: 'g7e', s: 's7', make: r => { const b = r.pick([100, 200, 400, 500]), k = r.int(1, 40), a = k * b / 100; return { t: 'type', k: 'out', c: ['pct = lambda a, b: round(a / b * 100, 1)', 'print(pct(' + a + ', ' + b + '))'], ans: [k + '.0'], w: 'lambda는 한 줄 함수예요. ' + a + ' / ' + b + ' * 100 = ' + k + '.0이에요.', h: 'lambda 뒤 콜론 오른쪽 식에 a와 b를 넣어 계산해요.' }; } },
+  { id: 'g7f', s: 's7', make: r => { const ns = r.shuf(NM).slice(0, 2), i = r.int(0, 1); return { t: 'type', k: 'out', c: ['data = {"status": "000",', '        "list": [{"corp": "' + ns[0] + '"},', '                 {"corp": "' + ns[1] + '"}]}', 'print(data["list"][' + i + ']["corp"])'], ans: [ns[i]], w: '"list" 열쇠 → ' + i + '번 칸 → "corp" 열쇠 순서로 꺼내요.', h: '바깥 괄호부터 하나씩 꺼내요.' }; } }
+];
+
+const QBY = Object.fromEntries(Q.concat(QT).map(q => [q.id, q]));
+const GBY = Object.fromEntries(GEN.map(g => [g.id, g]));
+const GCACHE = {};
+function getQ(id) {
+  if (QBY[id]) return QBY[id];
+  if (GCACHE[id]) return GCACHE[id];
+  const [gid, seed] = String(id).split('@');
+  const g = GBY[gid]; if (!g || seed === undefined) return null;
+  return (GCACHE[id] = Object.assign({ id, s: g.s, gen: true }, g.make(mkRng(id))));
+}
+
+// ===== 저장 =====
+const KEY = 'pyquest.v1';
+const fresh = () => ({ st: {}, wrong: {}, points: 0, answered: 0, correct: 0, days: [], updated: 0 });
+function load() {
+  try { const d = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); if (!d.st || typeof d.st !== 'object') d.st = {}; if (!d.wrong || typeof d.wrong !== 'object') d.wrong = {}; if (!Array.isArray(d.days)) d.days = []; return d; } catch (e) { return fresh(); }
+}
+let S = load(), DOC = null, pushT = 0, SAMPLE = null;
+function save() {
+  S.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  clearTimeout(pushT);
+  pushT = setTimeout(push, 800);
+}
+function push() { if (DOC) DOC.set(JSON.parse(JSON.stringify(S))).catch(() => {}); }
+async function cloud() {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    window.claude.use('sample').then(s => { SAMPLE = s; if (s && view === 'play') render(); }).catch(() => {});
+    const db = await window.claude.use('db'); if (!db) return;
+    const user = await window.claude.use('user'); if (!user) return;
+    const id = await user.id(); if (!id) return;
+    const doc = db.doc('data/users/' + id + '/progress');
+    const snap = await doc.get();
+    DOC = doc;
+    if (snap.exists) {
+      const d = snap.data();
+      if ((d.updated || 0) > (S.updated || 0)) {
+        S = Object.assign(fresh(), JSON.parse(JSON.stringify(d)));
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        if (view === 'home') render();
+      } else if ((S.updated || 0) > (d.updated || 0)) push();
+    } else if (S.updated && !(snap.metadata && snap.metadata.fromCache)) push();
+  } catch (e) {}
+}
+
+// ===== 도움 =====
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+const todayLabel = () => { const d = new Date(); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
+const stars = (n, cls) => '<span class="' + cls + '" aria-label="별 ' + n + '개">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>';
+const stageOf = id => STAGES.find(s => s.id === id);
+const unlocked = i => i === 0 || ((S.st[STAGES[i - 1].id] || {}).stars || 0) > 0;
+const totalStars = () => STAGES.reduce((a, s) => a + ((S.st[s.id] || {}).stars || 0), 0);
+const norm = s => String(s).normalize('NFC').replace(/[‘’‚‛`´]/g, "'").replace(/[“”„]/g, '"').replace(/'/g, '"').replace(/\s+/g, '');
+const wrongIds = () => Object.keys(S.wrong).filter(id => getQ(id));
+function streak() {
+  const set = new Set(S.days); let n = 0; const d = new Date();
+  if (!set.has(today())) d.setDate(d.getDate() - 1);
+  while (set.has(d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate())) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function codeLine(s, i, tag, extra) {
+  const m = s.match(/^ */)[0].length;
+  const body = '<span class="dot">' + '·'.repeat(m) + '</span>' + esc(s.slice(m)).replace('___', '<b style="color:var(--yel)">___</b>');
+  return '<' + tag + ' class="ln' + (extra || '') + '"' + (tag === 'button' ? ' data-line="' + i + '"' : '') + '><span class="no">' + (i + 1) + '</span>' + (s === '' ? ' ' : body) + '</' + tag + '>';
+}
+
+// ===== 오늘의 문제 고르기 =====
+// 날짜를 씨앗으로 써서, 같은 날에는 같은 문제가, 다음 날에는 새 문제가 나와요.
+const GVAR = 40; // 문제 틀마다 미리 풀이를 만들어 둔 40가지
+function pickSet(sid, base, recent) {
+  const r = mkRng(base + '|' + sid);
+  const rec = new Set(recent || []);
+  const fresh1st = arr => { const sh = r.shuf(arr); return sh.filter(q => !rec.has(q.id)).concat(sh.filter(q => rec.has(q.id))); };
+  const inStage = x => sid === 'boss' || x.s === sid;
+  const nQ = sid === 'boss' ? 4 : 3, nT = sid === 'boss' ? 3 : 2, nG = sid === 'boss' ? 8 : 7;
+  const a = fresh1st(Q.filter(inStage)).slice(0, nQ).map(q => q.id);
+  const b = fresh1st(QT.filter(inStage)).slice(0, nT).map(q => q.id);
+  const gens = r.shuf(GEN.filter(inStage));
+  const c = [];
+  for (let k = 0; c.length < nG; k++) {
+    const g = gens[k % gens.length];
+    const cand = r.shuf(Array.from({ length: GVAR }, (_, n) => g.id + '@' + n)).filter(id => !c.includes(id));
+    c.push(cand.find(id => !rec.has(id)) || cand[0]);
+  }
+  return r.shuf(a.concat(b, c));
+}
+
+// ===== 판 =====
+let view = 'home', R = null;
+const app = document.getElementById('app');
+
+function start(mode, sid, base) {
+  let ids;
+  if (!base) base = 'r' + Date.now() + Math.random();
+  if (mode === 'review') ids = shuffle(wrongIds()).slice(0, 10);
+  else {
+    if (!S.recent || typeof S.recent !== 'object') S.recent = {};
+    const key = mode === 'boss' ? 'boss' : sid;
+    ids = pickSet(key, base, S.recent[key]);
+    // 최근에 나온 고정 문제는 다음 판에서 뒤로 미뤄요
+    S.recent[key] = ids.concat(S.recent[key] || []).slice(0, key === 'boss' ? 90 : 60);
+  }
+  if (!ids.length) return;
+  R = { v: 2, log: [], solOpen: {}, mode, sid, base, ids, i: 0, hearts: 4, max: 4, score: 0, combo: 0, best: 0, right: 0, picked: null, ord: null, wrongs: [], hints: 0 };
+  newQ(); view = 'play'; render(); scrollTo(0, 0);
+}
+function newQ() {
+  const q = getQ(R.ids[R.i]);
+  R.picked = null; R.hint = false; R.sol = false; R.draft = ''; R.chat = []; R.askOpen = false; R.askDraft = ''; R.busy = false; R.askErr = '';
+  R.ord = q.o ? shuffle(q.o.map((_, k) => k)) : null;
+}
+function judge(ok, q) {
+  R.ok = ok;
+  (R.log = R.log || []).push({ id: q.id, ok });
+  S.answered++;
+  if (!S.days.includes(today())) { S.days.push(today()); S.days = S.days.slice(-60); }
+  if (ok) {
+    R.combo++; R.best = Math.max(R.best, R.combo); R.right++;
+    const gain = (R.hint ? 5 : 10) + (R.combo >= 2 ? Math.min(R.combo, 5) * 2 : 0);
+    R.gain = gain; R.score += gain; S.points += gain; S.correct++;
+    if (R.mode === 'review') delete S.wrong[q.id];
+  } else {
+    R.combo = 0; R.gain = 0; R.hearts--;
+    S.wrong[q.id] = (S.wrong[q.id] || 0) + 1;
+    R.wrongs.push(q.id);
+  }
+  save(); render(!ok, true);
+}
+function pick(k) {
+  if (R.picked !== null) return;
+  const q = getQ(R.ids[R.i]);
+  R.picked = k;
+  judge(q.t === 'line' ? k === q.a : k === 0, q);
+}
+function typed(v) {
+  if (R.picked !== null || !String(v).trim()) return;
+  const q = getQ(R.ids[R.i]);
+  R.picked = String(v); R.draft = String(v);
+  judge(q.ans.some(a => norm(a) === norm(v)), q);
+}
+function next() {
+  if (R.hearts <= 0 || R.i + 1 >= R.ids.length) return finish();
+  R.i++; newQ(); render(); scrollTo(0, 0);
+}
+function finish() {
+  const total = R.ids.length, fail = R.hearts <= 0;
+  const rate = R.right / total;
+  R.stars = fail ? 0 : rate === 1 ? 3 : rate >= 0.8 ? 2 : 1;
+  R.fail = fail;
+  if (R.mode === 'stage' || R.mode === 'boss') {
+    const key = R.mode === 'boss' ? 'boss' : R.sid;
+    const o = S.st[key] || { stars: 0, best: 0 };
+    R.newBest = R.score > o.best;
+    const idx = STAGES.findIndex(s => s.id === key);
+    const wasLocked = R.mode === 'stage' && idx + 1 < STAGES.length && !(o.stars > 0);
+    S.st[key] = { stars: Math.max(o.stars, R.stars), best: Math.max(o.best, R.score) };
+    R.opened = wasLocked && R.stars > 0 ? STAGES[idx + 1].name : '';
+    save();
+  }
+  view = 'result'; render(); scrollTo(0, 0);
+}
+
+// ===== Claude에게 질문하기 =====
+function context(q) {
+  const kind = KIND[q.t][0];
+  let s = '너는 파이썬을 처음 배우는 어른 학생의 친절한 선생님이야. 반드시 한국어로만, 쉬운 말로 3~6문장 안에 답해. 마크다운 기호(별표, 샵, 표)는 쓰지 말고, 코드를 보여 줄 때만 짧게 한두 줄 써. ' +
+    '학생은 자기가 만든 주식 공시 조회 서버(파이썬) 코드를 읽으려고 공부하고 있어. 배운 것: 변수, 글자와 숫자, 함수, return, if, None, 한 줄 if, for, append, break, continue, 리스트, 자르기, 딕셔너리, .get, replace, strip, startswith, 튜플, try/except, import, lambda, abs.\n\n' +
+    '지금 게임에서 푸는 문제:\n종류: ' + kind + '\n질문: ' + (q.ask || defaultAsk(q)) + '\n';
+  if (q.c.length) s += '코드:\n' + q.c.join('\n') + '\n';
+  if (q.o) s += '보기: ' + q.o.map(o => o.replace(/\n/g, ' / ')).join(' | ') + '\n';
+  if (R.picked === null) s += '\n학생은 아직 답하지 않았어. 정답을 직접 말하지 말고, 스스로 풀 수 있게 생각할 거리와 힌트만 줘.\n';
+  else {
+    const correct = q.t === 'line' ? (q.a + 1) + '번 줄' : q.t === 'type' ? q.ans[0] : q.o[0];
+    const mine = q.t === 'line' ? (R.picked + 1) + '번 줄' : q.t === 'type' ? R.picked : q.o[R.picked];
+    s += '\n정답: ' + correct + '\n학생의 답: ' + mine + ' (' + (R.ok ? '맞힘' : '틀림') + ')\n해설: ' + q.w + '\n';
+  }
+  return s;
+}
+async function ask(text) {
+  text = String(text || '').trim();
+  if (!text || R.busy || !SAMPLE) return;
+  const q = getQ(R.ids[R.i]);
+  R.chat.push({ role: 'user', show: text });
+  R.askDraft = ''; R.busy = true; R.askErr = ''; render();
+  const msgs = R.chat.map((m, i) => ({ role: m.role, content: i === 0 ? context(q) + '\n학생의 질문: ' + m.show : m.show }));
+  const myR = R;
+  try {
+    const res = await SAMPLE(msgs, { cache: false, onText: ({ text }) => { const el = document.getElementById('live'); if (el) el.textContent = text; } });
+    if (R !== myR) return;
+    R.chat.push({ role: 'assistant', show: (res && res.text) || '답을 받지 못했어요.' });
+  } catch (e) {
+    if (R !== myR) return;
+    R.chat.pop();
+    R.askErr = e && e.code === 'rate_limited' ? '질문이 많아 잠시 쉬어야 해요. 조금 뒤에 다시 물어보세요.' : e && e.code === 'not_granted' ? '질문하기를 허락하지 않아서 쓸 수 없어요.' : '지금은 답을 받지 못했어요. 다시 눌러 보세요.';
+    if (e && e.code === 'not_granted') SAMPLE = null;
+  }
+  R.busy = false; render();
+  const box = document.getElementById('askbox'); if (box) box.scrollIntoView({ block: 'end', behavior: 'smooth' });
+}
+
+// ===== 풀이 =====
+let TR = null, TRload = 0;
+function needTR() {
+  if (TRload) return;
+  TRload = 1;
+  fetch('traces.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { TR = j; TRload = 2; render(); }).catch(() => { TRload = 3; render(); });
+}
+function codeOf(q) {
+  if (q.t === 'fill') return q.c.map(l => l.replace('___', q.o[0]));
+  if (q.t === 'type' && q.k === 'code') return q.c.some(l => l.includes('___')) ? q.c.map(l => l.replace('___', q.ans[0])) : q.c.concat([q.ans[0]]);
+  return q.c;
+}
+function solution(q, withCode) {
+  const correct = q.t === 'line' ? (q.a + 1) + '번 줄' : q.t === 'type' ? q.ans[0] : q.o[0];
+  const lines = codeOf(q);
+  let h = '<div class="sol">';
+  if (withCode && q.c.length) h += '<div class="code">' + q.c.map((s, i) => codeLine(s, i, 'div')).join('') + '</div>';
+  h += '<p class="solh">정답</p><pre class="ansb">' + esc(correct) + '</pre><p class="solh">설명</p><p class="solp">' + esc(q.w) + '</p>';
+  h += '<p class="solh">한 줄씩 따라가기</p>';
+  needTR();
+  if (TRload === 1) h += '<p class="tip">풀이를 불러오는 중이에요…</p>';
+  else if (TRload === 3) h += '<p class="tip">한 줄씩 풀이를 불러오지 못했어요. 위 설명을 봐 주세요.</p>';
+  else {
+    const t = TR && TR[q.id];
+    if (!t) h += '<p class="tip">이 문제는 코드를 실행해 볼 수 없는 문제라 위 설명으로 대신해요.</p>';
+    else {
+      if (q.t === 'fill' || (q.t === 'type' && q.k === 'code')) h += '<p class="tip">빈칸에 정답을 넣고 실행한 순서예요.</p>';
+      h += '<ol class="steps">' + t.steps.map(st => {
+        const pad = ' style="margin-left:' + (st.d || 0) * 16 + 'px"';
+        if (st.c) return '<li class="call"' + pad + '>' + esc(st.c) + '</li>';
+        const txt = (lines[st.l - 1] || '').trim();
+        return '<li' + pad + '><span class="lno">' + st.l + '번 줄' + (st.k ? ' 이어서' : '') + '</span><code>' + esc(txt) + '</code>' + st.n.map(n => '<span class="nt' + (n.startsWith('출력: ') ? ' out' : '') + '">' + esc(n) + '</span>').join('') + '</li>';
+      }).join('') + '</ol>';
+      if (t.err) h += '<p class="errb">' + (t.errline ? t.errline + '번 줄에서 에러가 나요. ' : '') + esc(t.err) + '</p>';
+      if (!t.steps.length && !t.err) h += '<p class="tip">실행되는 줄이 없어요.</p>';
+    }
+  }
+  return h + '</div>';
+}
+
+// ===== 화면 =====
+const defaultAsk = q => q.t === 'out' ? '이 코드를 실행하면 무엇이 찍힐까요?' : q.t === 'line' ? '틀린 줄을 눌러 보세요.' : q.t === 'fill' ? '빈칸에 들어갈 것은?' : q.k === 'out' ? '실행하면 무엇이 찍힐까요? 직접 써 보세요.' : '코드를 직접 써 보세요.';
+const ROW = 168, ZIG = [0, 0.5, 1, 0.5], NODEW = 150;
+function home() {
+  const wn = wrongIds().length;
+  const acc = S.answered ? Math.round(S.correct / S.answered * 100) + '%' : '-';
+  const cur = STAGES.findIndex((s, i) => unlocked(i) && !((S.st[s.id] || {}).stars > 0));
+  const lock = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+  return '<div class="wrap"><div class="hero"><div><h1>파이썬 탐험대</h1><p class="lead">배운 파이썬으로 길을 열어 가요. 한 단계를 깨면 다음 길이 열려요.</p></div></div>' +
+    '<div class="stats"><div><b class="num">' + S.points.toLocaleString() + '</b><span>누적 점수</span></div><div><b class="num">' + totalStars() + '<small> / ' + STAGES.length * 3 + '</small></b><span>모은 별</span></div><div><b class="num">' + streak() + '일</b><span>연속 공부</span></div></div>' +
+    '<div class="map" id="map" style="height:' + (STAGES.length * ROW - 20) + 'px"><svg class="trail" id="trail" aria-hidden="true"></svg>' + STAGES.map((s, i) => {
+      const open = unlocked(i), r = S.st[s.id] || {};
+      return '<button class="st' + (open ? '' : ' lock') + (i === cur ? ' cur' : '') + '" style="--f:' + ZIG[i % 4] + ';top:' + i * ROW + 'px" data-act="stage" data-id="' + s.id + '"' + (open ? '' : ' disabled aria-disabled="true"') + '>' +
+        (i === cur ? '<span class="here">여기부터</span>' : '') +
+        '<span class="node" style="--c:' + s.color + '">' + (open ? (s.id === 'boss' ? '★' : i + 1) : lock) + '</span>' +
+        '<b class="sn">' + esc(s.name) + '</b><span class="sub">' + esc(s.sub) + '</span>' +
+        stars(r.stars || 0, 'stars') + (r.best ? '<span class="sub">최고 ' + r.best + '점</span>' : '') + '</button>';
+    }).join('') + '</div>' +
+    '<p class="today">단계마다 12문제가 나오고, 다시 해도 매번 다른 문제예요. 최근에 푼 문제는 뒤로 미뤄요.</p>' +
+    '<div class="row2"><button class="btn" data-act="review"' + (wn ? '' : ' disabled') + '>오답 노트 ' + wn + '문제</button><button class="btn" type="button" data-act="reset">진도 초기화</button></div>' +
+    '<p class="note">정답률 ' + acc + ', 지금까지 ' + S.answered + '문제를 풀었어요. 문제마다 힌트와 질문하기가 있고, 풀고 나면 풀이를 펼쳐 볼 수 있어요.</p></div>';
+}
+let mapRO = null;
+function drawMap() {
+  const m = document.getElementById('map'), sv = document.getElementById('trail');
+  if (!m || !sv) return;
+  const W = m.clientWidth, H = m.clientHeight;
+  const pts = STAGES.map((_, i) => [(W - NODEW) * ZIG[i % 4] + NODEW / 2, i * ROW + 36]);
+  let done = 0; STAGES.forEach((s, i) => { if (unlocked(i)) done = i; });
+  const path = n => pts.slice(0, n + 1).map((p, i) => i ? 'C' + pts[i - 1][0] + ' ' + (pts[i - 1][1] + ROW * 0.55) + ' ' + p[0] + ' ' + (p[1] - ROW * 0.55) + ' ' + p[0] + ' ' + p[1] : 'M' + p[0] + ' ' + p[1]).join(' ');
+  sv.setAttribute('viewBox', '0 0 ' + W + ' ' + H); sv.setAttribute('width', W); sv.setAttribute('height', H);
+  sv.innerHTML = '<path d="' + path(pts.length - 1) + '" class="tr-all"/>' + (done ? '<path d="' + path(done) + '" class="tr-done"/>' : '');
+  if (!mapRO && window.ResizeObserver) mapRO = new ResizeObserver(() => drawMap());
+  if (mapRO) { mapRO.disconnect(); mapRO.observe(m); }
+}
+function askPanel() {
+  if (!SAMPLE) return '';
+  if (!R.askOpen) return '';
+  return '<div class="askbox" id="askbox"><p class="askh">Claude에게 질문하기</p>' +
+    (R.chat.length ? '' : '<p class="tip" style="margin:0 0 8px">' + (R.picked === null ? '답하기 전에는 정답 대신 생각할 힌트를 줘요.' : '왜 그런지, 다른 경우엔 어떻게 되는지 물어보세요.') + '</p>') +
+    R.chat.map(m => '<p class="msg ' + (m.role === 'user' ? 'me' : 'ai') + '">' + esc(m.show) + '</p>').join('') +
+    (R.busy ? '<p class="msg ai" id="live">생각하는 중…</p>' : '') +
+    (R.askErr ? '<p class="tip" style="color:var(--red)">' + esc(R.askErr) + '</p>' : '') +
+    '<form class="tform" data-form="ask"><input id="askin" class="tin" autocomplete="off" enterkeyhint="send" placeholder="예: 왜 5.0이 나와요?" value="' + esc(R.askDraft || '') + '"' + (R.busy ? ' disabled' : '') + '><button class="btn" type="submit"' + (R.busy ? ' disabled' : '') + '>보내기</button></form></div>';
+}
+function play() {
+  const q = getQ(R.ids[R.i]), st = R.mode === 'review' ? { name: '오답 노트', color: '#f7e463' } : stageOf(R.mode === 'boss' ? 'boss' : R.sid);
+  const [kn, kc] = KIND[q.t];
+  const done = R.picked !== null;
+  const ask = q.ask || defaultAsk(q);
+  let code = '';
+  if (q.t === 'line') {
+    code = '<div class="code" role="group" aria-label="코드 줄">' + q.c.map((s, i) => {
+      let x = '';
+      if (done) x = i === q.a ? ' right' : i === R.picked ? ' wrong' : '';
+      return s === '' ? codeLine(s, i, 'div') : codeLine(s, i, 'button', x).replace('<button', '<button' + (done ? ' disabled' : ''));
+    }).join('') + '</div><p class="tip">줄을 눌러서 고르세요. 점(·)은 빈칸 한 개예요.</p>';
+  } else if (q.c.length) {
+    code = '<div class="code">' + q.c.map((s, i) => codeLine(s, i, 'div')).join('') + '</div>';
+  }
+  let answer = '';
+  if (q.t === 'type') {
+    answer = '<form class="tform" data-form="ans"><input id="ans" class="tin mono" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="여기에 답을 쓰세요" value="' + esc(R.draft || '') + '"' + (done ? ' disabled' : '') + '><button class="btn main" type="submit"' + (done ? ' disabled' : '') + '>확인</button></form>' +
+      (done ? '' : '<p class="tip">빈칸과 따옴표 종류(\' ")는 따지지 않아요.</p>');
+  } else if (q.t !== 'line') {
+    const word = q.t === 'fill' || q.o.every(o => !/[\[\]{}'\n]/.test(o) && !/^\d/.test(o));
+    answer = '<div class="opts">' + R.ord.map((k, n) => {
+      let x = '';
+      if (done) x = k === 0 ? ' right' : k === R.picked ? ' wrong' : ' dim';
+      return '<button class="opt' + (word ? ' word' : '') + x + '" data-opt="' + k + '"' + (done ? ' disabled' : '') + '><span class="n">' + (n + 1) + '</span><span>' + esc(q.o[k]) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  const hintText = q.h || H[q.id] || SH[q.s] || '';
+  const tools = '<div class="tools">' +
+    (!done && !R.hint && hintText ? '<button class="chipb" data-act="hint">힌트 보기 (점수 절반)</button>' : '') +
+    (done ? '<button class="chipb" data-act="sol" aria-expanded="' + !!R.sol + '">' + (R.sol ? '풀이 접기' : '풀이 보기') + '</button>' : '') +
+    (SAMPLE ? '<button class="chipb" data-act="askopen" aria-expanded="' + !!R.askOpen + '">' + (R.askOpen ? '질문 닫기' : '질문하기') + '</button>' : '') +
+    (done && R.sol && SAMPLE ? '<button class="chipb" data-act="askexplain">Claude에게 더 쉽게 듣기</button>' : '') + '</div>';
+  const hint = R.hint ? '<div class="hint"><b>힌트</b> ' + esc(hintText) + '</div>' : '';
+  let res = '', nextBtn = '';
+  if (done) {
+    let head;
+    if (R.ok) head = '<p class="res ok">정답! +' + R.gain + '점' + (R.combo >= 2 ? ' · ' + R.combo + '연속' : '') + '</p>';
+    else if (q.t === 'line') head = '<p class="res no">아쉬워요 · ' + (q.a + 1) + '번 줄이에요</p>';
+    else if (q.t === 'type') head = '<p class="res no">아쉬워요</p><p>정답: <code>' + esc(q.ans[0]) + '</code></p>';
+    else head = '<p class="res no">아쉬워요 · 정답은 ' + esc(q.o[0].replace(/\n/g, ' / ')) + '</p>';
+    res = '<div class="fb" role="status">' + head + '<p>' + esc(q.w) + '</p></div>';
+    nextBtn = (R.sol ? solution(q, false) : '') + '<button class="btn main go" data-act="next">' + (R.hearts <= 0 || R.i + 1 >= R.ids.length ? '결과 보기' : '다음 문제') + '</button>';
+  }
+  return '<div class="wrap"><div class="top"><button class="x" data-act="quit">← 지도</button><span class="hearts" aria-label="하트 ' + R.hearts + '개">' + Array.from({ length: R.max }, (_, i) => '<i class="' + (i < R.hearts ? '' : 'off') + '">♥</i>').join('') + '</span></div>' +
+    '<div class="meter"><b>' + esc(st.name) + '</b><span>' + (R.i + 1) + ' / ' + R.ids.length + '</span><b style="margin-left:auto">' + R.score + '<span>점</span></b>' + (R.combo >= 2 ? '<span class="combo">' + R.combo + '연속!</span>' : '') + '</div>' +
+    '<div class="prog"><i style="width:' + ((R.i + (done ? 1 : 0)) / R.ids.length * 100) + '%;background:' + st.color + '"></i></div>' +
+    '<div class="q" id="qcard"><span class="kind" style="background:' + kc + '">' + kn + '</span><p class="ask">' + esc(ask) + '</p>' + code + answer + hint + res + tools + nextBtn + askPanel() + '</div></div>';
+}
+function result() {
+  const st = R.mode === 'review' ? { name: '오답 노트' } : stageOf(R.mode === 'boss' ? 'boss' : R.sid);
+  const title = R.mode === 'review' ? '복습 끝!' : R.fail ? '하트를 다 썼어요' : R.stars === 3 ? '완벽해요!' : '단계 통과!';
+  const left = wrongIds().length;
+  const nextIdx = R.mode === 'stage' ? STAGES.findIndex(s => s.id === R.sid) + 1 : -1;
+  const canNext = nextIdx > 0 && nextIdx < STAGES.length && unlocked(nextIdx);
+  return '<div class="wrap"><button class="x" data-act="quit">← 지도</button>' +
+    '<div class="res-card"><p class="lead" style="margin:0">' + esc(st.name) + '</p><h2 style="margin:6px 0 4px;font-size:28px">' + title + '</h2>' +
+    (R.mode === 'review' ? '' : stars(R.stars, 'bigstars')) +
+    '<p class="big">' + R.score + '<span style="font-size:20px">점</span></p>' +
+    '<p class="lead">' + R.right + ' / ' + R.ids.length + ' 정답 · 최고 ' + R.best + '연속' + (R.newBest ? ' · 최고 점수 갱신' : '') + '</p>' +
+    (R.opened ? '<p style="color:var(--yel);font-weight:700;margin:10px 0 0">새 길이 열렸어요: ' + esc(R.opened) + '</p>' : '') +
+    (R.mode === 'review' ? '<p class="lead">오답 노트에 ' + left + '문제가 남았어요.</p>' : '') +
+    '</div>' +
+    ((R.log || []).length ? '<h3 class="rh">이번 판 문제 풀이</h3><div class="rlist">' + R.log.map((x, n) => {
+      const q = getQ(x.id); if (!q) return '';
+      const open = R.solOpen && R.solOpen[n];
+      return '<div class="ri"><button class="rbtn" data-act="rsol" data-n="' + n + '" aria-expanded="' + !!open + '"><span class="rk ' + (x.ok ? 'ok' : 'no') + '">' + (x.ok ? '맞힘' : '틀림') + '</span><span class="rq">' + (n + 1) + '. ' + esc(KIND[q.t][0]) + ' · ' + esc(q.ask || (q.c.find(s => s.trim()) || '')) + '</span><span class="rv">' + (open ? '접기' : '풀이') + '</span></button>' + (open ? solution(q, true) : '') + '</div>';
+    }).join('') + '</div>' : '') +
+    '<div class="row2"><button class="btn" data-act="again">방금 문제 다시</button>' +
+    (R.mode === 'review' ? '<button class="btn main" data-act="quit">지도로</button>' : '<button class="btn main" data-act="fresh">새 문제로 한 판 더</button>') + '</div>' +
+    (canNext ? '<button class="btn main go" data-act="next-stage" data-id="' + STAGES[nextIdx].id + '">다음 단계: ' + esc(STAGES[nextIdx].name) + '</button>' : '') + '</div>';
+}
+let confirmReset = false;
+function render(shake, toNext) {
+  try { app.innerHTML = view === 'play' ? play() : view === 'result' ? result() : home(); }
+  catch (err) { view = 'home'; R = null; app.innerHTML = home(); return; }
+  if (view === 'home') drawMap();
+  if (view === 'home' && confirmReset) {
+    const b = app.querySelector('[data-act=reset]');
+    b.textContent = '정말 지울까요? 한 번 더 누르면 별·점수가 지워져요'; b.style.color = 'var(--red)';
+  }
+  if (shake) { const c = document.getElementById('qcard'); if (c) c.classList.add('shake'); }
+  if (toNext && view === 'play' && R.picked !== null && !R.askOpen) { const g = app.querySelector('[data-act=next]'); if (g) g.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+
+app.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t || t.disabled || t.closest('form')) return;
+  if (t.dataset.opt !== undefined) return pick(+t.dataset.opt);
+  if (t.dataset.line !== undefined) return pick(+t.dataset.line);
+  const a = t.dataset.act;
+  if (a !== 'reset') confirmReset = false;
+  if (a === 'stage') start(t.dataset.id === 'boss' ? 'boss' : 'stage', t.dataset.id);
+  else if (a === 'review') start('review');
+  else if (a === 'next') next();
+  else if (a === 'hint') { R.hint = true; R.hints++; render(); }
+  else if (a === 'sol') { R.sol = !R.sol; render(); }
+  else if (a === 'rsol') { R.solOpen = R.solOpen || {}; R.solOpen[t.dataset.n] = !R.solOpen[t.dataset.n]; render(); }
+  else if (a === 'askexplain') { R.askOpen = true; ask('이 코드를 한 줄씩 쉬운 말로 풀어서 설명해 줘.'); }
+  else if (a === 'askopen') { R.askOpen = !R.askOpen; render(); if (R.askOpen) { const b = document.getElementById('askbox'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+  else if (a === 'quit') { view = 'home'; R = null; render(); scrollTo(0, 0); }
+  else if (a === 'again') start(R.mode, R.sid, R.base);
+  else if (a === 'fresh') start(R.mode, R.sid, 'r' + Date.now());
+  else if (a === 'next-stage') start('stage', t.dataset.id);
+  else if (a === 'reset') {
+    if (!confirmReset) { confirmReset = true; render(); }
+    else { confirmReset = false; S = fresh(); save(); render(); }
+  }
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target.dataset.form;
+  if (f === 'ans') { const i = document.getElementById('ans'); if (i) { i.blur(); typed(i.value); } }
+  else if (f === 'ask') { const i = document.getElementById('askin'); if (i) ask(i.value); }
+});
+app.addEventListener('input', e => {
+  if (!R) return;
+  if (e.target.id === 'ans') R.draft = e.target.value;
+  if (e.target.id === 'askin') R.askDraft = e.target.value;
+});
+
+// 새 버전이 열려도 풀던 판을 이어서
+const hot = window.claude && window.claude.hot;
+function boot(d) {
+  if (d && d.view && d.R && Array.isArray(d.R.ids) && d.R.ids.length && d.R.ids.every(id => getQ(id)) && d.R.v === 2) { view = d.view; R = d.R; R.busy = false; R.max = R.max || 3; R.chat = R.chat || []; }
+  render();
+  cloud();
+}
+if (hot) { hot.snapshot(() => ({ view, R })); hot.ready ? hot.ready(boot) : boot(hot.data || {}); } else boot({});
+
+}
+</script>
+</body>
+</html>
