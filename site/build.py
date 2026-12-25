@@ -93,9 +93,9 @@ def head(title, desc, path, depth=0):
 
 def nav(cur, depth=0):
     pre = "../" * depth
-    items = [("home/", "앱 홈", "apps"), ("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
+    items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
     links = "".join(f'<a href="{pre}{h}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in items)
-    return f'''<header class="nav"><div class="wrap"><a class="logo" href="{pre}index.html"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
+    return f'''<header class="nav"><div class="wrap"><a class="exitb" href="{pre}home/">‹ 나가기</a><a class="logo" href="{pre}index.html"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
 '''
 
 def foot(depth=0):

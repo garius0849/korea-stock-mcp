@@ -45,6 +45,11 @@ h3{font-weight:600}
 /* 상단: 장부 첫 장 머리. 아래 두 줄 괘선 */
 .nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:4px double var(--rule)}
 .nav .wrap{display:flex;align-items:center;gap:20px;min-height:62px;flex-wrap:wrap}
+/* 나가기: 앱 홈으로 (다른 앱들과 같은 자리, 같은 모양) */
+.exitb{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:var(--cover);color:#eef2e8;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap;box-shadow:0 3px 0 #0f2418}
+.exitb:hover{background:#2a5039}
+.exitb:active{transform:translateY(2px);box-shadow:0 1px 0 #0f2418}
+.exitb:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
 .logo{font-family:var(--serif);font-weight:700;font-size:18px;text-decoration:none;display:flex;align-items:center;gap:10px}
 .logo i{width:18px;height:18px;border-radius:3px;background:var(--cover);position:relative;flex:none}
 .logo i::before{content:"";position:absolute;inset:5px 3px 4px;border-block:1.5px solid #eef2e8}
@@ -57,6 +62,7 @@ h3{font-weight:600}
 .menu a[aria-current]::after{content:"";position:absolute;left:8px;right:8px;bottom:9px;height:.5em;background:var(--hl);z-index:-1;border-radius:2px}
 @media(max-width:560px){
  .nav .wrap{gap:0;min-height:0;padding-block:8px 2px}
+ .exitb{margin-right:12px;min-height:38px;padding:0 14px;font-size:14.5px}
  .logo{font-size:17px;min-height:36px}
  .menu{margin-left:-10px;width:calc(100% + 20px)}
  .menu a{font-size:14.5px;padding:8px 10px}
