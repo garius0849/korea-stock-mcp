@@ -431,7 +431,7 @@ function getQ(id) {
 }
 
 // ===== 저장 =====
-const BUILD = '2026-12-25-5';
+const BUILD = '2026-12-25-6';
 const ONSITE = typeof location !== 'undefined' && /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요. 앱처럼 위로 쓸어 올려 닫으면 돼요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -483,7 +483,8 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.ge
 const todayLabel = () => { const d = new Date(); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
 const stars = (n, cls) => '<span class="' + cls + '" aria-label="별 ' + n + '개">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>';
 const stageOf = id => STAGES.find(s => s.id === id);
-const unlocked = i => i === 0 || ((S.st[STAGES[i - 1].id] || {}).stars || 0) > 0;
+// 배운 사람 복습용이라 모든 단계를 처음부터 고를 수 있어요
+const unlocked = i => true;
 const totalStars = () => STAGES.reduce((a, s) => a + ((S.st[s.id] || {}).stars || 0), 0);
 const norm = s => String(s).normalize('NFC').replace(/[‘’‚‛`´]/g, "'").replace(/[“”„]/g, '"').replace(/'/g, '"').replace(/\s+/g, '');
 const wrongIds = () => Object.keys(S.wrong).filter(id => getQ(id));
@@ -619,7 +620,7 @@ function finish() {
     const idx = STAGES.findIndex(s => s.id === key);
     const wasLocked = R.mode === 'stage' && idx + 1 < STAGES.length && !(o.stars > 0);
     S.st[key] = { stars: Math.max(o.stars, R.stars), best: Math.max(o.best, R.score) };
-    R.opened = wasLocked && R.stars > 0 ? STAGES[idx + 1].name : '';
+    R.opened = '';
     save();
   }
   view = 'result'; render(); scrollTo(0, 0);
@@ -711,7 +712,7 @@ function home() {
   const acc = S.answered ? Math.round(S.correct / S.answered * 100) + '%' : '-';
   const cur = STAGES.findIndex((s, i) => unlocked(i) && !((S.st[s.id] || {}).stars > 0));
   const lock = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
-  return '<div class="wrap"><div class="hero"><div><h1>파이썬 탐험대</h1><p class="lead">배운 파이썬으로 길을 열어 가요. 한 단계를 깨면 다음 길이 열려요.</p></div>' + (ONSITE && !APP ? '<a class="exitb" href="../">나가기</a>' : '') + '</div>' +
+  return '<div class="wrap"><div class="hero"><div><h1>파이썬 탐험대</h1><p class="lead">배운 파이썬을 복습해요. 아무 단계나 골라 풀고, 별을 모아 지도를 채워 보세요.</p></div>' + (ONSITE && !APP ? '<a class="exitb" href="../">나가기</a>' : '') + '</div>' +
     '<div class="stats"><div><b class="num">' + S.points.toLocaleString() + '</b><span>누적 점수</span></div><div><b class="num">' + totalStars() + '<small> / ' + STAGES.length * 3 + '</small></b><span>모은 별</span></div><div><b class="num">' + streak() + '일</b><span>연속 공부</span></div></div>' +
     '<div class="map" id="map" style="height:' + (STAGES.length * ROW - 20) + 'px"><svg class="trail" id="trail" aria-hidden="true"></svg>' + STAGES.map((s, i) => {
       const open = unlocked(i), r = S.st[s.id] || {};
@@ -742,7 +743,7 @@ function drawMap() {
   if (!m || !sv) return;
   const W = m.clientWidth, H = m.clientHeight;
   const pts = STAGES.map((_, i) => [(W - NODEW) * ZIG[i % 4] + NODEW / 2, i * ROW + 36]);
-  let done = 0; STAGES.forEach((s, i) => { if (unlocked(i)) done = i; });
+  let done = 0; STAGES.forEach((s, i) => { if (((S.st[s.id] || {}).stars || 0) > 0) done = Math.min(i + 1, STAGES.length - 1); });
   const path = n => pts.slice(0, n + 1).map((p, i) => i ? 'C' + pts[i - 1][0] + ' ' + (pts[i - 1][1] + ROW * 0.55) + ' ' + p[0] + ' ' + (p[1] - ROW * 0.55) + ' ' + p[0] + ' ' + p[1] : 'M' + p[0] + ' ' + p[1]).join(' ');
   sv.setAttribute('viewBox', '0 0 ' + W + ' ' + H); sv.setAttribute('width', W); sv.setAttribute('height', H);
   sv.innerHTML = '<path d="' + path(pts.length - 1) + '" class="tr-all"/>' + (done ? '<path d="' + path(done) + '" class="tr-done"/>' : '');
