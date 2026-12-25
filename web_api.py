@@ -20,6 +20,8 @@ Render 시작 명령: python web_api.py
   GET /api/stock/{code}/peers       동종 회사 비교 (compare_peers 결과 + 동종 고른 방법)
   GET /api/stock/{code}/pstats      1년 주가 통계 (get_price_stats 그대로)
   GET /api/stock/{code}/position    같은 시장 전체·비슷한 시총 사이 POR·PBR·영업ROE 백분위 (compare_to_market과 같은 계산)
+  GET /api/search?q=이름·코드 일부    상장사 전체(적자 회사 포함)에서 회사 후보 찾기 (종목 리뷰 화면)
+  GET /api/stock/{code}/profile     회사 개요(DART 기업개황)·업종·상장 유지 기준·관리종목 지정 위험 (종목 리뷰 화면)
 """
 import contextlib
 import json
@@ -607,6 +609,80 @@ async def position(request):
     return await _simple(request, "pos", 300, _position, 1, 300)
 
 
+# ------------------------------------------------------------ 종목 리뷰
+
+def _market_of(code):
+    """네이버 전 종목 캐시가 이미 있으면 거기서 시장을 읽는다(없으면 새로 받지 않음)."""
+    hit = CACHE.data.get("naver")
+    if not hit:
+        return None
+    return next((r["market"] for r in hit[1] if r["code"] == code), None)
+
+
+async def search(request):
+    q = (request.query_params.get("q") or "").strip()[:30]
+    if not q:
+        return _err("회사 이름이나 종목코드를 넣어 주세요.", 400)
+
+    def work():
+        key, up = ks._name_key(q), q.upper()
+        hits = []
+        for n, _, s in ks._corps():
+            nk = ks._name_key(n)
+            if s == up or nk == key:
+                rank = 0
+            elif nk.startswith(key) or s.startswith(up):
+                rank = 1
+            elif key in nk:
+                rank = 2
+            else:
+                continue
+            hits.append((rank, len(n), n, s))
+        hits.sort()
+        return {"q": q, "total": len(hits),
+                "results": [{"code": s, "name": n, "market": _market_of(s)} for _, _, n, s in hits[:15]]}
+
+    data, err = await _run(request, work)
+    return err or _ok(data, 3600)
+
+
+def _profile(code):
+    name, corp, stock = ks._find(code)
+    if not corp:
+        raise NoData("해당 종목을 찾지 못했습니다.")
+    info = ks._dart("company.json", corp_code=corp) or {}
+    ksic = info.get("induty_code")
+    out = {
+        "code": stock, "name": name,
+        "market": {"Y": "코스피", "K": "코스닥", "N": "코넥스"}.get(info.get("corp_cls")),
+        "ind": ind.group(ksic) if ksic else None, "ksic": ksic,
+        "ceo": info.get("ceo_nm"), "est": info.get("est_dt"), "acc_mt": info.get("acc_mt"),
+        "home": info.get("hm_url"), "addr": " ".join((info.get("adres") or "").split()[:2]) or None,
+        "eng": info.get("corp_name_eng"),
+    }
+    for key, fn in (("listing", ks.check_listing_risk), ("predict", ks.predict_listing_risk)):
+        try:
+            out[key] = fn(code)
+        except Exception as ex:
+            out[key] = {"error": f"{type(ex).__name__}: {ex}", "fail": True}
+    return out
+
+
+def _profile_cached(code):
+    val = CACHE.get(f"prof{code}", 3600, lambda: _profile(code))
+    if any(isinstance(v, dict) and v.get("fail") for v in val.values()):
+        CACHE.data.pop(f"prof{code}", None)  # 조회 실패는 다음 요청 때 다시 시도
+    return val
+
+
+async def profile(request):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+    data, err = await _run(request, lambda: _profile_cached(code), cost=2)
+    return err or _ok(data, 1800)
+
+
 def _warm():
     """서버가 깨어나면 전 종목 데이터를 미리 받아 둔다."""
     try:
@@ -631,6 +707,7 @@ app = Starlette(
         Route("/api/stock/{code}/trend", trend), Route("/api/stock/{code}/anomaly", anomaly),
         Route("/api/stock/{code}/peers", peers), Route("/api/stock/{code}/pstats", pstats),
         Route("/api/stock/{code}/position", position),
+        Route("/api/search", search), Route("/api/stock/{code}/profile", profile),
     ],
     middleware=[Middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.environ.get("ALLOW_ORIGIN", "*").split(",")],
                            allow_methods=["GET"], allow_headers=["*"])],

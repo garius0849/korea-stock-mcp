@@ -8,7 +8,7 @@ OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
 # 파일 주소 뒤에 ?v=버전을 붙여 아이폰(사파리·홈 화면 아이콘)이 예전 파일을 다시 쓰지 않게 하고, 맨 아래에 보여 준다.
 BUILD = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read()
-                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js"))).hexdigest()[:7]
+                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "review.js"))).hexdigest()[:7]
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "소형주 저평가 레이더"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
@@ -100,7 +100,7 @@ def head(title, desc, path, depth=0):
 
 def nav(cur, depth=0):
     pre = "../" * depth
-    items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
+    items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("review.html", "종목 리뷰", "review"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
     # 주소 뒤 ?v=화면버전: 메뉴로 옮겨 갈 때 휴대폰에 남은 예전 화면 대신 새 화면을 받게 한다
     links = "".join(f'<a href="{pre}{h}?v={BUILD}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in items)
     return f'''<header class="nav"><div class="wrap"><a class="exitb" href="{pre}home/">‹ 나가기</a><a class="logo" href="{pre}index.html?v={BUILD}"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
@@ -683,6 +683,29 @@ def finder():
     h += foot()
     open(f"{OUT}/finder.html", "w", encoding="utf-8").write(h)
 
+# ---------- 종목 리뷰 ----------
+def review():
+    desc = "회사 이름이나 종목코드를 넣으면 주가·PER·PBR·POR, 6년 재무 추세, 전환사채·유상증자와 희석, 대주주 지분, 상장 위험·회계 이상 신호, 최근 주요 공시를 한 화면에 정리해 보여줍니다. 코스피·코스닥 상장사 전체."
+    h = head("종목 리뷰", desc, "review.html")
+    h += nav("review")
+    h += f'''<main id="rv" data-api="{API_BASE}" data-finder="finder.html?v={BUILD}"><span id="main"></span>
+<section class="hero fd-hero rv-hero"><div class="wrap">
+{stamp([("범위", "코스피·코스닥 상장사 전체"), ("자료", "DART·네이버 금융")])}
+<h1>종목 리뷰</h1>
+<p class="lead">회사 이름(일부만 넣어도 돼요)이나 종목코드 6자리를 넣고 리뷰 보기를 누르세요. 재무 추세, 전환사채·희석, 대주주, 위험 신호, 주요 공시를 한 화면에 정리해 드려요.</p>
+<form class="fd-form rv-form" id="rf" autocomplete="off" role="search">
+<label class="rv-q"><span>회사</span><input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="이름 또는 종목코드 (예: 아이오케이, 078860)" aria-label="회사 이름 또는 종목코드"></label>
+<button class="btn big-btn" type="submit">리뷰 보기</button>
+</form>
+<div id="sug" class="rv-sugw" hidden aria-live="polite"></div>
+</div></section>
+<div id="out" hidden></div>
+</main>
+<script src="assets/review.js?v={BUILD}" defer></script>
+'''
+    h += foot()
+    open(f"{OUT}/review.html", "w", encoding="utf-8").write(h)
+
 # ---------- 순위에서 빠진 종목 ----------
 # 예전에는 매번 stocks 폴더를 통째로 지워서, 순위 밖으로 빠진 종목 주소가 구글에서 404가 됐다.
 # 이제 지난 페이지는 남기고 "지금은 순위 밖" 안내 페이지로 바꿔 쓴다. 종목 이름은 그 파일의 <h1>에서 읽는다.
@@ -756,7 +779,8 @@ json.dump({"name": SITE, "short_name": "저평가레이더", "lang": "ko", "star
           open(f"{OUT}/manifest.webmanifest", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
 shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
-home(); market(); method(); finder()
+shutil.copy(os.path.join(HERE, "review.js"), f"{OUT}/assets/review.js")
+home(); market(); method(); finder(); review()
 for i, s in enumerate(S): stock(i, s)
 for code, name in GONE.items(): gone(code, name)
 notfound()
@@ -764,7 +788,7 @@ open(f"{OUT}/.nojekyll", "w").write("")
 if VER.get("google_file"):  # 구글 Search Console 소유 확인 파일 (지우면 확인이 풀림)
     open(f"{OUT}/{VER['google_file']}", "w").write(f"google-site-verification: {VER['google_file']}")
 open(f"{OUT}/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n")
-urls = ["", "finder.html", "market.html", "method.html"] + [f"stocks/{s['code']}.html" for s in S]
+urls = ["", "finder.html", "review.html", "market.html", "method.html"] + [f"stocks/{s['code']}.html" for s in S]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{BASE}{u}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for u in urls) + "</urlset>\n"
 open(f"{OUT}/sitemap.xml", "w").write(sm)
 print("OK", ASOF, len(S), "stocks")

@@ -32,3 +32,10 @@
 - 업종: 저장소 루트의 `industry.py`가 DART 기업개황의 표준산업분류(induty_code)를 `data/industry.json`에 모은다.
   GitHub Actions `업종 자료 갱신`(.github/workflows/industry.yml)이 매일 오전 6시 30분에 돌고(새 상장사 + 전체의 1/7), 손으로 실행하면 전부 다시 읽는다.
   web_api.py는 이 파일을 GitHub에서 6시간마다 다시 읽어 `/api/screen`의 `ind`(업종 이름) 필터와 결과의 `ind`에 쓴다. 업종 이름 묶음은 `industry.py`의 `RULES`.
+
+## 종목 리뷰 페이지 (review.html)
+
+- 화면: `site/review.js`(build.py가 docs/assets/로 복사), 페이지 틀은 build.py의 `review()`.
+- 회사 이름(일부)이나 종목코드 6자리를 넣으면 web_api.py를 불러 한 화면에 정리한다: 한 줄 요약, 주가·PER·PBR·POR, 회사 개요, 6년 재무 추세, 전환사채·유상증자·희석, 대주주 지분, 상장 위험·회계 이상 신호·1년 주가, 최근 120일 주요 공시.
+- 쓰는 주소: 기존 `summary`·`trend`·`capital`·`holders`·`anomaly`·`pstats`에 새 주소 두 개 `/api/search?q=`(상장사 전체 이름 찾기)와 `/api/stock/{code}/profile`(DART 기업개황·상장 유지 기준·관리종목 지정 위험).
+- 새 주소가 Render에 아직 없으면: 이름 찾기는 `/api/screen?q=`(흑자 회사만)로 대신하고, 회사 개요·상장 위험 칸은 "서버 업데이트 뒤에 보여요"라고 띄운다.
