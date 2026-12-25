@@ -243,14 +243,14 @@
     if (/^[0-9A-Z]{6}$/.test(code)) { showDetail(code); return; }
     showView('search');
     // 처음 들어오면 기본 조건으로 바로 결과를 보여 준다
-    if (!last) { var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.set('limit', '60'); runSearch(p, false); }
+    if (!last) { var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.delete('v'); p.set('limit', '60'); runSearch(p, false); }
   }
   window.addEventListener('hashchange', route);
   window.addEventListener('popstate', function () {
     load(new URLSearchParams(location.search));
     if (/^#[0-9A-Z]{6}$/i.test(location.hash)) { route(); return; }
     showView('search');
-    var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.set('limit', '60');
+    var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.delete('v'); p.set('limit', '60');
     if (!last || lastKey !== p.toString()) runSearch(p, false);
   });
 
