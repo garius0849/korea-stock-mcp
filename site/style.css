@@ -738,3 +738,29 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .rv-disc li.w span{color:var(--warn);font-weight:700}
 .rv-more{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
 #r-listing,#r-anom,#r-px{margin-top:4px}
+
+/* ---------- 좁은 아이폰 화면에서 글자 겹침 막기 (2026-12-26) ---------- */
+.kpis b,.fd-sum b,.cb-k b,.rv-tr b,.rv-dl dd,.rv-hold .nm{overflow-wrap:anywhere}
+.rv-big{flex-wrap:wrap;gap:4px 14px}
+.rv-big b{flex:none;white-space:nowrap}
+.rv-big span{flex:1 1 180px}
+@media(max-width:420px){
+ .rv-kpis b{font-size:19px}
+ .rv-tr{grid-template-columns:2.8em minmax(0,1fr) minmax(0,1fr) 3.9em;gap:8px}
+ .rv-hold li{grid-template-columns:minmax(0,1fr) 4.6em}
+ .rv-hold .rv-bar{display:none}
+ .fd-sum b{font-size:20px}
+}
+.rv-cbs{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.rv-cbs li{border:1px solid var(--line);border-radius:3px;padding:10px 12px;background:var(--bg)}
+.rv-cbh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rv-cbh b{font-family:var(--serif);font-size:17px}
+.rv-cbs dl{margin:8px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.rv-cbs dt{font-size:12px;color:var(--mut)}
+.rv-cbs dd{margin:0;font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.rv-cbs .ok{margin:6px 0 0;font-size:13px}
+/* 종목 찾기 상세 CB 카드: 숫자 칸이 좁으면 2칸으로, 게이지 이름표는 양 끝에서 안쪽으로 */
+.cb-k{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
+.gauge i.gl span{left:-2px;transform:none}
+.gauge i.gr span{left:auto;right:-2px;transform:none}
+.cb-n{margin-top:40px}

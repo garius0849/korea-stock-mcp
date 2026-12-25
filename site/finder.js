@@ -9,11 +9,23 @@
   var NS = 'http://www.w3.org/2000/svg';
 
   // ---------- 공통 ----------
+  // CB 지금 전환 가능 여부: API 값(true/false, 예전 '예'/'아니오'), 없으면 전환청구기간(YYYY-MM-DD ~ YYYY-MM-DD)과 오늘(한국 날짜) 비교
+  function canConvert(r) {
+    var v = r['지금 전환 가능'];
+    if (v === true || v === '예') return true;
+    if (v === false || v === '아니오') return false;
+    var m = String(r['전환청구기간'] || '').match(/(\d{4})\D?(\d{2})\D?(\d{2}).*?(\d{4})\D?(\d{2})\D?(\d{2})/);
+    if (!m) return null;
+    var t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+    return m[1] + m[2] + m[3] <= t && t <= m[4] + m[5] + m[6];
+  }
+  // 게이지 눈금 이름이 카드 밖으로 나가지 않게: 왼쪽 끝은 왼쪽 정렬, 오른쪽 끝은 오른쪽 정렬
+  function edge(x) { var v = parseFloat(x); return v < 14 ? ' gl' : v > 86 ? ' gr' : ''; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(v) { if (v == null || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,%\s]/g, '')); return isNaN(n) ? null : n; }
   function fmt(v, d) { v = num(v); if (v == null) return '–'; return v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
   function eok(v) { v = num(v); if (v == null) return '–'; return Math.abs(v) >= 10000 ? fmt(v / 10000, 2) + '조' : fmt(v) + '억'; }
-  function ymd(s) { s = String(s || ''); return s.length >= 8 ? s.slice(0, 4) + '.' + s.slice(4, 6) + '.' + s.slice(6, 8) : s; }
+  function ymd(s) { s = String(s || '').replace(/-/g, ''); return /^\d{8}/.test(s) ? s.slice(0, 4) + '.' + s.slice(4, 6) + '.' + s.slice(6, 8) : s; }
   function mk(m) { return m === 'KOSPI' ? '코스피' : m === 'KOSDAQ' ? '코스닥' : (m || ''); }
   function el(tag, attrs, parent) {
     var e = document.createElementNS(NS, tag);
@@ -439,9 +451,10 @@
         var cv = num(r['현재 전환가(원)']), fl = num(r['리픽싱 하한(원)']), gap = px && cv ? (px / cv - 1) * 100 : null;
         var lo = Math.min.apply(null, [cv, fl, px].filter(Boolean)) * 0.85, hi = Math.max.apply(null, [cv, fl, px].filter(Boolean)) * 1.15;
         var P = function (v) { return ((v - lo) / (hi - lo) * 100).toFixed(1) + '%'; };
-        return '<div class="fd-card cb"><div class="cb-h"><b>' + esc(r['회차']) + '회차</b><span class="' + (r['지금 전환 가능'] === '예' ? 'pill on' : 'pill') + '">' + (r['지금 전환 가능'] === '예' ? '지금 전환 가능' : '전환 기간 아님') + '</span></div>' +
+        var can = canConvert(r);
+        return '<div class="fd-card cb"><div class="cb-h"><b>' + esc(r['회차']) + '회차</b><span class="' + (can ? 'pill on' : 'pill') + '">' + (can ? '지금 전환 가능' : can === false ? '전환 기간 아님' : '전환 기간 확인 필요') + '</span></div>' +
           '<div class="cb-k"><div><small>미전환 잔액</small><b class="num">' + eok(num(r['미전환 잔액(원)']) / 1e8) + '</b></div><div><small>전환 가능 주식</small><b class="num">' + fmt(r['전환 가능 주식 수']) + '주</b></div><div><small>만기</small><b class="num">' + esc(r['만기'] || '–') + '</b></div></div>' +
-          (cv ? '<div class="gauge">' + (fl ? '<i class="g-fl" style="--x:' + P(fl) + '"><span>하한 ' + fmt(fl) + '</span></i>' : '') + '<i class="g-cv" style="--x:' + P(cv) + '"><span>전환가 ' + fmt(cv) + '</span></i>' + (px ? '<i class="g-px" style="--x:' + P(px) + '"><span>주가 ' + fmt(px) + '</span></i>' : '') + '</div>' : '') +
+          (cv ? '<div class="gauge">' + (fl ? '<i class="g-fl' + edge(P(fl)) + '" style="--x:' + P(fl) + '"><span>하한 ' + fmt(fl) + '</span></i>' : '') + '<i class="g-cv' + edge(P(cv)) + '" style="--x:' + P(cv) + '"><span>전환가 ' + fmt(cv) + '</span></i>' + (px ? '<i class="g-px' + edge(P(px)) + '" style="--x:' + P(px) + '"><span>주가 ' + fmt(px) + '</span></i>' : '') + '</div>' : '') +
           (gap != null ? '<p class="cb-n ' + (gap > 0 ? 'w' : '') + '">' + (gap > 0 ? '주가가 전환가보다 ' + fmt(gap, 1) + '% 높아 전환 후 매도 물량이 나올 수 있어요.' : '주가가 전환가보다 ' + fmt(-gap, 1) + '% 낮아 당장 전환 이점은 적어요. 리픽싱으로 전환가가 내려갈 수 있어요.') + '</p>' : '') +
           '<p class="ok">전환청구기간 ' + esc(r['전환청구기간'] || '–') + ' · 이자율 ' + esc(r['표면/만기 이자율(%)'] || '–') + '%</p></div>';
       }).join('') + '</div>';
