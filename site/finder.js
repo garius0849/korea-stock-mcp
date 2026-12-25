@@ -73,7 +73,7 @@
 
   // ---------- 검색 폼 ----------
   // 조건을 고르면 결과가 바로 바뀐다(버튼·고르기는 즉시, 숫자 칸은 입력을 마치면). 찾기 버튼은 결과로 내려간다.
-  var form = $('#f'), nform = $('#nf'), state = { market: 'ALL' }, goBtn = $('#go');
+  var form = $('#f'), state = { market: 'ALL' }, goBtn = $('#go');
   $$('[data-k="market"]', form).forEach(function (b) {
     b.onclick = function () { state.market = b.dataset.v; $$('[data-k="market"]', form).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); live(); };
   });
@@ -101,7 +101,6 @@
     state.market = p.get('market') || 'ALL';
     $$('[data-k="market"]', form).forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.v === state.market); });
     ['cap_min', 'cap_max', 'por_max', 'pbr_max'].forEach(function (k) { form[k].value = p.get(k) || ''; });
-    nform.q.value = p.get('q') || '';
     var iv = p.get('ind') || '';
     form.ind.value = $$('option', form.ind).some(function (o) { return o.value === iv; }) ? iv : '';
     form.roe_min.value = p.has('roe_min') ? p.get('roe_min') : '5';
@@ -117,7 +116,6 @@
     clearTimeout(liveTimer);
     liveTimer = setTimeout(function () {
       var p = params(); p.set('limit', '60');
-      nform.q.value = '';
       history.replaceState(null, '', p.toString() ? '?' + p.toString() : location.pathname);
       runSearch(p, false);
     }, 450);
@@ -126,21 +124,10 @@
     e.preventDefault();
     clearTimeout(liveTimer);
     var p = params(); p.set('limit', '60');
-    nform.q.value = '';
     history.replaceState(null, '', p.toString() ? '?' + p.toString() : location.pathname);
     if (last && lastKey === p.toString()) { $('#v-result').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); return; }
     runSearch(p, true);
   };
-  // 회사 이름 찾기: 조건과 따로, 이름만으로 찾는다(영업흑자 종목만 나옴)
-  nform.onsubmit = function (e) {
-    e.preventDefault();
-    var q = nform.q.value.trim();
-    if (!q) { nform.q.focus(); return; }
-    var p = new URLSearchParams({ q: q, roe_min: '0', holding: '0', limit: '60' });
-    history.pushState(null, '', '?' + p.toString());
-    runSearch(p, true);
-  };
-
   function setGo(d) {
     goBtn.textContent = d && d.total != null ? fmt(d.total) + '곳 보기' : '찾기';
   }
@@ -157,7 +144,6 @@
     api('/api/screen?' + p.toString(), function () { if (my === seq) st.textContent = waitMsg(Math.round((Date.now() - t0) / 1000)); }).then(function (d) {
       if (my !== seq) return;
       last = d; lastKey = p.toString(); st.textContent = ''; res.classList.remove('busy');
-      d.byName = p.has('q');
       setGo(d);
       renderResults(d);
     }, function (e) {
@@ -177,7 +163,7 @@
   function renderResults(d) {
     var res = $('#res'), R = d.results;
     if (!R.length) {
-      res.innerHTML = '<div class="fd-empty"><h2>조건에 맞는 종목이 없어요</h2><p class="lead">' + (d.byName ? '이름이 맞는 종목이 없거나 영업적자라 빠졌을 수 있어요. 이름을 짧게 넣어 보세요.' : '업종을 넓히거나, POR·PBR 상한을 올리거나 영업ROE 하한을 낮춰 보세요.') + '</p></div>';
+      res.innerHTML = '<div class="fd-empty"><h2>조건에 맞는 종목이 없어요</h2><p class="lead">' + '업종을 넓히거나, POR·PBR 상한을 올리거나 영업ROE 하한을 낮춰 보세요.' + '</p></div>';
       return;
     }
     var flagged = R.filter(function (r) { return r.flags.length; }).length;
@@ -257,14 +243,14 @@
     if (/^[0-9A-Z]{6}$/.test(code)) { showDetail(code); return; }
     showView('search');
     // 처음 들어오면 기본 조건으로 바로 결과를 보여 준다
-    if (!last) runSearch(location.search.length > 1 ? new URLSearchParams(location.search) : (function () { var p = params(); p.set('limit', '60'); return p; })(), false);
+    if (!last) { var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.set('limit', '60'); runSearch(p, false); }
   }
   window.addEventListener('hashchange', route);
   window.addEventListener('popstate', function () {
     load(new URLSearchParams(location.search));
     if (/^#[0-9A-Z]{6}$/i.test(location.hash)) { route(); return; }
     showView('search');
-    var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.set('limit', '60');
+    var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.set('limit', '60');
     if (!last || lastKey !== p.toString()) runSearch(p, false);
   });
 

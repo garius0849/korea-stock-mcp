@@ -659,10 +659,6 @@ def finder():
 </div>
 <p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다.</p>
 </form>
-<form class="fd-name" id="nf" autocomplete="off" role="search">
-<label><span>회사 이름으로 찾기</span><input name="q" type="search" enterkeyhint="search" placeholder="예: 안랩, 시큐" maxlength="30"></label>
-<button class="btn ghost" type="submit">이름 찾기</button>
-</form>
 </div></section>
 
 <section class="band" id="v-result" hidden><div class="wrap">
