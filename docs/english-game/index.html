@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>상황별 필수회화게임</title>
+<!-- 홈 화면 아이콘: 아이폰에서 앱처럼 전체 화면으로 열려요 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="회화게임">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#160f38">
 <meta name="description" content="비즈니스, 일상생활, 여행 상황별로 꼭 필요한 영어 회화를 단어 퀴즈와 회화 연습으로 익히는 게임입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -188,6 +197,8 @@ textarea{min-height:140px;resize:vertical}
 @media(min-width:700px){.stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.spk.playing .w1,.spk.playing .w2{opacity:1}}
 .toprow{display:flex;margin-bottom:10px}.exitb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--chip);color:var(--ink);font-weight:900;font-size:15px;text-decoration:none;box-shadow:0 4px 0 #120c3a}.exitb:active{transform:translateY(2px);box-shadow:0 2px 0 #120c3a}.exitb:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* 홈 화면에서 열 때 맨 위 상태 표시줄(시계·배터리) 뒤를 배경색으로 가려요 */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:60;pointer-events:none}
 </style>
 </head>
 <body>
@@ -195,8 +206,10 @@ textarea{min-height:140px;resize:vertical}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-25-1';
+const BUILD = '2026-12-25-2';
 const ONSITE = /github\.io$/.test(location.hostname);
+// 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요. 앱처럼 위로 쓸어 올려 닫으면 돼요)
+const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
 // 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요
 if (ONSITE) {
   fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
@@ -888,7 +901,7 @@ function hud() {
 function header() {
   const ws = allOf('w'), ss = allOf('s');
   return `<header class="hero"><div class="in">
-    ${ONSITE ? '<div class="toprow"><a class="exitb" href="../">‹ 나가기</a></div>' : ''}${hud()}
+    ${ONSITE && !APP ? '<div class="toprow"><a class="exitb" href="../">‹ 나가기</a></div>' : ''}${hud()}
     <h1><span>상황별</span>필수회화게임</h1>
     <p class="sub">스테이지를 깨면서 비즈니스·일상·여행 영어를 익혀요.</p>
     <div class="stats">
