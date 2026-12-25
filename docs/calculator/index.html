@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>나만의 계산기</title>
-<meta name="description" content="기본 계산과 공학 계산(sin·log·거듭제곱·팩토리얼)을 하는 아이폰용 계산기예요. 곱하기를 먼저 하는 계산 순서와 괄호를 지켜요.">
+<meta name="description" content="기본·공학 계산과 주식 계산(물타기 평단가, 수익률, 상한가·하한가, CB 희석, 적정 주가, 복리)을 하는 아이폰용 계산기예요.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0e2230;--ink:#f2f7f9;--soft:#9fc0cc;--num:#24404f;--numd:#132a36;--fn:#1b3644;--fnd:#0d202a;--op:#41d3a0;--opd:#1f8a64;--opink:#06261b;--eq:#ff7d5c;--eqd:#b9482c;--gold:#ffd24d;--bad:#ff8f8f;--line:rgba(255,255,255,.10)}
+:root{color-scheme:dark;--up:#ff7272;--down:#63b3ff;--bg:#0e2230;--ink:#f2f7f9;--soft:#9fc0cc;--num:#24404f;--numd:#132a36;--fn:#1b3644;--fnd:#0d202a;--op:#41d3a0;--opd:#1f8a64;--opink:#06261b;--eq:#ff7d5c;--eqd:#b9482c;--gold:#ffd24d;--bad:#ff8f8f;--line:rgba(255,255,255,.10)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 html{background:var(--bg)}
@@ -82,6 +82,44 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .chipb.warn{background:#5a2a2a;box-shadow:0 3px 0 #331414}
 .ver{color:rgba(159,192,204,.5);font-size:11px;text-align:center;margin-top:10px}
 /* 가로로 돌리면 공학 버튼과 기본 버튼을 나란히 */
+/* 위쪽 계산기·주식 고르기 */
+.seg{display:flex;margin:0 auto;padding:3px;border-radius:999px;background:var(--fnd);gap:2px}
+.seg button{border:0;border-radius:999px;min-height:34px;padding:0 16px;background:transparent;color:var(--soft);font:800 15px "Figtree","Apple SD Gothic Neo",system-ui,sans-serif;cursor:pointer}
+.seg button.on{background:var(--op);color:var(--opink)}
+.seg button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.stockon .hb{visibility:hidden}
+/* 주식 탭 */
+.stock{display:none}
+.stockon .screen,.stockon .pads{display:none}
+.stockon .stock{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:6px -12px 0;padding:0 12px 24px;-webkit-user-select:text;user-select:text}
+.tools{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+.tools::-webkit-scrollbar{display:none}
+.tchip{flex:0 0 auto;border:0;border-radius:999px;min-height:40px;padding:0 15px;background:var(--fn);color:var(--ink);font:800 15px "Figtree","Apple SD Gothic Neo",system-ui,sans-serif;box-shadow:0 3px 0 var(--fnd);cursor:pointer}
+.tchip.on{background:var(--gold);color:#2a2200;box-shadow:0 3px 0 #a88400}
+.card{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+.ch{display:flex;align-items:center;gap:8px}
+.card h2{font-family:"Jua","Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400;font-size:21px;margin:0 auto 0 0}
+.chipb.sm{min-height:32px;padding:0 12px;font-size:13px}
+.help{color:var(--soft);font-size:14px;margin:6px 0 10px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sh{grid-column:1/-1;margin:6px 0 0;font-size:14px;color:var(--gold);font-weight:800}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fl{font-size:13px;color:var(--soft);font-weight:700}
+.fi{display:flex;align-items:center;background:var(--numd);border:1px solid var(--line);border-radius:12px;padding:0 10px}
+.fi:focus-within{border-color:var(--op)}
+.fi input{flex:1 1 auto;width:100%;min-height:44px;border:0;background:transparent;color:var(--ink);font:700 17px "Figtree","Apple SD Gothic Neo",system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:right;outline:none;padding:0;-webkit-user-select:text;user-select:text}
+.fi em{font-style:normal;color:var(--soft);font-size:13px;margin-left:6px;white-space:nowrap}
+.res{background:rgba(65,211,160,.07);border-color:rgba(65,211,160,.25)}
+.rr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rr:last-child{border-bottom:0}
+.rl{color:var(--soft);font-size:14px}
+.rv{border:0;background:none;padding:0;color:var(--ink);font:800 17px "Figtree","Apple SD Gothic Neo",system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:right;cursor:pointer}
+.rr.big .rv{font-size:24px}
+.rv.up{color:var(--up)}.rv.down{color:var(--down)}
+.rsub{margin:2px 0 6px;color:var(--soft);font-size:13px;text-align:right}
+.rnote{margin:0;color:var(--soft)}
+.rerr{margin:0 0 6px;color:var(--bad);font-weight:700}
+.res .sh{margin-top:12px}
 @media (orientation:landscape) and (max-height:600px){
   #app{max-width:none;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .bar{min-height:32px}.bar h1{font-size:18px}.chipb{min-height:30px;font-size:13px}
@@ -370,8 +408,219 @@ const Calc = (() => {
 
   return { run, fmt, fmtInput, raw, MSG };
 })();
+// ===== 주식 계산 (순수 계산 부분) =====
+const Stock = (() => {
+  // 한국거래소 호가가격단위 (코스피·코스닥 같음, 2023년 1월부터)
+  const tick = p => p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000;
+  const fixf = v => Math.round(v * 1e6) / 1e6; // 소수 찌꺼기 정리
+  const floorTick = p => { const t = tick(p); return Math.floor(fixf(p / t)) * t; };
+  const ceilTick = p => { let t = tick(p), v = Math.ceil(fixf(p / t)) * t; t = tick(v); return Math.ceil(fixf(v / t)) * t; };
+
+  // 상한가·하한가: 기준가×30%를 기준가 호가단위로 버리고, 더하고 뺀 값을 그 가격의 호가단위로 버려요
+  function limits(base, days = 1) {
+    const out = [];
+    let up = base, down = base;
+    for (let d = 0; d < days; d++) {
+      const su = Math.floor(Math.floor(up * 3 / 10) / tick(up)) * tick(up);
+      const sd = Math.floor(Math.floor(down * 3 / 10) / tick(down)) * tick(down);
+      up = floorTick(up + su);
+      down = ceilTick(down - sd); // 기준가가 호가에 맞으면 버림과 같아요. 맞지 않는 값을 넣어도 −30% 밖으로 안 나가게 올림
+      out.push({ up, down });
+    }
+    return out;
+  }
+
+  // 물타기: 여러 번 산 것의 평균 단가
+  function average(buys) {
+    let q = 0, c = 0;
+    for (const [p, n] of buys) { q += n; c += p * n; }
+    return { qty: q, cost: c, avg: q ? c / q : 0 };
+  }
+  // 목표 평단가까지 몇 주를 더 사야 하는지
+  function needQty(cost, qty, target, price) {
+    if (!(qty > 0)) return { err: '먼저 산 가격과 수량을 넣어 주세요' };
+    const avg = cost / qty;
+    if (target >= avg) return { err: '지금 평단가가 이미 목표보다 낮아요' };
+    if (price >= target) return { err: '추가로 사는 가격이 목표 평단가보다 낮아야 해요' };
+    const n = Math.ceil(fixf((cost - target * qty) / (target - price)));
+    return { n, money: n * price, avg: (cost + n * price) / (qty + n) };
+  }
+
+  // 수익률·손익 (수수료는 사고팔 때 모두, 거래세는 팔 때만. 원 미만은 버림)
+  function profit(buy, sell, qty, feePct, taxPct) {
+    const f = feePct / 100, t = taxPct / 100;
+    const buyAmt = buy * qty, sellAmt = sell * qty;
+    const feeB = Math.floor(fixf(buyAmt * f)), feeS = Math.floor(fixf(sellAmt * f)), tax = Math.floor(fixf(sellAmt * t));
+    const net = sellAmt - buyAmt - feeB - feeS - tax;
+    const invested = buyAmt + feeB;
+    const be = buy * (1 + f) / (1 - f - t); // 손익분기 매도가
+    return { buyAmt, sellAmt, feeB, feeS, tax, net, rate: invested ? net / invested * 100 : 0, breakEven: be, breakEvenTick: ceilTick(be) };
+  }
+
+  // 목표가·손절가
+  function targets(avg, upPct, downPct) {
+    const up = avg * (1 + upPct / 100), down = avg * (1 - downPct / 100);
+    return { up, upTick: ceilTick(up), down, downTick: down > 0 ? floorTick(down) : 0 };
+  }
+
+  // CB 전환 희석 (잔액은 억원)
+  function dilution(remainEok, convPrice, shares) {
+    const newShares = Math.floor(fixf(remainEok * 1e8 / convPrice));
+    return { newShares, ofTotal: newShares / (shares + newShares) * 100, ofNow: newShares / shares * 100 };
+  }
+
+  // 복리: 매 기간 수익률 r%로 n번, 매 기간 끝에 add씩 더 넣기
+  function compound(principal, ratePct, n, add = 0) {
+    const r = ratePct / 100;
+    let v = principal;
+    for (let i = 0; i < n; i++) v = v * (1 + r) + add;
+    const paid = principal + add * n;
+    return { value: v, paid, gain: v - paid, gainPct: paid ? (v - paid) / paid * 100 : 0, double: r > 0 ? Math.log(2) / Math.log(1 + r) : null };
+  }
+  // 연평균 수익률 (CAGR)
+  const cagr = (start, end, years) => (Math.pow(end / start, 1 / years) - 1) * 100;
+
+  return { tick, floorTick, ceilTick, limits, average, needQty, profit, targets, dilution, compound, cagr };
+})();
+
+// ===== 주식 탭 화면 =====
+const won = v => (v < 0 ? '−' : '') + Math.round(Math.abs(v)).toLocaleString('en-US') + '원';
+const wonD = v => { // 평단가처럼 소수가 의미 있는 값: 소수 둘째 자리까지
+  const a = Math.abs(v), s = Number.isInteger(Math.round(a * 100) / 100) ? Math.round(a).toLocaleString('en-US') : (Math.round(a * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (v < 0 ? '−' : '') + s + '원';
+};
+const ju = v => Math.round(v).toLocaleString('en-US') + '주';
+const pct = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%';
+const pctPlain = (v, d = 2) => Math.abs(v).toFixed(d) + '%';
+const tone = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
+
+// 도구: 입력칸 [id, 이름, 단위, 기본값] 과 계산
+const TOOLS = [
+  {
+    id: 'avg', name: '물타기', title: '물타기 평단가',
+    help: '여러 번 나눠 산 가격과 수량을 넣으면 평균 단가가 나와요. 아래에 목표 평단가를 넣으면 몇 주를 더 사야 하는지도 알려 줘요.',
+    fields: [['p1', '1차 매수가', '원'], ['q1', '1차 수량', '주'], ['p2', '2차 매수가', '원'], ['q2', '2차 수량', '주'], ['p3', '3차 매수가', '원'], ['q3', '3차 수량', '주'], ['p4', '4차 매수가', '원'], ['q4', '4차 수량', '주'],
+      ['hr', '목표 평단가로 낮추기'], ['T', '목표 평단가', '원'], ['P', '추가로 살 가격', '원']],
+    calc(v) {
+      const buys = [1, 2, 3, 4].map(i => [v['p' + i], v['q' + i]]).filter(([p, q]) => p > 0 && q > 0);
+      if (!buys.length) return { rows: [], note: '1차 매수가와 수량부터 넣어 주세요' };
+      const a = Stock.average(buys);
+      const rows = [['평균 단가', wonD(a.avg), 'big'], ['총 수량', ju(a.qty)], ['총 매수 금액', won(a.cost)]];
+      if (v.T > 0 && v.P > 0) {
+        const r = Stock.needQty(a.cost, a.qty, v.T, v.P);
+        if (r.err) return { rows, err: r.err };
+        rows.push(['hr', '목표까지'], [`${wonD(v.P)}에 더 살 수량`, ju(r.n), 'big'], ['더 필요한 돈', won(r.money)], ['산 뒤 평단가', wonD(r.avg)]);
+      }
+      return { rows };
+    },
+  },
+  {
+    id: 'pnl', name: '수익률', title: '수익률·손익',
+    help: '수수료는 살 때와 팔 때 모두, 거래세는 팔 때만 빼요. 2026년 거래세는 코스피·코스닥 모두 0.20%예요. 증권사 수수료에 맞게 고쳐 쓰세요.',
+    fields: [['buy', '매수가', '원'], ['sell', '매도가', '원'], ['qty', '수량', '주'], ['fee', '수수료율', '%', '0.015'], ['tax', '거래세율', '%', '0.20']],
+    calc(v) {
+      if (!(v.buy > 0) || !(v.qty > 0)) return { rows: [], note: '매수가와 수량을 넣어 주세요' };
+      if (v.fee < 0 || v.tax < 0 || (v.fee || 0) + (v.tax || 0) >= 100) return { rows: [], err: '수수료율·거래세율을 확인해 주세요' };
+      const r = Stock.profit(v.buy, v.sell || 0, v.qty, v.fee || 0, v.tax || 0);
+      const rows = [];
+      if (v.sell > 0) rows.push(['순손익', won(r.net), 'big ' + tone(r.net)], ['수익률', pct(r.rate), tone(r.rate)], ['매수 금액', won(r.buyAmt)], ['매도 금액', won(r.sellAmt)], ['수수료 (살 때+팔 때)', won(r.feeB + r.feeS)], ['거래세', won(r.tax)]);
+      rows.push(['손익분기 매도가', won(r.breakEvenTick) + ' 이상', v.sell > 0 ? '' : 'big'], ['', '세금·수수료 빼고 본전이 되는 값은 ' + wonD(r.breakEven), 'sub']);
+      return { rows };
+    },
+  },
+  {
+    id: 'tgt', name: '목표·손절', title: '목표가·손절가',
+    help: '평단가에서 몇 % 오르면 팔지, 몇 % 내리면 손절할지 넣어요. 주문 가격은 호가 단위에 맞춰 보여 줘요.',
+    fields: [['avg', '평단가', '원'], ['up', '목표 수익', '%', '20'], ['down', '손절', '%', '10'], ['qty', '수량 (선택)', '주']],
+    calc(v) {
+      if (!(v.avg > 0)) return { rows: [], note: '평단가를 넣어 주세요' };
+      if (v.down >= 100) return { rows: [], err: '손절은 100%보다 작아야 해요' };
+      const r = Stock.targets(v.avg, v.up || 0, v.down || 0);
+      const rows = [['목표가 주문', won(r.upTick), 'big up'], ['', `정확히는 ${wonD(r.up)} (호가 단위로 올림)`, 'sub'], ['손절가 주문', won(r.downTick), 'big down'], ['', `정확히는 ${wonD(r.down)} (호가 단위로 내림)`, 'sub']];
+      if (v.qty > 0) rows.push(['hr', '수량 기준 (세금·수수료 전)'], ['목표가에 팔면', won((r.upTick - v.avg) * v.qty), 'up'], ['손절가에 팔면', won((r.downTick - v.avg) * v.qty), 'down']);
+      return { rows };
+    },
+  },
+  {
+    id: 'lim', name: '상·하한가', title: '상한가·하한가',
+    help: '기준가(보통 전날 종가)에서 ±30%를 호가 단위에 맞춰 계산해요. 한국거래소 계산법을 따랐어요.',
+    fields: [['base', '기준가 (전날 종가)', '원'], ['days', '연속 일수', '일', '3']],
+    calc(v) {
+      if (!(v.base > 0)) return { rows: [], note: '기준가를 넣어 주세요' };
+      const days = Math.min(10, Math.max(1, Math.floor(v.days || 1)));
+      const L = Stock.limits(Math.round(v.base), days);
+      const rows = [['상한가', won(L[0].up), 'big up'], ['하한가', won(L[0].down), 'big down'], ['기준가 호가 단위', won(Stock.tick(v.base))]];
+      if (days > 1) {
+        rows.push(['hr', `${days}일 연속이면`]);
+        L.forEach((x, i) => { if (i) rows.push([`${i + 1}일째`, `${won(x.up)} / ${won(x.down)}`, '']); });
+        rows.push(['', `${days}일 연속 상한가면 ${pct((L[days - 1].up / v.base - 1) * 100, 1)}`, 'sub']);
+      }
+      return { rows };
+    },
+  },
+  {
+    id: 'cb', name: 'CB 희석', title: 'CB 전환 희석',
+    help: '아직 전환되지 않은 CB가 모두 주식으로 바뀌면 주식 수가 얼마나 늘어나는지 계산해요.',
+    fields: [['remain', '미전환 잔액', '억원'], ['conv', '전환가', '원'], ['shares', '지금 발행 주식 수', '주'], ['price', '지금 주가 (선택)', '원']],
+    calc(v) {
+      if (!(v.remain > 0) || !(v.conv > 0) || !(v.shares > 0)) return { rows: [], note: '잔액·전환가·주식 수를 넣어 주세요' };
+      const r = Stock.dilution(v.remain, v.conv, v.shares);
+      const rows = [['늘어날 주식 수', ju(r.newShares), 'big'], ['전환 뒤 전체에서 차지하는 몫', pctPlain(r.ofTotal)], ['지금 주식 수 대비', pct(r.ofNow)], ['전환 뒤 전체 주식 수', ju(v.shares + r.newShares)]];
+      if (v.price > 0) {
+        const g = (v.price / v.conv - 1) * 100;
+        rows.push(['hr', '지금 주가로 보면'], ['전환가 대비 주가', pct(g), tone(g)], ['', g > 0 ? '주가가 전환가보다 높아서 전환해 팔 가능성이 커요' : '주가가 전환가보다 낮아서 당장 전환할 이유는 적어요', 'sub']);
+      }
+      return { rows };
+    },
+  },
+  {
+    id: 'val', name: '적정주가', title: 'PER·PBR 적정 주가',
+    help: '주당순이익(EPS)×목표 PER, 주당순자산(BPS)×목표 PBR로 적정 주가를 계산해요. 지금 주가를 넣으면 몇 % 싼지 비싼지도 보여 줘요.',
+    fields: [['eps', 'EPS (주당순이익)', '원'], ['per', '목표 PER', '배', '10'], ['bps', 'BPS (주당순자산)', '원'], ['pbr', '목표 PBR', '배', '1'], ['price', '지금 주가 (선택)', '원']],
+    calc(v) {
+      const rows = [];
+      const gap = fair => (fair / v.price - 1) * 100;
+      if (v.eps) {
+        const f = v.eps * (v.per || 0);
+        rows.push(['PER 기준 적정 주가', v.eps > 0 ? won(f) : 'EPS가 적자라 못 구해요', 'big']);
+        if (v.price > 0 && v.eps > 0) rows.push(['지금 PER', (v.price / v.eps).toFixed(2) + '배'], ['지금 주가 대비', pct(gap(f)), tone(gap(f))]);
+      }
+      if (v.bps) {
+        const f = v.bps * (v.pbr || 0);
+        if (rows.length) rows.push(['hr', '']);
+        rows.push(['PBR 기준 적정 주가', v.bps > 0 ? won(f) : 'BPS가 마이너스라 못 구해요', 'big']);
+        if (v.price > 0 && v.bps > 0) rows.push(['지금 PBR', (v.price / v.bps).toFixed(2) + '배'], ['지금 주가 대비', pct(gap(f)), tone(gap(f))]);
+      }
+      if (!rows.length) return { rows: [], note: 'EPS나 BPS 중 하나는 넣어 주세요' };
+      return { rows };
+    },
+  },
+  {
+    id: 'cmp', name: '복리', title: '복리 수익',
+    help: '기간마다 같은 수익률로 불어날 때 얼마가 되는지 계산해요. 기간은 해·달 어느 것이든 수익률과 같은 단위로 넣으면 돼요.',
+    fields: [['p', '원금', '원'], ['r', '기간 수익률', '%', '10'], ['n', '기간 수', '번', '10'], ['add', '매 기간 추가로 넣을 돈 (선택)', '원'],
+      ['hr', '연평균 수익률 구하기'], ['s', '처음 금액', '원'], ['e', '나중 금액', '원'], ['y', '걸린 햇수', '년']],
+    calc(v) {
+      const rows = [];
+      if (v.p > 0 && v.n > 0) {
+        if (v.r <= -100) return { rows: [], err: '수익률은 −100%보다 커야 해요' };
+        const n = Math.min(1000, Math.floor(v.n));
+        const r = Stock.compound(v.p, v.r || 0, n, v.add || 0);
+        rows.push(['최종 금액', won(r.value), 'big'], ['넣은 돈', won(r.paid)], ['번 돈', won(r.gain), tone(r.gain)], ['수익률', pct(r.gainPct), tone(r.gainPct)]);
+        if (r.double) rows.push(['', `이 수익률이면 약 ${r.double.toFixed(1)}기간마다 2배가 돼요`, 'sub']);
+      }
+      if (v.s > 0 && v.e > 0 && v.y > 0) {
+        if (rows.length) rows.push(['hr', '']);
+        const c = Stock.cagr(v.s, v.e, v.y);
+        rows.push(['연평균 수익률', pct(c), 'big ' + tone(c)]);
+      }
+      if (!rows.length) return { rows: [], note: '원금과 기간 수를 넣어 주세요' };
+      return { rows };
+    },
+  },
+];
 // ===== 화면 =====
-const BUILD = '2026-12-26-1';
+const BUILD = '2026-12-26-2';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요 (처음 열 때, 다시 돌아올 때 모두)
 function checkVersion() {
@@ -388,7 +637,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---- 저장 (이 기기에만) ----
 const KEY = 'mycalc.v1';
 const S = (() => {
-  const d = { deg: true, sci: false, mem: null, ans: 0, hist: [] };
+  const d = { deg: true, sci: false, mem: null, ans: 0, hist: [], view: 'calc', tool: 'avg', sv: {} };
   try { return Object.assign(d, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return d; }
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -453,8 +702,8 @@ function layout() {
   $('app').innerHTML = `
   <header class="bar">
     ${ONSITE ? '<a class="chipb exitb" href="../home/">‹ 나가기</a>' : ''}
-    <h1>계산기</h1>
-    <button class="chipb" data-k="hist">기록</button>
+    <div class="seg" role="tablist" aria-label="화면 고르기"><button role="tab" data-k="view-calc">계산기</button><button role="tab" data-k="view-stock">주식</button></div>
+    <button class="chipb hb" data-k="hist">기록</button>
   </header>
   <section class="screen" aria-label="계산 화면">
     <div class="flags"><span class="flag" id="fDeg"></span><span class="flag" id="fInv">INV</span><span class="flag" id="fMem">M</span></div>
@@ -466,7 +715,8 @@ function layout() {
     <div class="strip">${STRIP.map(([k, l]) => keyB(k, l, 'f')).join('')}</div>
     <div class="grid sci" id="sci">${SCI.map(([k, l, , c]) => keyB(k, l, c)).join('')}</div>
     <div class="grid basic">${BASIC.map(([k, l, c]) => keyB(k, l, c)).join('')}</div>
-  </div>`;
+  </div>
+  <section class="stock" id="stock" aria-label="주식 계산"></section>`;
 }
 
 // ---- 키 누르기 ----
@@ -600,6 +850,7 @@ function press(k) {
   else if (['MC', 'MR', 'M+', 'M−', 'MR2'].includes(k)) memory(k);
   else if (k === 'mode') { S.sci = !S.sci; save(); }
   else if (k === 'hist') return openHist();
+  else if (k === 'view-calc' || k === 'view-stock') { S.view = k.slice(5); save(); if (S.view === 'stock') drawStock(); }
   else if (k === 'copy') return copyResult();
   render();
 }
@@ -621,6 +872,10 @@ function render() {
   $('fMem').hidden = S.mem == null;
   $('sci').hidden = !S.sci;
   $('app').classList.toggle('scion', S.sci);
+  const stockOn = S.view === 'stock';
+  $('app').classList.toggle('stockon', stockOn);
+  document.querySelectorAll('.seg [data-k]').forEach(b => { const on = b.dataset.k === 'view-' + S.view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  if (stockOn) return;
   document.querySelector('[data-k="mode"]').textContent = S.sci ? '기본' : '공학';
   document.querySelector('[data-k="DEG"]').textContent = S.deg ? 'DEG' : 'RAD';
   const ik = document.querySelector('[data-k="INV"]'); ik.classList.toggle('on', inv);
@@ -684,9 +939,72 @@ function openHist() {
 }
 function closeSheet() { const s = $('sheet'); if (s) s.remove(); }
 
+// ---- 주식 탭 ----
+const num = s => { if (s == null) return undefined; const t = String(s).replace(/[,\s원%주배억번년일]/g, '').replace('−', '-'); if (t === '' || t === '-' || t === '.') return undefined; const v = Number(t); return Number.isFinite(v) ? v : undefined; };
+const curTool = () => TOOLS.find(t => t.id === S.tool) || TOOLS[0];
+function toolVals(t) {
+  const saved = S.sv[t.id] || {};
+  const raw = {}, vals = {};
+  for (const [id, , , def] of t.fields) { if (id === 'hr') continue; raw[id] = saved[id] != null ? saved[id] : (def || ''); vals[id] = num(raw[id]); }
+  return { raw, vals };
+}
+function drawStock() {
+  const t = curTool(), { raw } = toolVals(t);
+  const fields = t.fields.map(([id, label, unit]) => id === 'hr'
+    ? `<h3 class="sh">${esc(label)}</h3>`
+    : `<label class="fld"><span class="fl">${esc(label)}</span><span class="fi"><input id="f-${id}" data-f="${id}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${esc(String(raw[id]))}"><em>${esc(unit)}</em></span></label>`).join('');
+  $('stock').innerHTML = `
+    <div class="tools" role="tablist">${TOOLS.map(x => `<button class="tchip${x.id === t.id ? ' on' : ''}" data-t="${x.id}" role="tab" aria-selected="${x.id === t.id}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="card">
+      <div class="ch"><h2>${esc(t.title)}</h2><button class="chipb sm" data-sa="reset">지우기</button></div>
+      <p class="help">${esc(t.help)}</p>
+      <div class="fields">${fields}</div>
+    </div>
+    <div class="card res" id="sres" aria-live="polite"></div>
+    <p class="ver">값을 누르면 숫자가 복사돼요 · 버전 ${BUILD}</p>`;
+  drawResult();
+  const on = $('stock').querySelector('.tchip.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function drawResult() {
+  const t = curTool(), { vals } = toolVals(t);
+  let r;
+  try { r = t.calc(vals); } catch (e) { r = { rows: [], err: '계산할 수 없는 값이에요' }; }
+  const rows = r.rows.map(([l, v, c = '']) => l === 'hr'
+    ? `<h3 class="sh">${esc(v)}</h3>`
+    : l === '' ? `<p class="rsub">${esc(v)}</p>`
+    : `<div class="rr ${c.split(' ').includes('big') ? 'big' : ''}"><span class="rl">${esc(l)}</span><button class="rv ${c}" data-copy="${esc(v)}">${esc(v)}</button></div>`).join('');
+  $('sres').innerHTML = (r.err ? `<p class="rerr">${esc(r.err)}</p>` : '') + (rows || (r.note ? `<p class="rnote">${esc(r.note)}</p>` : ''));
+}
+function stockInput(e) {
+  const inp = e.target.closest('[data-f]'); if (!inp) return;
+  const t = curTool();
+  (S.sv[t.id] = S.sv[t.id] || {})[inp.dataset.f] = inp.value;
+  save(); drawResult();
+}
+function stockBlur(e) { // 다 쓰면 쉼표를 넣어 읽기 쉽게
+  const inp = e.target.closest('[data-f]'); if (!inp) return;
+  const v = num(inp.value);
+  if (v !== undefined && Math.abs(v) >= 1000 && !/\./.test(inp.value)) { inp.value = v.toLocaleString('en-US'); stockInput(e); }
+}
+function stockClick(e) {
+  const tc = e.target.closest('[data-t]'), sa = e.target.closest('[data-sa]'), cp = e.target.closest('[data-copy]');
+  if (tc) { S.tool = tc.dataset.t; save(); drawStock(); }
+  else if (sa && sa.dataset.sa === 'reset') { delete S.sv[curTool().id]; save(); drawStock(); toast('입력을 지웠어요'); }
+  else if (cp) {
+    const n = cp.dataset.copy.match(/−?[\d,]+(\.\d+)?/);
+    if (!n) return;
+    const s = n[0].replace(/,/g, '').replace('−', '-');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(() => toast(n[0] + ' 복사했어요'), () => toast('복사하지 못했어요'));
+  }
+}
+
 // ---- 시작 ----
 layout();
 render();
+if (S.view === 'stock') drawStock();
+$('stock').addEventListener('input', stockInput);
+$('stock').addEventListener('focusout', stockBlur);
+$('stock').addEventListener('click', stockClick);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-k]');
   if (!b || b.closest('#sheet')) return;
@@ -700,6 +1018,7 @@ const KB = { '*': '×', 'x': '×', '/': '÷', '-': '−', '+': '+', 'Enter': '='
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ($('sheet')) { if (e.key === 'Escape') closeSheet(); return; }
+  if (S.view === 'stock' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k = /^[0-9]$/.test(e.key) ? e.key : KB[e.key];
   if (k) { e.preventDefault(); press(k); }
 });
