@@ -12,6 +12,16 @@
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- 공통 ----------
+  // CB 지금 전환 가능 여부: API 값(true/false, 예전 '예'/'아니오'), 없으면 전환청구기간(YYYY-MM-DD ~ YYYY-MM-DD)과 오늘(한국 날짜) 비교
+  function canConvert(r) {
+    var v = r['지금 전환 가능'];
+    if (v === true || v === '예') return true;
+    if (v === false || v === '아니오') return false;
+    var m = String(r['전환청구기간'] || '').match(/(\d{4})\D?(\d{2})\D?(\d{2}).*?(\d{4})\D?(\d{2})\D?(\d{2})/);
+    if (!m) return null;
+    var t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+    return m[1] + m[2] + m[3] <= t && t <= m[4] + m[5] + m[6];
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(v) { if (v == null || v === '' || typeof v === 'boolean') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,%\s]/g, '')); return isNaN(n) ? null : n; }
   function fmt(v, d) { v = num(v); if (v == null) return '–'; return v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
@@ -265,11 +275,14 @@
     } else if (dil.error) html += '<p class="fd-none">희석 계산: ' + esc(dil.error) + '</p>';
     var rows = cb['회차별'] || [];
     if (rows.length) {
-      html += '<div class="tbl rv-tbl"><table><thead><tr><th>회차</th><th>미전환 잔액</th><th>전환가</th><th>전환 가능 주식</th><th>지금 전환</th><th>만기</th></tr></thead><tbody>' +
-        rows.map(function (r) {
-          var now = r['지금 전환 가능'] === true || r['지금 전환 가능'] === '예';
-          return '<tr><td>' + esc(r['회차']) + '회</td><td class="num">' + eok(num(r['미전환 잔액(원)']) / 1e8) + '</td><td class="num">' + fmt(r['현재 전환가(원)']) + '원</td><td class="num">' + fmt(r['전환 가능 주식 수']) + '주</td><td>' + (now ? '<span class="vb bad">가능</span>' : '<span class="vb">아직</span>') + '</td><td class="num">' + esc(r['만기'] || '–') + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
+      // 표 대신 회차별 카드: 아이폰 좁은 화면에서도 글자가 겹치거나 잘리지 않게
+      html += '<ul class="rv-cbs">' + rows.map(function (r) {
+        var now = canConvert(r);
+        return '<li><div class="rv-cbh"><b>' + esc(r['회차']) + '회차</b>' + (now ? '<span class="vb bad">지금 전환 가능</span>' : now === false ? '<span class="vb">전환 기간 아님</span>' : '<span class="vb">기간 확인 필요</span>') + '</div>' +
+          '<dl><div><dt>미전환 잔액</dt><dd class="num">' + eok(num(r['미전환 잔액(원)']) / 1e8) + '</dd></div><div><dt>현재 전환가</dt><dd class="num">' + fmt(r['현재 전환가(원)']) + '원</dd></div>' +
+          '<div><dt>전환 가능 주식</dt><dd class="num">' + fmt(r['전환 가능 주식 수']) + '주</dd></div><div><dt>만기</dt><dd class="num">' + esc(r['만기'] || '–') + '</dd></div></dl>' +
+          (r['전환청구기간'] ? '<p class="ok">전환청구기간 ' + esc(r['전환청구기간']) + '</p>' : '') + '</li>';
+      }).join('') + '</ul>';
       facts.cbn = rows.length;
     } else if (cb.error) html += '<p class="fd-none">전환사채: ' + esc(cb.error) + '</p>';
     else html += '<p class="fd-none">만기가 남은 전환사채가 없습니다.</p>';
