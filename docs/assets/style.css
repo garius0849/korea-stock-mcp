@@ -376,10 +376,13 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
 .checks label span{color:var(--ink);font-size:15px}
 .fd-go{display:flex;gap:14px;flex-wrap:wrap;align-items:end}
 .fd-go .sel{flex:1 1 220px}
-.fd-form .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(max-width:600px){.fd-form .grid2{grid-template-columns:minmax(0,1fr)}}
 .fd-form .sel select{flex:1;min-width:0;width:100%;background:transparent;border:0;color:var(--ink);font:inherit;font-weight:700;font-size:16px;outline:none;min-height:44px;text-align:right;text-align-last:right}
-.fd-form .grid2+.fd-note{margin-top:-12px}
+.fd-name{margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.fd-name label{flex:1 1 220px;display:flex;align-items:center;gap:8px;border-bottom:1.5px solid var(--rule);padding:0 4px;min-height:48px}
+.fd-name label span{font-size:13px;color:var(--mut);white-space:nowrap}
+.fd-name input{flex:1;width:100%;min-width:0;background:transparent;border:0;color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:right;outline:none}
+#res.busy{opacity:.45;transition:opacity .2s}
+.fd-name .btn{min-height:44px;cursor:pointer;font-family:var(--sans)}
 .fd-go select{flex:1;background:transparent;border:0;color:var(--ink);font:inherit;font-weight:700;font-size:15px;outline:none;min-height:44px}
 .big-btn{min-height:52px;padding:0 36px;font-size:17px;flex:0 0 auto;cursor:pointer;font-family:var(--sans)}
 @media(max-width:600px){.big-btn{flex:1 1 100%;justify-content:center}}
