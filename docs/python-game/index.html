@@ -48,7 +48,7 @@ h1{margin:0;font-size:clamp(38px,11vw,52px);line-height:1.05;color:var(--yel);te
 .btn.main:not([disabled]):active{box-shadow:0 1px 0 #a8961c}
 .btn[disabled]{opacity:.45;cursor:default}
 .note{font-size:14px;color:var(--soft);margin:12px 0 0}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);margin:calc(-1 * env(safe-area-inset-top) - 18px) -16px 0;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;border-bottom:1px solid var(--line)}
 .x{min-height:44px;padding:0 4px;color:var(--soft);font-size:15px}
 .hearts{font-size:20px;letter-spacing:2px;color:var(--red)}
 .hearts i{font-style:normal}.hearts i.off{color:var(--line)}
@@ -135,7 +135,11 @@ button.ln:not([disabled]):hover{background:#18245a}
 .pend{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:5;margin:14px 0 0;padding:16px;border-radius:20px;background:var(--card);border:2px solid var(--yel);box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .pendh{margin:0 0 4px;font-family:"Jua","Apple SD Gothic Neo",sans-serif;font-size:21px}
 .here.cont{background:var(--teal)}
-.savex{font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px}
+.savex{min-height:46px;font-weight:700;font-size:16px;color:#0b1433;background:var(--teal);border-radius:999px;padding:0 16px;box-shadow:0 3px 0 #2a8a8e}
+.savex:active{transform:translateY(2px);box-shadow:0 1px 0 #2a8a8e}
+.endrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;margin-top:14px}
+.endrow .go{margin-top:0}
+.savenote{display:flex;gap:8px;align-items:center;margin:14px 0 0;padding:10px 14px;border-radius:14px;background:rgba(79,193,198,.12);border:1px solid rgba(79,193,198,.4);font-size:15px}
 claude-share{flex:none;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -413,6 +417,14 @@ function getQ(id) {
 }
 
 // ===== 저장 =====
+const BUILD = '2026-12-25-3';
+// 사이트(github.io)에서 예전 파일이 남아 있으면 새 파일로 다시 열어요
+if (typeof location !== 'undefined' && /github\.io$/.test(location.hostname)) {
+  fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD && !location.search.includes('v=' + m[1])) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(() => {});
+}
 const KEY = 'pyquest.v1';
 const fresh = () => ({ st: {}, wrong: {}, points: 0, answered: 0, correct: 0, days: [], updated: 0 });
 function load() {
@@ -693,7 +705,8 @@ function home() {
         stars(r.stars || 0, 'stars') + (r.best ? '<span class="sub">최고 ' + r.best + '점</span>' : '') + '</button>';
     }).join('') + '</div>' +
     pendSheet() +
-    '<p class="today">단계마다 12문제가 나오고, 다시 해도 매번 다른 문제예요. 최근에 푼 문제는 뒤로 미뤄요. 풀던 판은 저절로 저장돼서, 나갔다 와도 이어서 풀 수 있어요.</p>' +
+    '<p class="savenote">진도와 풀던 판은 저절로 저장돼요. 언제든 창을 닫고 나가도 돼요.</p>' +
+    '<p class="today">단계마다 12문제가 나오고, 다시 해도 매번 다른 문제예요. 최근에 푼 문제는 뒤로 미뤄요. </p>' +
     '<div class="row2"><button class="btn" data-act="review"' + (wn || savedFor('review') ? '' : ' disabled') + '>' + (savedFor('review') ? '오답 노트 이어 하기' : '오답 노트 ' + wn + '문제') + '</button><button class="btn" type="button" data-act="reset">진도 초기화</button></div>' +
     '<p class="note">정답률 ' + acc + ', 지금까지 ' + S.answered + '문제를 풀었어요. 문제마다 힌트와 질문하기가 있고, 풀고 나면 풀이를 펼쳐 볼 수 있어요.</p></div>';
 }
@@ -771,7 +784,7 @@ function play() {
     else if (q.t === 'type') head = '<p class="res no">아쉬워요</p><p>정답: <code>' + esc(q.ans[0]) + '</code></p>';
     else head = '<p class="res no">아쉬워요 · 정답은 ' + esc(q.o[0].replace(/\n/g, ' / ')) + '</p>';
     res = '<div class="fb" role="status">' + head + '<p>' + esc(q.w) + '</p></div>';
-    nextBtn = (R.sol ? solution(q, false) : '') + '<button class="btn main go" data-act="next">' + (R.hearts <= 0 || R.i + 1 >= R.ids.length ? '결과 보기' : '다음 문제') + '</button>';
+    nextBtn = (R.sol ? solution(q, false) : '') + '<div class="endrow"><button class="btn" data-act="quit">저장하고 나가기</button><button class="btn main go" data-act="next">' + (R.hearts <= 0 || R.i + 1 >= R.ids.length ? '결과 보기' : '다음 문제') + '</button></div>';
   }
   return '<div class="wrap"><div class="top"><button class="x savex" data-act="quit">저장하고 나가기</button><span class="hearts" aria-label="하트 ' + R.hearts + '개">' + Array.from({ length: R.max }, (_, i) => '<i class="' + (i < R.hearts ? '' : 'off') + '">♥</i>').join('') + '</span></div>' +
     '<div class="meter"><b>' + esc(st.name) + '</b><span>' + (R.i + 1) + ' / ' + R.ids.length + '</span><b style="margin-left:auto">' + R.score + '<span>점</span></b>' + (R.combo >= 2 ? '<span class="combo">' + R.combo + '연속!</span>' : '') + '</div>' +
