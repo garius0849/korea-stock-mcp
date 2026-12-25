@@ -3,7 +3,7 @@
   "short_name": "수학퀘스트",
   "lang": "ko",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#163a32",

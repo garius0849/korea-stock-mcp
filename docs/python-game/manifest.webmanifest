@@ -3,7 +3,7 @@
   "short_name": "파이썬탐험대",
   "lang": "ko",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0b1433",

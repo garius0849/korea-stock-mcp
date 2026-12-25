@@ -158,7 +158,7 @@ main{padding-top:calc(env(safe-area-inset-top) + 12px)}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-25-2';
+const BUILD = '2026-12-25-3';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -1032,9 +1032,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // 사이트(github.io)에서 열었는지, 홈 화면 아이콘(전체 화면)으로 열었는지
 const SITE = typeof ONSITE !== 'undefined' && ONSITE;
 const INAPP = typeof APP !== 'undefined' && APP;
-const exitHtml = () => SITE && !INAPP
-  ? '<div class="exitrow"><a class="exitb" href="../" data-a="saveonly">‹ 나가기</a></div>'
-  : '<div class="exitrow"><button type="button" class="exitb" data-a="leave">‹ 나가기</button></div>';
+// 나가기: 사이트판은 진도를 저장하고 "앱 홈"(네 앱을 모은 화면)으로 가요.
+// Claude 링크에서는 앱 홈을 새 창으로 열어요
+const HOME_URL = 'https://garius0849.github.io/korea-stock-mcp/home/';
+const exitHtml = () => '<div class="exitrow"><a class="exitb" data-a="saveonly" href="' + (SITE ? '../home/"' : HOME_URL + '" target="_blank" rel="noopener"') + '>‹ 나가기</a></div>';
 const SBY = Object.fromEntries(STAGES.map(s => [s.id, s]));
 const LVXP = 200;
 const level = () => Math.floor(S.xp / LVXP) + 1;
@@ -1309,11 +1310,6 @@ function renderSheet() {
   if (sheet.t === 'resume') {
     const r = S.saved[sheet.key];
     inner = '<div class="sh"><h2>' + esc(stageName(sheet.key)) + '</h2></div><p class="note">저장된 판이 있어요 (' + (r.i + 1) + ' / ' + r.ids.length + ' 번째 문제).</p><div class="gap"><button type="button" class="btn" data-a="resume" data-v="' + esc(sheet.key) + '">이어 하기</button><button type="button" class="btn sub" data-a="restart" data-v="' + esc(sheet.key) + '">새로 시작</button><button type="button" class="btn sub" data-a="close">닫기</button></div>';
-  } else if (sheet.t === 'leave') {
-    const how = INAPP ? '홈 화면으로 나가려면 화면 맨 아래 막대를 위로 쓸어 올리세요. 다음에 아이콘을 누르면 이어서 할 수 있어요.'
-      : SITE ? '이 화면을 닫으면 돼요. 다음에 열면 이어서 할 수 있어요.'
-      : 'Claude 화면의 닫기(×)나 뒤로 버튼으로 나가면 돼요. 다음에 링크를 열면 이어서 할 수 있어요.';
-    inner = '<div class="sh"><h2>진도를 저장했어요</h2></div><p class="note" style="font-size:16px;color:var(--ink)">' + how + '</p><div class="gap"><button type="button" class="btn" data-a="close">계속 풀기</button></div>';
   } else if (sheet.t === 'reset') {
     inner = '<div class="sh"><h2>진도를 처음부터?</h2></div><p class="note">레벨, 별, 오답 노트, 저장된 판이 모두 지워져요. 되돌릴 수 없어요.</p><div class="gap"><button type="button" class="btn" data-a="resetgo" style="background:var(--cor);box-shadow:0 5px 0 #b35648">모두 지우기</button><button type="button" class="btn sub" data-a="close">취소</button></div>';
   } else if (sheet.t === 'ask') {
@@ -1351,7 +1347,6 @@ function act(a, v) {
     case 'resetask': sheet = { t: 'reset' }; renderSheet(); break;
     case 'resetgo': S = fresh(); save(); push(); sheet = null; view = 'home'; render(); break;
     case 'saveexit': saveExit(); break;
-    case 'leave': save(); push(); sheet = { t: 'leave' }; renderSheet(); break;
     case 'saveonly': save(); break;
     case 'pick': submit(+v); break;
     case 'key': {

@@ -206,7 +206,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-25-2';
+const BUILD = '2026-12-25-3';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요. 앱처럼 위로 쓸어 올려 닫으면 돼요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -901,7 +901,7 @@ function hud() {
 function header() {
   const ws = allOf('w'), ss = allOf('s');
   return `<header class="hero"><div class="in">
-    ${ONSITE && !APP ? '<div class="toprow"><a class="exitb" href="../">‹ 나가기</a></div>' : ''}${hud()}
+    ${ONSITE ? '<div class="toprow"><a class="exitb" href="../home/">‹ 나가기</a></div>' : ''}${hud()}
     <h1><span>상황별</span>필수회화게임</h1>
     <p class="sub">스테이지를 깨면서 비즈니스·일상·여행 영어를 익혀요.</p>
     <div class="stats">
