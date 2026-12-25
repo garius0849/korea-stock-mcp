@@ -3,7 +3,7 @@
   "short_name": "회화게임",
   "lang": "ko",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#160f38",

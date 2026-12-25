@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>앱 홈</title>
+<meta name="description" content="소형주 저평가 레이더, 상황별 필수회화게임, 파이썬 탐험대, 고등수학 핵심 퀘스트를 한곳에서 여는 홈 화면입니다.">
+<!-- 홈 화면 아이콘: 아이폰에서 앱처럼 전체 화면으로 열려요. scope를 사이트 전체로 둬서 네 앱으로 갔다가 돌아와도 같은 앱 안에 있어요 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="앱홈">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14102b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14102b;--ink:#fff;--soft:#c6bfe8;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 "Figtree","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;background:radial-gradient(90% 45% at 15% 0%,rgba(101,78,231,.45),transparent 70%),radial-gradient(70% 40% at 100% 25%,rgba(47,210,124,.18),transparent 70%),radial-gradient(80% 40% at 50% 100%,rgba(255,111,91,.16),transparent 70%),var(--bg);background-attachment:fixed;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:9;pointer-events:none}
+main{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) max(18px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 36px) max(18px,env(safe-area-inset-left))}
+h1,h2,.jua{font-family:"Jua","Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400;margin:0}
+.day{color:var(--soft);font-weight:700;font-size:15px;margin:0 0 4px}
+h1{font-size:clamp(34px,9vw,48px);line-height:1.05}
+.lead{color:var(--soft);margin:8px 0 22px}
+.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:380px){.apps{grid-template-columns:minmax(0,1fr)}}
+.app{position:relative;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:26px;text-decoration:none;color:var(--ink);background:var(--c);box-shadow:0 7px 0 var(--d),inset 0 0 0 2px rgba(255,255,255,.08);transition:transform .08s,box-shadow .08s;min-height:210px;overflow:hidden}
+.app::after{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.07)}
+.app:active{transform:translateY(6px);box-shadow:0 1px 0 var(--d),inset 0 0 0 2px rgba(255,255,255,.08)}
+.app:focus-visible{outline:3px solid #ffcc33;outline-offset:3px}
+.app img{width:76px;height:76px;border-radius:20px;box-shadow:0 6px 16px rgba(0,0,0,.35);position:relative;z-index:1}
+.app h2{font-size:23px;line-height:1.15;position:relative;z-index:1}
+.app p{margin:0;font-size:14px;line-height:1.45;color:rgba(255,255,255,.85);position:relative;z-index:1}
+.app .go{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.25);font-weight:800;font-size:14px;position:relative;z-index:1}
+.app .tag{position:absolute;top:14px;right:14px;z-index:1;padding:3px 10px;border-radius:999px;background:#ffcc33;color:#1a1238;font-weight:800;font-size:12px;display:none}
+.app .tag.on{display:inline-block}
+.radar{--c:linear-gradient(155deg,#2b583e,#1f3d2c);--d:#122619}
+.eng{--c:linear-gradient(155deg,#6a52ec,#3a2a9a);--d:#241a66}
+.py{--c:linear-gradient(155deg,#1f3480,#0b1433);--d:#060b20}
+.math{--c:linear-gradient(155deg,#2a6a5b,#163a32);--d:#0c231e}
+.tip{margin-top:26px;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--soft);font-size:14px}
+.tip b{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.app{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<p class="day" id="day">오늘</p>
+<h1>오늘은 뭐 할까요?</h1>
+<p class="lead">앱을 누르면 바로 열려요. 앱에서 "나가기"를 누르면 이 화면으로 돌아와요.</p>
+<div class="apps">
+  <a class="app radar" href="../"><span class="tag" id="t-radar"></span><img src="../apple-touch-icon.png" alt="" width="76" height="76"><h2>저평가 레이더</h2><p>시가총액 500억 미만 소형주 저평가 순위와 종목 찾기</p><span class="go">열기 ›</span></a>
+  <a class="app eng" href="../english-game/"><span class="tag" id="t-eng"></span><img src="../english-game/apple-touch-icon.png" alt="" width="76" height="76"><h2>상황별 필수회화게임</h2><p>비즈니스·일상·여행 영어를 스테이지로 익혀요</p><span class="go">열기 ›</span></a>
+  <a class="app py" href="../python-game/"><span class="tag" id="t-py"></span><img src="../python-game/apple-touch-icon.png" alt="" width="76" height="76"><h2>파이썬 탐험대</h2><p>지도를 따라가며 파이썬 코드를 읽고 풀어요</p><span class="go">열기 ›</span></a>
+  <a class="app math" href="../math-game/"><span class="tag" id="t-math"></span><img src="../math-game/apple-touch-icon.png" alt="" width="76" height="76"><h2>고등수학 핵심 퀘스트</h2><p>공식 정리와 매번 바뀌는 문제로 고등수학을 익혀요</p><span class="go">열기 ›</span></a>
+</div>
+<p class="tip"><b>홈 화면에 두기</b> · 사파리 아래 공유 버튼 → "홈 화면에 추가"를 누르면 "앱홈" 아이콘이 생겨요. 이 아이콘 하나로 네 앱을 오가면 돼요.</p>
+</main>
+<script>
+{
+  const d = new Date();
+  document.getElementById('day').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + '일월화수목금토'[d.getDay()] + '요일';
+  // 풀던 판이 저장돼 있으면 카드에 "이어하기" 표시 (이 기기에 저장된 진도만 봐요)
+  const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const mark = (id, on) => { const el = document.getElementById(id); if (el && on) { el.textContent = '이어하기'; el.classList.add('on'); } };
+  const m = read('hsmath.v1'); mark('t-math', m && m.saved && Object.keys(m.saved).length > 0);
+  const p = read('pyquest.v1'); mark('t-py', p && p.saved && Object.keys(p.saved).length > 0);
+}
+</script>
+</body>
+</html>
