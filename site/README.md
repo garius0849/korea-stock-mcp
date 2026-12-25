@@ -21,6 +21,7 @@
 - `data/verify.json`(선택): `{"google": "...", "naver": "..."}` 검색엔진 소유 확인 코드. 홈 페이지 head에 들어간다.
 - `style.css`: 사이트 스타일. build.py가 docs/assets/로 복사한다.
 - `app.js`: 화면에 들어올 때 그래프 움직임·숫자 카운트업. build.py가 docs/assets/로 복사한다.
+- `icons/`: 아이폰 홈 화면 아이콘(180·192·512 PNG). build.py가 docs/ 맨 위로 복사하고 `docs/manifest.webmanifest`도 만든다.
 
 ## 종목 찾기 페이지 (finder.html)
 
