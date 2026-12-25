@@ -80,6 +80,18 @@ main.pad-on{padding-bottom:calc(env(safe-area-inset-bottom) + 300px)}
 .exitb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--card2);color:var(--ink);font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 4px 0 #0e2924}
 .exitb:active{transform:translateY(2px);box-shadow:0 2px 0 #0e2924}
 /* 공식 */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:16px;background:var(--dark);margin:0 0 12px}
+.tab{min-height:46px;border-radius:12px;text-align:center;font-family:"Jua",sans-serif;font-size:18px;color:var(--soft)}
+.tab.on{background:var(--yel);color:var(--dark)}
+.notesbtn{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 4px;padding:14px 16px;border-radius:18px;background:var(--card2);border:2px solid var(--yel);box-shadow:0 5px 0 #173f37}
+.notesbtn:active{transform:translateY(4px);box-shadow:0 1px 0 #173f37}
+.notesbtn .ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--yel);color:var(--dark);display:grid;place-items:center;font-size:20px}
+.notesbtn b{display:block;font-family:"Jua",sans-serif;font-weight:400;font-size:20px}.notesbtn small{color:var(--soft);font-weight:700;font-size:14px}
+.notesbtn .go,.nrow .go{margin-left:auto;font-family:"Jua",sans-serif;font-size:24px;color:var(--yel)}
+.nidx{display:grid;gap:8px;margin-top:8px}
+.nrow{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;border-radius:16px;background:var(--card);border:2px solid var(--line)}
+.nrow .ico{width:56px;height:46px}.nrow b{display:block;font-family:"Jua",sans-serif;font-weight:400;font-size:18px}.nrow small{color:var(--soft);font-weight:700;font-size:13px}
+.sheet .tabs{margin-bottom:8px}
 .world{font-size:26px;margin:26px 0 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.world small{font-family:"Figtree",sans-serif;font-size:14px;color:var(--soft);font-weight:700}
 .pcard{border-color:#5b7f6e}.pst{margin:6px 0 4px;padding-left:22px}.pst li{margin:7px 0;padding-left:4px}.pst li.new{animation:pop .35s ease-out}
 .lcard{border-radius:18px;background:var(--card);border:2px solid var(--line);padding:12px 14px;margin-bottom:10px}
@@ -160,17 +172,22 @@ main{padding-top:calc(env(safe-area-inset-top) + 12px)}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-25-4';
+const BUILD = '2026-12-25-5';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
 // 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요
-if (ONSITE && typeof fetch === 'function') {
+// 홈 화면 아이콘 앱은 백그라운드에 두었다가 다시 열면 예전 페이지를 그대로 보여 줘서, 다시 보일 때마다도 확인해요
+function checkBuild() {
+  if (!ONSITE || typeof fetch !== 'function') return;
   fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
     const m = t.match(/const BUILD = '([^']+)'/);
     if (m && m[1] !== BUILD && !location.search.includes('v=' + m[1])) location.replace(location.pathname + '?v=' + m[1]);
   }).catch(() => {});
 }
+checkBuild();
+addEventListener('pageshow', e => { if (e.persisted) checkBuild(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuild(); });
 // ===== 수학 도구 =====
 const T = String.raw, BS = "\\";
 function mkRng(seed) {
@@ -1679,10 +1696,22 @@ const starsHtml = (n, cls) => '<span class="' + (cls || 'stars') + '" aria-label
 const totalStars = () => STAGES.reduce((a, s) => a + ((S.st[s.id] || {}).stars || 0), 0) + ((S.st.boss || {}).stars || 0) + ((S.st.mboss || {}).stars || 0);
 // 공식·증명 노트: 증명은 한 줄씩 펼쳐 봐요
 const PS = {};
-function notesHtml(sid) {
+let LTAB = 'f';
+function tabsHtml(sid, tab, act) {
+  const nf = LESSONS[sid].length, np2 = PROOFS.filter(p => p.s === sid).length;
+  return '<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (tab === 'f') + '" class="tab' + (tab === 'f' ? ' on' : '') + '" data-a="' + act + '" data-v="f">공식 ' + nf + '</button><button type="button" role="tab" aria-selected="' + (tab === 'p') + '" class="tab' + (tab === 'p' ? ' on' : '') + '" data-a="' + act + '" data-v="p">증명 ' + np2 + '</button></div>';
+}
+function notesHtml(sid, tab) {
   const pr = PROOFS.filter(p => p.s === sid);
-  return LESSONS[sid].map(([h, f, n]) => '<div class="lcard"><h3>' + esc(h) + '</h3>' + tex(f, true) + (n ? '<p class="nt">' + md(n) + '</p>' : '') + '</div>').join('')
-    + (pr.length ? '<h2 class="jua" style="font-size:22px;margin:18px 0 10px">증명</h2>' + pr.map(p => {
+  if (tab === 'f') return formulasHtml(sid) + (pr.length ? '<button type="button" class="btn sub" style="width:100%;margin-top:6px" data-a="' + (sheet && sheet.t === 'notes' ? 'stab' : 'ltab') + '" data-v="p">이 단원 증명 ' + pr.length + '개 보기 ›</button>' : '');
+  if (tab === 'p') return proofsHtml(sid, pr);
+  return formulasHtml(sid) + proofsHtml(sid, pr);
+}
+function formulasHtml(sid) {
+  return LESSONS[sid].map(([h, f, n]) => '<div class="lcard"><h3>' + esc(h) + '</h3>' + tex(f, true) + (n ? '<p class="nt">' + md(n) + '</p>' : '') + '</div>').join('');
+}
+function proofsHtml(sid, pr) {
+  return (pr.length ? '<p class="note">증명마다 "증명 한 줄씩 보기"를 누르면 한 줄씩 펼쳐져요.</p>' + pr.map(p => {
       const k = PS[p.id] || 0;
       return '<div class="lcard pcard" id="pf-' + p.id + '"><h3>' + esc(p.t) + '</h3>' + tex(p.f, true)
         + (k ? '<ol class="pst">' + p.st.slice(0, k).map((x, i) => '<li' + (i === k - 1 ? ' class="new"' : '') + '>' + md(x) + '</li>').join('') + '</ol>' : '')
@@ -1846,6 +1875,7 @@ function render() {
   else if (view === 'play') $app.innerHTML = vPlay();
   else if (view === 'result') $app.innerHTML = vResult();
   else if (view === 'review') $app.innerHTML = vReview();
+  else if (view === 'noteidx') $app.innerHTML = vNoteIdx();
   renderSheet();
 }
 const HERO_SVG = '<svg viewBox="0 0 360 140" role="img" aria-label="칠판에 그린 포물선, 사인 곡선, 접선 그래프">'
@@ -1873,13 +1903,21 @@ function vHome() {
     + '<div class="hud"><div class="lv"><small>LV</small><b>' + lv + '</b></div><div class="xpw"><div class="lab"><span>경험치 ' + xin + ' / ' + LVXP + '</span><span>총 ' + S.xp + ' XP</span></div><div class="bar"><i style="width:' + (xin / LVXP * 100) + '%"></i></div></div></div>'
     + '<div class="row" style="margin-top:8px"><span class="pill">★ ' + totalStars() + ' / ' + (STAGES.length + 2) * 3 + '</span><button type="button" class="pill" data-a="review">오답 노트 ' + wn + '</button>' + (S.ans ? '<span class="pill">정답률 ' + Math.round(S.ok / S.ans * 100) + '%</span>' : '') + '</div>'
     + cont
+    + '<button type="button" class="notesbtn" data-a="noteidx"><span class="ic">' + tex('\\therefore') + '</span><span><b>공식·증명 노트</b><small>모든 단원의 공식과 증명을 한 줄씩</small></span><span class="go">›</span></button>'
     + [['m', '중등 기초', 'mboss', '중학교에서 꼭 알아야 할 것'], ['h', '고등 핵심', 'boss', '고등학교 수학의 핵심']].map(([w, wn, bk, sub]) => {
       const b = S.st[bk] || {};
       return '<h2 class="world">' + wn + '<small>' + sub + '</small></h2><div class="grid">' + STAGES.filter(s => s.w === w).map(card).join('')
         + '<div class="stage boss"><div class="hd"><div class="ico" style="color:#ffd84d">' + tex('\\star') + '</div><div><h3>' + esc(stageName(bk)) + (S.saved[bk] ? '<span class="tag saved">이어 하기</span>' : '') + '</h3><div class="meta">' + starsHtml(b.stars || 0) + ' · ' + wn + ' 모든 단원에서 15문제' + (b.plays ? ' · 최고 ' + b.best + '/15' : '') + '</div></div></div>'
         + '<div class="row"><button type="button" class="btn sm" data-a="stage" data-v="' + bk + '">시험 보기 ›</button></div></div></div>';
     }).join('')
-    + '<div class="foot"><button type="button" data-a="resetask">진도 초기화</button></div>';
+    + '<div class="foot"><button type="button" data-a="resetask">진도 초기화</button></div>' + (typeof BUILD !== 'undefined' ? '<p class="note" style="text-align:center">버전 ' + esc(BUILD) + '</p>' : '');
+}
+function vNoteIdx() {
+  $app.className = '';
+  return '<div class="top"><button type="button" class="back" data-a="home">‹ 지도</button><div class="ttl">공식·증명 노트</div></div>'
+    + '<p class="note" style="font-size:16px;color:var(--ink)">단원을 누르면 그 단원의 증명이 열려요. 증명은 한 줄씩 펼쳐 볼 수 있어요.</p>'
+    + [['m', '중등 기초'], ['h', '고등 핵심']].map(([w, wn]) => '<h2 class="world">' + wn + '</h2><div class="nidx">' + STAGES.filter(s => s.w === w).map(s =>
+      '<button type="button" class="nrow" data-a="proofs" data-v="' + s.id + '"><span class="ico" style="color:' + s.c + '">' + tex(s.icon) + '</span><span class="nm"><b>' + esc(s.n) + '</b><small>공식 ' + LESSONS[s.id].length + ' · 증명 ' + PROOFS.filter(p => p.s === s.id).length + '</small></span><span class="go">›</span></button>').join('') + '</div>').join('');
 }
 function vLesson() {
   const s = SBY[lessonId]; if (!s) { view = 'home'; return vHome(); }
@@ -1888,7 +1926,7 @@ function vLesson() {
   return '<div class="top"><button type="button" class="back" data-a="home">‹ 지도</button><div class="ttl">' + esc(s.n) + ' 공식·증명</div></div>'
     + (s.isNew ? '<div class="newbox">아직 배우지 않은 내용이에요. 공식 세 개(곱, 몫, 연쇄법칙)만 외우면 됩니다. 문제마다 힌트와 풀이가 있어요.</div>' : '')
     + (s.id === 'integ' ? '<div class="newbox">정적분은 언제나 <b>위끝 넣은 값 − 아래끝 넣은 값</b>. 아래끝이 0이어도 $e^0=1$처럼 0이 아닌 값이 남을 수 있어요.</div>'.replace('$e^0=1$', tex('e^0=1')) : '')
-    + notesHtml(s.id);
+    + tabsHtml(s.id, LTAB, 'ltab') + notesHtml(s.id, LTAB);
 }
 function vPlay() {
   const q = curQ(); if (!q) { view = 'home'; R = null; return vHome(); }
@@ -1961,7 +1999,7 @@ function renderSheet() {
     const r = S.saved[sheet.key];
     inner = '<div class="sh"><h2>' + esc(stageName(sheet.key)) + '</h2></div><p class="note">저장된 판이 있어요 (' + (r.i + 1) + ' / ' + r.ids.length + ' 번째 문제).</p><div class="gap"><button type="button" class="btn" data-a="resume" data-v="' + esc(sheet.key) + '">이어 하기</button><button type="button" class="btn sub" data-a="restart" data-v="' + esc(sheet.key) + '">새로 시작</button><button type="button" class="btn sub" data-a="close">닫기</button></div>';
   } else if (sheet.t === 'notes') {
-    inner = '<div class="sh"><h2>' + esc((SBY[sheet.sid] || {}).n || '') + ' 공식·증명</h2><button type="button" class="back" data-a="close">닫기</button></div><div class="body" id="notesbody">' + notesHtml(sheet.sid) + '</div>';
+    inner = '<div class="sh"><h2>' + esc((SBY[sheet.sid] || {}).n || '') + ' 공식·증명</h2><button type="button" class="back" data-a="close">닫기</button></div>' + tabsHtml(sheet.sid, sheet.tab || 'f', 'stab') + '<div class="body" id="notesbody">' + notesHtml(sheet.sid, sheet.tab || 'f') + '</div>';
   } else if (sheet.t === 'reset') {
     inner = '<div class="sh"><h2>진도를 처음부터?</h2></div><p class="note">레벨, 별, 오답 노트, 저장된 판이 모두 지워져요. 되돌릴 수 없어요.</p><div class="gap"><button type="button" class="btn" data-a="resetgo" style="background:var(--cor);box-shadow:0 5px 0 #b35648">모두 지우기</button><button type="button" class="btn sub" data-a="close">취소</button></div>';
   } else if (sheet.t === 'ask') {
@@ -1987,7 +2025,11 @@ function renderSheet() {
 function act(a, v) {
   switch (a) {
     case 'home': view = 'home'; sheet = null; render(); scrollTop(); break;
-    case 'lesson': lessonId = v; view = 'lesson'; render(); scrollTop(); break;
+    case 'lesson': lessonId = v; LTAB = 'f'; view = 'lesson'; render(); scrollTop(); break;
+    case 'proofs': lessonId = v; LTAB = 'p'; view = 'lesson'; render(); scrollTop(); break;
+    case 'ltab': LTAB = v === 'p' ? 'p' : 'f'; render(); scrollTop(); break;
+    case 'stab': if (sheet && sheet.t === 'notes') { sheet.tab = v === 'p' ? 'p' : 'f'; renderSheet(); const nb = document.getElementById('notesbody'); if (nb) nb.scrollTop = 0; } break;
+    case 'noteidx': view = 'noteidx'; render(); scrollTop(); break;
     case 'stage': if (S.saved[v]) { sheet = { t: 'resume', key: v }; renderSheet(); } else startRound(v); break;
     case 'resume': sheet = null; resume(v); break;
     case 'restart': sheet = null; delete S.saved[v]; startRound(v); break;
