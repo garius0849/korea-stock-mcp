@@ -1,10 +1,14 @@
-import json, csv, os, sys, math, re, shutil, statistics as st
+import json, csv, os, sys, math, re, shutil, hashlib, statistics as st
 from html import escape as E, unescape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import industry  # 업종 이름 목록(종목 찾기 화면의 업종 고르기)
 OUT = os.path.join(HERE, "..", "docs")
+# 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
+# 파일 주소 뒤에 ?v=버전을 붙여 아이폰(사파리·홈 화면 아이콘)이 예전 파일을 다시 쓰지 않게 하고, 맨 아래에 보여 준다.
+BUILD = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read()
+                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js"))).hexdigest()[:7]
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "소형주 저평가 레이더"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
@@ -83,9 +87,12 @@ def head(title, desc, path, depth=0):
 {ver}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f3d2c'/%3E%3Cpath d='M3 6h10M3 9.5h10M3 13h6' stroke='%23eef2e8' stroke-width='1.4'/%3E%3Cpath d='M5.5 2.5v11' stroke='%23c0321e' stroke-width='1.2'/%3E%3C/svg%3E">
 {FONT}
-<link rel="stylesheet" href="{pre}assets/style.css">
-<script>document.documentElement.classList.add('js')</script>
-<script src="{pre}assets/app.js" defer></script>
+<meta name="site-build" content="{BUILD}">
+<link rel="stylesheet" href="{pre}assets/style.css?v={BUILD}">
+<script>document.documentElement.classList.add('js');
+// 예전 화면이 캐시에 남아 있으면(홈 화면 아이콘·사파리) 새 화면으로 다시 연다
+(function(){{if(!/github\\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{{cache:'no-store'}}).then(function(r){{return r.text()}}).then(function(t){{var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='{BUILD}')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(function(){{}})}})();</script>
+<script src="{pre}assets/app.js?v={BUILD}" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -105,6 +112,7 @@ def foot(depth=0):
 <span>시가총액은 네이버 금융 시세({ASOF} 기준), 재무 수치는 금융감독원 DART 사업보고서에서 가져왔습니다.</span>
 <span>단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않습니다.</span>
 <span><a href="{pre}method.html">선정 기준과 용어 설명 보기</a></span>
+<span class="ver">화면 버전 {BUILD}</span>
 </div></footer>
 </body>
 </html>
@@ -491,7 +499,7 @@ def stock(i, s):
 
 <section class="band"><div class="wrap"><nav aria-label="이전·다음 종목">{pg}</nav></div></section>
 </main>
-<script src="../assets/insight.js" defer></script>
+<script src="../assets/insight.js?v={BUILD}" defer></script>
 '''
     h += foot(1)
     open(f"{OUT}/stocks/{s['code']}.html", "w", encoding="utf-8").write(h)
@@ -668,8 +676,8 @@ def finder():
 
 <div id="v-detail" hidden></div>
 </main>
-<script src="assets/insight.js" defer></script>
-<script src="assets/finder.js" defer></script>
+<script src="assets/insight.js?v={BUILD}" defer></script>
+<script src="assets/finder.js?v={BUILD}" defer></script>
 '''
     h += foot()
     open(f"{OUT}/finder.html", "w", encoding="utf-8").write(h)
