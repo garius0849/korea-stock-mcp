@@ -74,6 +74,12 @@ def head(title, desc, path, depth=0):
 <meta property="og:site_name" content="{E(SITE)}">
 <meta name="theme-color" content="#eef2e8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111813" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="{BASE}manifest.webmanifest">
+<link rel="apple-touch-icon" href="{BASE}apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="저평가레이더">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 {ver}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f3d2c'/%3E%3Cpath d='M3 6h10M3 9.5h10M3 13h6' stroke='%23eef2e8' stroke-width='1.4'/%3E%3Cpath d='M5.5 2.5v11' stroke='%23c0321e' stroke-width='1.2'/%3E%3C/svg%3E">
 {FONT}
@@ -731,6 +737,15 @@ os.makedirs(f"{OUT}/stocks", exist_ok=True)
 os.makedirs(f"{OUT}/assets", exist_ok=True)
 shutil.copy(os.path.join(HERE, "style.css"), f"{OUT}/assets/style.css")
 shutil.copy(os.path.join(HERE, "app.js"), f"{OUT}/assets/app.js")
+# 홈 화면 아이콘: 아이폰에서 홈 화면에 추가하면 앱처럼 주소창 없이 열린다
+for _ic in ("apple-touch-icon.png", "icon-192.png", "icon-512.png"):
+    shutil.copy(os.path.join(HERE, "icons", _ic), f"{OUT}/{_ic}")
+json.dump({"name": SITE, "short_name": "저평가레이더", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone",
+           "background_color": "#eef2e8", "theme_color": "#eef2e8",
+           "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+                     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+                     {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]},
+          open(f"{OUT}/manifest.webmanifest", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
 shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
 home(); market(); method(); finder()
