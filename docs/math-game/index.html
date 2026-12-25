@@ -80,6 +80,8 @@ main.pad-on{padding-bottom:calc(env(safe-area-inset-bottom) + 300px)}
 .exitb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--card2);color:var(--ink);font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 4px 0 #0e2924}
 .exitb:active{transform:translateY(2px);box-shadow:0 2px 0 #0e2924}
 /* 공식 */
+.world{font-size:26px;margin:26px 0 4px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.world small{font-family:"Figtree",sans-serif;font-size:14px;color:var(--soft);font-weight:700}
+.pcard{border-color:#5b7f6e}.pst{margin:6px 0 4px;padding-left:22px}.pst li{margin:7px 0;padding-left:4px}.pst li.new{animation:pop .35s ease-out}
 .lcard{border-radius:18px;background:var(--card);border:2px solid var(--line);padding:12px 14px;margin-bottom:10px}
 .lcard h3{font-size:18px;color:var(--yel);margin-bottom:2px}
 .lcard .nt{color:var(--soft);font-size:15px;margin:0}
@@ -108,7 +110,7 @@ main.pad-on{padding-bottom:calc(env(safe-area-inset-bottom) + 300px)}
 .sol ol{margin:6px 0 8px;padding-left:22px}.sol li{margin:6px 0;padding-left:4px}
 .sol li.new{animation:pop .35s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.sol li.new{animation:none}.btn,.bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.sol li.new,.pst li.new{animation:none}.btn,.bar i{transition:none}}
 /* 아래쪽 고정 */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(16,36,31,.97);border-top:2px solid var(--line);padding:10px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(12px,env(safe-area-inset-left))}
 .dock .in{max-width:640px;margin:0 auto;display:flex;gap:10px}
@@ -158,7 +160,7 @@ main{padding-top:calc(env(safe-area-inset-top) + 12px)}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-25-3';
+const BUILD = '2026-12-25-4';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -978,7 +980,639 @@ const GEN = [
       T`$P(Z\le0)=P(Z\ge0)=0.5$ 와 대칭을 쓰세요.`, st, { ty, pz });
   } }
 ];
-const GBY = Object.fromEntries(GEN.map(g => [g.id, g]));
+// ===== 중등 기초 =====
+STAGES.forEach(s => { s.w = 'h'; });
+STAGES.unshift(
+  { id: 'mnum', w: 'm', n: '수와 식', icon: T`-3+\tfrac12`, c: '#7fd0f5' },
+  { id: 'meq', w: 'm', n: '방정식과 부등식', icon: T`ax+b=0`, c: '#ffd84d' },
+  { id: 'mfac', w: 'm', n: '곱셈공식과 인수분해', icon: T`(a+b)^2`, c: '#ff8a7a' },
+  { id: 'mroot', w: 'm', n: '제곱근과 이차방정식', icon: T`\sqrt{a}`, c: '#9be26b' },
+  { id: 'mfn', w: 'm', n: '일차·이차함수', icon: T`y=ax+b`, c: '#c9a7ff' },
+  { id: 'mgeo', w: 'm', n: '도형', icon: T`a^2+b^2=c^2`, c: '#ffb347' },
+  { id: 'mstat', w: 'm', n: '확률과 통계 기초', icon: T`\bar{x}`, c: '#5ec8f2' }
+);
+Object.assign(LESSONS, {
+  mnum: [
+    ['부호 규칙', T`(-)\times(-)=(+),\quad (-)\times(+)=(-),\quad a-(-b)=a+b`],
+    ['계산 순서', T`\text{거듭제곱}\to\text{괄호}\to\times,\div\to+,-`],
+    ['분수의 덧셈', T`\dfrac{a}{b}+\dfrac{c}{d}=\dfrac{ad+bc}{bd}`, '분모를 같게(통분) 한 뒤 분자끼리 더합니다'],
+    ['거듭제곱의 부호', T`(-a)^{\text{짝수}}=a^{\text{짝수}},\qquad (-a)^{\text{홀수}}=-a^{\text{홀수}}`],
+    ['식의 값', T`x=-2 \;\Rightarrow\; x^2=(-2)^2=4`, '문자에 음수를 넣을 때는 괄호로 감싸서 넣어요']
+  ],
+  meq: [
+    ['일차방정식', T`ax+b=cx+d \;\Rightarrow\; (a-c)x=d-b \;\Rightarrow\; x=\dfrac{d-b}{a-c}`],
+    ['등식의 성질', T`A=B \Rightarrow A+c=B+c,\quad Ac=Bc,\quad \dfrac{A}{c}=\dfrac{B}{c}\ (c\ne0)`],
+    ['연립방정식 (가감법)', T`\begin{cases}ax+by=e\\ cx+dy=f\end{cases}`, '한 문자의 계수를 맞춰 더하거나 빼서 없앱니다'],
+    ['부등식', T`a<b \Rightarrow -a>-b`, '음수를 곱하거나 나누면 부등호 방향이 바뀌어요']
+  ],
+  mfac: [
+    ['곱셈공식 ①', T`(a+b)^2=a^2+2ab+b^2,\qquad (a-b)^2=a^2-2ab+b^2`],
+    ['곱셈공식 ②', T`(a+b)(a-b)=a^2-b^2`],
+    ['곱셈공식 ③', T`(x+a)(x+b)=x^2+(a+b)x+ab`],
+    ['인수분해', T`x^2+(a+b)x+ab=(x+a)(x+b)`, '곱해서 상수항, 더해서 $x$의 계수가 되는 두 수를 찾아요'],
+    ['자주 쓰는 변형', T`x^2+y^2=(x+y)^2-2xy`]
+  ],
+  mroot: [
+    ['제곱근', T`\sqrt{a^2}=|a|,\qquad (\sqrt a)^2=a\ (a\ge0)`],
+    ['곱과 몫', T`\sqrt a\sqrt b=\sqrt{ab},\qquad \dfrac{\sqrt a}{\sqrt b}=\sqrt{\dfrac ab}`],
+    ['간단히', T`\sqrt{a^2b}=a\sqrt b\ \ (a>0)`, '예: $\\sqrt{72}=\\sqrt{36\\times2}=6\\sqrt2$'],
+    ['분모의 유리화', T`\dfrac{a}{\sqrt b}=\dfrac{a\sqrt b}{b}`],
+    ['이차방정식', T`(x-p)(x-q)=0 \Rightarrow x=p\ \text{또는}\ x=q`],
+    ['근의 공식', T`ax^2+bx+c=0 \Rightarrow x=\dfrac{-b\pm\sqrt{b^2-4ac}}{2a}`]
+  ],
+  mfn: [
+    ['기울기', T`\dfrac{y_2-y_1}{x_2-x_1}`, '$x$가 1 늘 때 $y$가 늘어나는 양'],
+    ['일차함수', T`y=ax+b:\ \text{기울기 }a,\ \ y\text{절편 }b,\ \ x\text{절편 }-\dfrac{b}{a}`],
+    ['점과 기울기', T`y-q=a(x-p)`, '기울기 $a$, 점 $(p,q)$를 지나는 직선'],
+    ['두 직선의 교점', T`ax+b=cx+d \text{ 의 해가 교점의 } x\text{좌표}`],
+    ['이차함수', T`y=a(x-p)^2+q:\ \text{꼭짓점 }(p,\,q),\ \text{축 }x=p`, '$a>0$ 아래로 볼록, $a<0$ 위로 볼록']
+  ],
+  mgeo: [
+    ['피타고라스 정리', T`a^2+b^2=c^2\ (c\text{는 빗변})`],
+    ['닮음비와 넓이·부피', T`m:n \Rightarrow \text{넓이 } m^2:n^2,\ \ \text{부피 } m^3:n^3`],
+    ['원주각', T`\text{원주각}=\dfrac12\times\text{중심각}`, '지름에 대한 원주각은 $90^\\circ$'],
+    ['삼각비', T`\sin A=\dfrac{a}{c},\quad \cos A=\dfrac{b}{c},\quad \tan A=\dfrac{a}{b}`, '$c$는 빗변, $a$는 $A$의 맞은편 변'],
+    ['특수각', T`\sin30^\circ=\dfrac12,\ \sin45^\circ=\dfrac{\sqrt2}{2},\ \sin60^\circ=\dfrac{\sqrt3}{2}`],
+    ['부채꼴', T`\text{넓이}=\pi r^2\times\dfrac{\theta}{360},\qquad \text{호의 길이}=2\pi r\times\dfrac{\theta}{360}`]
+  ],
+  mstat: [
+    ['평균', T`\bar x=\dfrac{x_1+x_2+\cdots+x_n}{n}`],
+    ['중앙값', T`\text{크기순으로 늘어놓았을 때 한가운데 값}`, '개수가 짝수면 가운데 두 값의 평균'],
+    ['최빈값', T`\text{가장 많이 나온 값}`],
+    ['분산과 표준편차', T`\text{분산}=\dfrac{\sum(x_i-\bar x)^2}{n},\qquad \text{표준편차}=\sqrt{\text{분산}}`],
+    ['확률', T`P=\dfrac{\text{그 사건의 경우의 수}}{\text{모든 경우의 수}}`, '주사위 2개는 모든 경우가 $6\\times6=36$']
+  ]
+});
+const deg = d => d + '^\\circ';
+GEN.push(
+  // ---------- 수와 식 ----------
+  { id: 'mn1', s: 'mnum', make(r) {
+    const a = r.nz(-9, 9), b = r.nz(-6, 6), c = r.nz(-5, 5), d = r.nz(-9, 9), ans = a + b * c - d;
+    return num(T`$${np(a)}+${np(b)}\times${np(c)}-${np(d)}$ 를 계산하면?`, ans,
+      '곱셈을 먼저, 그다음 왼쪽부터 더하고 빼요. 음수를 빼면 더하기가 돼요.',
+      [T`곱셈 먼저: $${np(b)}\times${np(c)}=${b * c}$`, T`$${a}${sg(b * c)}-${np(d)}=${a + b * c}${sg(-d)}=${ans}$`], { a, b, c, d });
+  } },
+  { id: 'mn2', s: 'mnum', make(r) {
+    const b = r.p([2, 3, 4, 5, 6]), d = r.p([2, 3, 4, 6, 8]), a = r.nz(-5, 5), c = r.nz(-5, 5), minus = r.c();
+    const x = F(a, b), y = F(c, d), ans = minus ? Fsub(x, y) : Fadd(x, y);
+    return num(T`$${ft(x)} ${minus ? '-' : '+'} ${fp(y)}$ 를 계산하면? (분수는 / 로 입력)`, ans,
+      '분모를 같게(통분) 한 뒤 분자끼리 계산해요.',
+      [T`통분: $\dfrac{${a * d}}{${b * d}} ${minus ? '-' : '+'} \left(\dfrac{${c * b}}{${b * d}}\right)$`, T`$=\dfrac{${minus ? a * d - c * b : a * d + c * b}}{${b * d}}=${ft(ans)}$`], { a, b, c, d, minus });
+  } },
+  { id: 'mn3', s: 'mnum', make(r) {
+    const x = r.nz(-4, 4), y = r.nz(-4, 4), p = r.nz(-3, 3), q = r.nz(-4, 4), c = r.i(-5, 5), ans = p * x * x + q * x * y + c * y;
+    return num(T`$x=${x},\ y=${y}$ 일 때, $${poly([p, 0, 0]).replace('x^{2}', 'x^2')}${sg(q, 'xy')}${c ? sg(c, 'y') : ''}$ 의 값은?`, ans,
+      '음수는 괄호로 감싸서 넣으세요.',
+      [T`$${p}\times${np(x)}^2${q ? sg(q) + '\\times' + np(x) + '\\times' + np(y) : ''}${c ? sg(c) + '\\times' + np(y) : ''}$`, T`$=${p * x * x}${sg(q * x * y)}${c ? sg(c * y) : ''}=${ans}$`], { p, q, c, x, y });
+  } },
+  { id: 'mn4', s: 'mnum', make(r) {
+    const a = r.nz(-6, 6), b = r.nz(-6, 6);
+    const good = poly([1, a + b, a * b]), bad = [poly([1, a * b, a + b]), poly([1, a + b, -a * b]), poly([1, -(a + b), a * b]), poly([1, a - b, a * b])];
+    return mc(r, T`$(x${sg(a)})(x${sg(b)})$ 를 전개하면?`, M(good), bad.map(M),
+      T`$(x+a)(x+b)=x^2+(a+b)x+ab$`,
+      [T`$x$의 계수: $${a}+${np(b)}=${a + b}$`, T`상수항: $${a}\times${np(b)}=${a * b}$`, T`$${good}$`], { a, b });
+  } },
+  { id: 'mn5', s: 'mnum', make(r) {
+    const a = r.p([-2, -3, 2, 3]), n = r.i(2, 4), b = r.p([-1, 2, -2, 3]), m = r.i(2, 3);
+    const A = a ** n, B = b ** m, prod = A * B; const dv = r.p([1, 2, -2, 4, -4, 3, -3].filter(x => prod % x === 0)); const ans = prod / dv;
+    return num(T`$(${a})^${n}\times(${b})^${m}\div(${dv})$ 를 계산하면?`, ans,
+      '음수의 짝수 제곱은 +, 홀수 제곱은 − 예요.',
+      [T`$(${a})^${n}=${A},\ (${b})^${m}=${B}$`, T`$${A}\times${np(B)}\div${np(dv)}=${prod}\div${np(dv)}=${ans}$`], { a, n, b, m, dv });
+  } },
+
+  // ---------- 방정식과 부등식 ----------
+  { id: 'me1', s: 'meq', make(r) {
+    let a, c; do { a = r.nz(-6, 7); c = r.nz(-6, 7); } while (a === c);
+    const x = r.i(-6, 8), b = r.i(-9, 9), d = (a - c) * x + b;
+    return num(T`방정식 $${poly([a, b])}=${poly([c, d])}$ 의 해는?`, x,
+      '$x$가 있는 항은 왼쪽, 수는 오른쪽으로 옮겨요(이항하면 부호가 바뀜).',
+      [T`$${a}x-${np(c)}x=${d}-${np(b)}$`, T`$${a - c}x=${d - b}$`, T`$x=${x}$`], { a, b, c, d });
+  } },
+  { id: 'me2', s: 'meq', make(r) {
+    const a = r.p([2, 3, 4, 5]), b = r.i(-6, 6), x = a * r.i(-5, 6), c = x / a + b;
+    return num(T`방정식 $\dfrac{x}{${a}}${sg(b)}=${c}$ 의 해는?`, x,
+      '양변에 분모를 곱해 분수를 없애요.',
+      [T`$\dfrac{x}{${a}}=${c}${sg(-b)}=${c - b}$`, T`$x=${a}\times${np(c - b)}=${x}$`], { a, b, c });
+  } },
+  { id: 'me3', s: 'meq', make(r) {
+    let a, b, c, d; do { a = r.nz(-4, 5); b = r.nz(-4, 5); c = r.nz(-4, 5); d = r.nz(-4, 5); } while (a * d - b * c === 0);
+    const x = r.i(-5, 5), y = r.i(-5, 5), e = a * x + b * y, f = c * x + d * y, ask = r.i(0, 2);
+    const askT = ['x', 'y', 'x+y'][ask], ans = [x, y, x + y][ask];
+    return num(T`연립방정식 $\begin{cases}${poly([a, 0]).replace(/x/, 'x')}${sg(b, 'y')}=${e}\\ ${poly([c, 0])}${sg(d, 'y')}=${f}\end{cases}$ 에서 $${askT}$ 의 값은?`, ans,
+      '한 문자의 계수를 같게 만들어 빼거나 더하세요(가감법).',
+      [T`첫째 식 $\times${np(c)}$, 둘째 식 $\times${np(a)}$ 해서 빼면 $(${b * c}-${np(a * d)})y=${e * c}-${np(f * a)}$`, T`$${b * c - a * d}y=${e * c - f * a}$, $\ y=${y}$`, T`대입하면 $x=${x}$`].concat(ask === 2 ? [T`$x+y=${x + y}$`] : []), { a, b, c, d, e, f, ask });
+  } },
+  { id: 'me4', s: 'meq', make(r) {
+    const a = r.nz(-5, 5), b = r.i(-9, 9), c = r.i(-9, 15), t = F(c - b, a), big = a > 0;
+    // a>0: x < t 인 가장 큰 정수 / a<0: x > t 인 가장 작은 정수
+    const fl = Math.floor(t.n / t.d), ce = Math.ceil(t.n / t.d);
+    const ans = big ? (t.d === 1 ? t.n - 1 : fl) : (t.d === 1 ? t.n + 1 : ce);
+    return num(T`부등식 $${poly([a, b])}<${c}$ 을 만족하는 ${big ? '가장 큰' : '가장 작은'} 정수 $x$는?`, ans,
+      a < 0 ? '음수로 나누면 부등호 방향이 바뀌어요!' : '이항한 뒤 $x$의 계수로 나누세요.',
+      [T`$${a}x<${c}${sg(-b)}=${c - b}$`, a > 0 ? T`$x<${ft(t)}$` : T`음수 $${a}$로 나누면 방향이 바뀌어 $x>${ft(t)}$`, T`${big ? '가장 큰' : '가장 작은'} 정수는 $${ans}$`], { a, b, c });
+  } },
+
+  // ---------- 곱셈공식과 인수분해 ----------
+  { id: 'mf1', s: 'mfac', make(r) {
+    const a = r.nz(-7, 7), askX = r.c();
+    return num(T`$(x${sg(a)})^2$ 을 전개했을 때 ${askX ? '$x$의 계수' : '상수항'}는?`, askX ? 2 * a : a * a,
+      T`$(x+a)^2=x^2+2ax+a^2$`, [T`$(x${sg(a)})^2=${poly([1, 2 * a, a * a])}$`], { a, askX });
+  } },
+  { id: 'mf2', s: 'mfac', make(r) {
+    let p, q; do { p = r.nz(-8, 8); q = r.nz(-8, 8); } while (p === q);
+    const hi = Math.max(p, q), lo = Math.min(p, q);
+    return num(T`$${poly([1, p + q, p * q])}=(x+a)(x+b)$ 일 때 ($a>b$), $a$의 값은?`, hi,
+      '곱해서 ' + p * q + ', 더해서 ' + (p + q) + '이 되는 두 수를 찾아요.',
+      [T`곱 $=${p * q}$, 합 $=${p + q}$ 인 두 수: $${hi},\ ${lo}$`, T`$(x${sg(hi)})(x${sg(lo)})$ 이므로 $a=${hi}$`], { p, q });
+  } },
+  { id: 'mf3', s: 'mfac', make(r) {
+    const k = r.p([1, 2, 3]), a = r.i(2, 9), A = k * k, B = a * a;
+    const xx = k === 1 ? 'x' : k + 'x';
+    const good = T`(${xx}+${a})(${xx}-${a})`, bad = [T`(${xx}-${a})^2`, T`(${xx}+${a})^2`, T`(${xx}-${B})(${xx}+1)`, T`${xx}(${xx}-${a})`];
+    return mc(r, T`$${A === 1 ? '' : A}x^2-${B}$ 을 인수분해하면?`, M(good), bad.map(M),
+      T`$a^2-b^2=(a+b)(a-b)$`, [T`$${A === 1 ? '' : A}x^2-${B}=(${xx})^2-${a}^2$`, T`$=${good}$`], { k, a });
+  } },
+  { id: 'mf4', s: 'mfac', make(r) {
+    const s = r.i(-6, 8), p = r.i(-8, 8), ans = s * s - 2 * p;
+    return num(T`$x+y=${s},\ xy=${p}$ 일 때, $x^2+y^2$ 의 값은?`, ans,
+      T`$x^2+y^2=(x+y)^2-2xy$`, [T`$${np(s)}^2-2\times${np(p)}=${s * s}${sg(-2 * p)}=${ans}$`], { s, p });
+  } },
+  { id: 'mf5', s: 'mfac', make(r) {
+    const base = r.p([50, 100, 1000]), a = r.i(1, 9), ty = r.c(), ans = ty ? base * base - a * a : (base + a) ** 2;
+    return num(ty ? T`곱셈공식을 써서 $${base + a}\times${base - a}$ 를 계산하면?` : T`곱셈공식을 써서 $${base + a}^2$ 을 계산하면?`, ans,
+      ty ? T`$(a+b)(a-b)=a^2-b^2$` : T`$(a+b)^2=a^2+2ab+b^2$`,
+      [ty ? T`$(${base}+${a})(${base}-${a})=${base}^2-${a}^2=${base * base}-${a * a}=${ans}$` : T`$(${base}+${a})^2=${base * base}+2\times${base}\times${a}+${a * a}=${ans}$`], { base, a, ty });
+  } },
+
+  // ---------- 제곱근과 이차방정식 ----------
+  { id: 'mr1', s: 'mroot', make(r) {
+    const a = r.i(2, 7), b = r.p([2, 3, 5, 6, 7]), n = a * a * b;
+    const good = T`${a}\sqrt{${b}}`, bad = [T`${b}\sqrt{${a}}`, T`${a * a}\sqrt{${b}}`, T`${a}\sqrt{${b * a}}`, T`${a + 1}\sqrt{${b}}`];
+    return mc(r, T`$\sqrt{${n}}$ 을 간단히 하면?`, M(good), bad.map(M),
+      '근호 안에서 제곱수를 찾아 밖으로 꺼내요.', [T`$${n}=${a * a}\times${b}=${a}^2\times${b}$`, T`$\sqrt{${n}}=${good}$`], { a, b });
+  } },
+  { id: 'mr2', s: 'mroot', make(r) {
+    const b = r.p([2, 3, 5, 6, 7]), a = r.i(1, 9), x = F(a, b);
+    const good = x.d === 1 ? T`${x.n === 1 ? '' : x.n}\sqrt{${b}}` : T`\dfrac{${a === 0 ? '' : (x.n === 1 ? '' : x.n)}\sqrt{${b}}}{${x.d}}`;
+    const bad = [T`\dfrac{\sqrt{${b}}}{${a}}`, T`${a}\sqrt{${b}}`, T`\dfrac{${a}}{${b}}`, T`\dfrac{${a}\sqrt{${b}}}{${b * b}}`];
+    return mc(r, T`$\dfrac{${a}}{\sqrt{${b}}}$ 의 분모를 유리화하면?`, M(good), bad.map(M),
+      T`분자·분모에 $\sqrt{${b}}$ 를 곱해요.`, [T`$\dfrac{${a}\times\sqrt{${b}}}{\sqrt{${b}}\times\sqrt{${b}}}=\dfrac{${a}\sqrt{${b}}}{${b}}$`, T`약분하면 $${good}$`], { a, b });
+  } },
+  { id: 'mr3', s: 'mroot', make(r) {
+    const m = r.p([2, 3, 5, 6, 7]), p = r.i(1, 4), q = r.i(1, 4), ty = r.c();
+    if (ty) return num(T`$\sqrt{${p * p * m}}\times\sqrt{${q * q * m}}$ 의 값은?`, p * q * m,
+      T`$\sqrt a\sqrt b=\sqrt{ab}$`, [T`$${p === 1 ? '' : p}\sqrt{${m}}\times${q === 1 ? '' : q}\sqrt{${m}}=${p * q}\times(\sqrt{${m}})^2=${p * q}\times${m}=${p * q * m}$`], { m, p, q, ty });
+    return num(T`$\dfrac{\sqrt{${p * p * q * q * m}}}{\sqrt{${q * q * m}}}$ 의 값은?`, p,
+      T`$\dfrac{\sqrt a}{\sqrt b}=\sqrt{\dfrac ab}$`, [T`$\sqrt{\dfrac{${p * p * q * q * m}}{${q * q * m}}}=\sqrt{${p * p}}=${p}$`], { m, p, q, ty });
+  } },
+  { id: 'mr4', s: 'mroot', make(r) {
+    let p, q; do { p = r.i(-7, 8); q = r.i(-7, 8); } while (p === q);
+    const hi = Math.max(p, q), lo = Math.min(p, q), askHi = r.c();
+    return num(T`이차방정식 $${poly([1, -(p + q), p * q])}=0$ 의 두 근 중 ${askHi ? '큰' : '작은'} 근은?`, askHi ? hi : lo,
+      '인수분해해 보세요: 곱해서 ' + p * q + ', 더해서 ' + -(p + q) + '.',
+      [T`$(x${sg(-hi)})(x${sg(-lo)})=0$`, T`$x=${hi}$ 또는 $x=${lo}$`], { p, q, askHi });
+  } },
+  { id: 'mr5', s: 'mroot', make(r) {
+    let b, c, D; do { b = r.nz(-6, 6); c = r.nz(-6, 6); D = b * b - 4 * c; } while (D <= 0 || Number.isInteger(Math.sqrt(D)));
+    // x = (-b ± √D)/2 를 간단히
+    let k = 1, m = D; for (let t = 2; t * t <= D; t++) while (m % (t * t) === 0) { m /= t * t; k *= t; }
+    const ans = (k % 2 === 0 && b % 2 === 0) ? T`${-b / 2 === 0 ? '' : -b / 2}\pm${k / 2 === 1 ? '' : k / 2}\sqrt{${m}}` : T`\dfrac{${-b}\pm${k === 1 ? '' : k}\sqrt{${m}}}{2}`;
+    const alt = T`\dfrac{${b}\pm\sqrt{${D}}}{2}`, alt2 = T`\dfrac{${-b}\pm\sqrt{${b * b + 4 * c}}}{2}`, alt3 = T`${-b}\pm\sqrt{${D}}`;
+    return mc(r, T`이차방정식 $${poly([1, b, c])}=0$ 의 해는?`, M('x=' + ans), [alt, alt2, alt3, T`\dfrac{${-b}\pm\sqrt{${D}}}{4}`].map(x => M('x=' + x)),
+      T`근의 공식 $x=\dfrac{-b\pm\sqrt{b^2-4ac}}{2a}$`,
+      [T`$b^2-4ac=${np(b)}^2-4\times1\times${np(c)}=${D}$`, T`$x=\dfrac{${-b}\pm\sqrt{${D}}}{2}$`, T`$\sqrt{${D}}=${k === 1 ? '' : k}\sqrt{${m}}$ 로 간단히: $x=${ans}$`], { b, c, D, k, m });
+  } },
+  { id: 'mr6', s: 'mroot', make(r) {
+    const a = r.i(-6, 6), k = r.i(1, 7), ty = r.c();
+    return num(T`이차방정식 $(x${sg(-a)})^2=${k * k}$ 의 두 근의 ${ty ? '합' : '곱'}은?`, ty ? 2 * a : a * a - k * k,
+      '제곱근을 생각하면 $x' + sg(-a) + '=\\pm' + k + '$',
+      [T`$x${sg(-a)}=\pm${k}$ 이므로 $x=${a + k}$ 또는 $x=${a - k}$`, ty ? T`합: $${a + k}+${np(a - k)}=${2 * a}$` : T`곱: $${a + k}\times${np(a - k)}=${a * a - k * k}$`], { a, k, ty });
+  } },
+
+  // ---------- 일차·이차함수 ----------
+  { id: 'mg1', s: 'mfn', make(r) {
+    const x1 = r.i(-5, 4), x2 = x1 + r.i(1, 5), y1 = r.i(-6, 8), y2 = r.i(-6, 8), ans = F(y2 - y1, x2 - x1);
+    return num(T`두 점 $(${x1},\ ${y1}),\ (${x2},\ ${y2})$ 를 지나는 직선의 기울기는?`, ans,
+      T`기울기 $=\dfrac{y\text{의 증가량}}{x\text{의 증가량}}$`,
+      [T`$\dfrac{${y2}-${np(y1)}}{${x2}-${np(x1)}}=\dfrac{${y2 - y1}}{${x2 - x1}}=${ft(ans)}$`], { x1, x2, y1, y2 });
+  } },
+  { id: 'mg2', s: 'mfn', make(r) {
+    const a = r.nz(-5, 5), b = r.i(-9, 9), ans = F(-b, a);
+    return num(T`일차함수 $y=${poly([a, b])}$ 의 그래프의 $x$절편은?`, ans,
+      '$x$절편은 $y=0$일 때의 $x$ 값이에요.', [T`$0=${poly([a, b])}$`, T`$x=${ft(ans)}$`], { a, b });
+  } },
+  { id: 'mg3', s: 'mfn', make(r) {
+    const a = r.nz(-4, 5), p = r.i(-4, 4), q = r.i(-8, 8), ans = q - a * p;
+    return num(T`기울기가 $${a}$이고 점 $(${p},\ ${q})$ 를 지나는 직선의 $y$절편은?`, ans,
+      T`$y=${a}x+b$ 에 점을 넣어 $b$를 구해요.`, [T`$${q}=${a}\times${np(p)}+b$`, T`$b=${q}${sg(-a * p)}=${ans}$`], { a, p, q });
+  } },
+  { id: 'mg4', s: 'mfn', make(r) {
+    let a, c; do { a = r.nz(-4, 4); c = r.nz(-4, 4); } while (a === c);
+    const x = r.i(-5, 5), b = r.i(-8, 8), d = (a - c) * x + b;
+    return num(T`두 직선 $y=${poly([a, b])}$, $y=${poly([c, d])}$ 의 교점의 $x$좌표는?`, x,
+      '두 식을 같다고 놓고 풀어요.', [T`$${poly([a, b])}=${poly([c, d])}$`, T`$${a - c}x=${d - b}$, $\ x=${x}$`], { a, b, c, d });
+  } },
+  { id: 'mg5', s: 'mfn', make(r) {
+    const a = r.nz(-3, 3), p = r.i(-5, 5), q = r.i(-6, 6), k = r.i(-3, 4), ty = r.i(0, 2);
+    const val = a * (k - p) ** 2 + q;
+    const fx = T`y=${a === 1 ? '' : a === -1 ? '-' : a}(x${sg(-p)})^2${sg(q)}`;
+    if (ty === 2) return num(T`이차함수 $${fx}$ 에서 $x=${k}$ 일 때 $y$의 값은?`, val,
+      '괄호 안부터 계산하세요.', [T`$${a}\times(${k}${sg(-p)})^2${sg(q)}=${a}\times${(k - p) ** 2}${sg(q)}=${val}$`], { a, p, q, k, ty });
+    return num(T`이차함수 $${fx}$ 의 꼭짓점의 ${ty ? '$y$' : '$x$'}좌표는?`, ty ? q : p,
+      T`$y=a(x-p)^2+q$ 의 꼭짓점은 $(p,\ q)$`, [T`꼭짓점 $(${p},\ ${q})$`], { a, p, q, ty });
+  } },
+
+  // ---------- 도형 ----------
+  { id: 'mo1', s: 'mgeo', make(r) {
+    const [a, b, c] = r.p([[3, 4, 5], [5, 12, 13], [8, 15, 17], [6, 8, 10], [7, 24, 25], [9, 12, 15]]), k = r.p([1, 1, 2]), ty = r.c();
+    return num(ty ? T`직각삼각형에서 직각을 낀 두 변이 $${a * k}$, $${b * k}$ 일 때 빗변의 길이는?` : T`직각삼각형에서 빗변이 $${c * k}$, 한 변이 $${a * k}$ 일 때 나머지 한 변의 길이는?`, ty ? c * k : b * k,
+      T`피타고라스 정리 $a^2+b^2=c^2$`,
+      ty ? [T`$c^2=${a * k}^2+${b * k}^2=${(a * a + b * b) * k * k}$`, T`$c=${c * k}$`] : [T`$b^2=${c * k}^2-${a * k}^2=${b * b * k * k}$`, T`$b=${b * k}$`], { a, b, c, k, ty });
+  } },
+  { id: 'mo2', s: 'mgeo', make(r) {
+    const m = r.i(1, 4), n = m + r.i(1, 3), vol = r.c(), e = vol ? 3 : 2, S = m ** e * r.i(1, 4), ans = S / m ** e * n ** e;
+    return num(T`닮음비가 $${m}:${n}$ 인 두 ${vol ? '입체도형' : '도형'}에서 작은 쪽의 ${vol ? '부피' : '넓이'}가 $${S}$ 일 때, 큰 쪽의 ${vol ? '부피' : '넓이'}는?`, ans,
+      vol ? T`부피의 비는 $m^3:n^3$` : T`넓이의 비는 $m^2:n^2$`,
+      [T`${vol ? '부피' : '넓이'}의 비 $${m ** e}:${n ** e}$`, T`$${S}\times\dfrac{${n ** e}}{${m ** e}}=${ans}$`], { m, n, vol, S });
+  } },
+  { id: 'mo3', s: 'mgeo', make(r) {
+    const ty = r.i(0, 2);
+    if (ty === 2) return num('원에서 지름에 대한 원주각의 크기는 몇 도인가요?', 90, '지름에 대한 중심각은 $180^\\circ$', [T`중심각 $180^\circ$의 절반: $90^\circ$`], { ty });
+    const c = 2 * r.i(20, 85), up = ty === 0;
+    return num(up ? T`원에서 중심각이 $${deg(c)}$ 인 호에 대한 원주각은 몇 도인가요?` : T`원에서 원주각이 $${deg(c / 2)}$ 일 때 같은 호에 대한 중심각은 몇 도인가요?`, up ? c / 2 : c,
+      T`원주각 $=\dfrac12\times$ 중심각`, [up ? T`$\dfrac12\times${c}^\circ=${c / 2}^\circ$` : T`$2\times${c / 2}^\circ=${c}^\circ$`], { c, ty });
+  } },
+  { id: 'mo4', s: 'mgeo', make(r) {
+    const [a, b, c] = r.p([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]]), fn = r.p(['sin', 'cos', 'tan']);
+    const ans = fn === 'sin' ? F(a, c) : fn === 'cos' ? F(b, c) : F(a, b);
+    return num(T`$\angle C=90^\circ$ 인 직각삼각형 $ABC$에서 $\overline{BC}=${a},\ \overline{AC}=${b},\ \overline{AB}=${c}$ 일 때, $${BS}${fn} A$ 의 값은?`, ans,
+      T`$A$의 맞은편 변 $\overline{BC}$, 이웃한 변 $\overline{AC}$, 빗변 $\overline{AB}$`,
+      [fn === 'sin' ? T`$\sin A=\dfrac{\text{맞은편}}{\text{빗변}}=\dfrac{${a}}{${c}}$` : fn === 'cos' ? T`$\cos A=\dfrac{\text{이웃}}{\text{빗변}}=\dfrac{${b}}{${c}}$` : T`$\tan A=\dfrac{\text{맞은편}}{\text{이웃}}=\dfrac{${a}}{${b}}$`], { a, b, c, fn });
+  } },
+  { id: 'mo5', s: 'mgeo', make(r) {
+    const fn = r.p(['sin', 'cos', 'tan']), d = r.p([30, 45, 60]);
+    const v = fn === 'sin' ? Math.sin(d * Math.PI / 180) : fn === 'cos' ? Math.cos(d * Math.PI / 180) : Math.tan(d * Math.PI / 180);
+    const good = trigTex(v), pool = r.sh(['\\frac{1}{2}', '\\frac{\\sqrt{2}}{2}', '\\frac{\\sqrt{3}}{2}', '1', '\\frac{\\sqrt{3}}{3}', '\\sqrt{3}'].filter(x => x !== good));
+    return mc(r, T`$${BS}${fn}\,${deg(d)}$ 의 값은?`, M(good), pool.map(M),
+      '정삼각형의 반(30°, 60°)이나 직각이등변삼각형(45°)을 그려 보세요.',
+      [d === 45 ? T`직각이등변삼각형: 변의 비 $1:1:\sqrt2$` : T`정삼각형의 반: 변의 비 $1:\sqrt3:2$`, T`$${BS}${fn}\,${deg(d)}=${good}$`], { fn, d });
+  } },
+  { id: 'mo6', s: 'mgeo', make(r) {
+    const rr = r.i(2, 9), th = r.p([30, 45, 60, 90, 120, 135, 150, 180, 270]), area = r.c();
+    const ans = area ? F(rr * rr * th, 360) : F(2 * rr * th, 360);
+    return num(T`반지름이 $${rr}$, 중심각이 $${deg(th)}$ 인 부채꼴의 ${area ? '넓이' : '호의 길이'}를 $k\pi$ 라 할 때, $k$의 값은?`, ans,
+      area ? T`넓이 $=\pi r^2\times\dfrac{\theta}{360}$` : T`호의 길이 $=2\pi r\times\dfrac{\theta}{360}$`,
+      [area ? T`$\pi\times${rr}^2\times\dfrac{${th}}{360}=${ft(ans)}\pi$` : T`$2\pi\times${rr}\times\dfrac{${th}}{360}=${ft(ans)}\pi$`], { rr, th, area });
+  } },
+
+  // ---------- 확률과 통계 기초 ----------
+  { id: 'mt1', s: 'mstat', make(r) {
+    const n = r.p([4, 5, 6]), mean = r.i(50, 90), xs = []; let s = 0;
+    for (let i = 0; i < n - 1; i++) { const v = mean + r.i(-10, 10); xs.push(v); s += v; } xs.push(mean * n - s);
+    return num(T`자료 $${xs.join(',\\ ')}$ 의 평균은?`, mean,
+      '모두 더해서 개수로 나눠요.', [T`합: $${xs.join('+')}=${mean * n}$`, T`평균: $\dfrac{${mean * n}}{${n}}=${mean}$`], { xs });
+  } },
+  { id: 'mt2', s: 'mstat', make(r) {
+    const n = r.p([5, 6, 7, 8]), xs = Array.from({ length: n }, () => r.i(1, 30)), so = xs.slice().sort((a, b) => a - b);
+    const ans = n % 2 ? F(so[(n - 1) / 2]) : F(so[n / 2 - 1] + so[n / 2], 2);
+    return num(T`자료 $${xs.join(',\\ ')}$ 의 중앙값은?`, ans,
+      '먼저 크기순으로 늘어놓아요.' + (n % 2 ? '' : ' 개수가 짝수면 가운데 두 값의 평균이에요.'),
+      [T`크기순: $${so.join(',\\ ')}$`, n % 2 ? T`가운데(${(n + 1) / 2}번째) 값: $${so[(n - 1) / 2]}$` : T`가운데 두 값 $${so[n / 2 - 1]},\ ${so[n / 2]}$ 의 평균: $${ft(ans)}$`], { xs });
+  } },
+  { id: 'mt3', s: 'mstat', make(r) {
+    const n = r.p([4, 5]), mean = r.i(3, 9), ds = []; let s = 0;
+    for (let i = 0; i < n - 1; i++) { const v = r.i(-3, 3); ds.push(v); s += v; } ds.push(-s);
+    if (Math.abs(ds[n - 1]) > 6) return this.make(r);
+    const xs = ds.map(d => mean + d), ss = ds.reduce((a, d) => a + d * d, 0), ans = F(ss, n);
+    return num(T`자료 $${xs.join(',\\ ')}$ 의 분산은?`, ans,
+      '평균을 먼저 구하고, 편차의 제곱의 평균을 구해요.',
+      [T`평균 $=${mean}$`, T`편차: $${ds.join(',\\ ')}$`, T`분산 $=\dfrac{${ds.map(d => np(d) + '^2').join('+')}}{${n}}=\dfrac{${ss}}{${n}}=${ft(ans)}$`], { xs });
+  } },
+  { id: 'mt4', s: 'mstat', make(r) {
+    const k = r.i(2, 12), cnt = 6 - Math.abs(7 - k), ans = F(cnt, 36);
+    return num(T`주사위 두 개를 던질 때, 나온 눈의 합이 $${k}$ 일 확률은?`, ans,
+      '모든 경우는 $6\\times6=36$가지. 합이 ' + k + '인 순서쌍을 세어 보세요.',
+      [T`합이 $${k}$인 경우: ${'$' + Array.from({ length: 6 }, (_, i) => i + 1).filter(a => k - a >= 1 && k - a <= 6).map(a => '(' + a + ',' + (k - a) + ')').join(',\\ ') + '$'} → $${cnt}$가지`, T`$\dfrac{${cnt}}{36}=${ft(ans)}$`], { k });
+  } },
+  { id: 'mt5', s: 'mstat', make(r) {
+    const n = r.i(2, 5), k = r.i(0, n), ans = F(nCr(n, k), 2 ** n);
+    return num(T`동전 $${n}$개를 동시에 던질 때, 앞면이 정확히 $${k}$개 나올 확률은?`, ans,
+      '모든 경우는 $2^' + n + '$가지. 앞면이 나올 동전을 고르는 방법을 세요.',
+      [T`모든 경우: $2^${n}=${2 ** n}$`, T`앞면 $${k}$개: $_{${n}}\mathrm{C}_{${k}}=${nCr(n, k)}$가지`, T`$\dfrac{${nCr(n, k)}}{${2 ** n}}=${ft(ans)}$`], { n, k });
+  } },
+  { id: 'mt6', s: 'mstat', make(r) {
+    const mode = r.i(1, 9), xs = [mode, mode, mode]; while (xs.length < 7) { const v = r.i(1, 9); if (v !== mode && xs.filter(x => x === v).length < 2) xs.push(v); }
+    const sh = r.sh(xs);
+    return num(T`자료 $${sh.join(',\\ ')}$ 의 최빈값은?`, mode,
+      '가장 많이 나온 값을 찾아요.', [T`$${mode}$ 이 $3$번으로 가장 많아요.`], { xs: sh });
+  } }
+);
+// ===== 공식 증명 (단원별) =====
+// { id, s: 단원, t: 제목, f: 공식(TeX), st: [증명 한 줄씩] }
+const PROOFS = [
+  // ---------- 지수와 로그 ----------
+  { id: 'pe1', s: 'exp', t: '지수법칙', f: T`a^m a^n=a^{m+n}`, st: [
+    T`$a^m$은 $a$를 $m$번, $a^n$은 $a$를 $n$번 곱한 것`,
+    T`$a^m a^n=\underbrace{a\cdots a}_{m}\,\underbrace{a\cdots a}_{n}=\underbrace{a\cdots a}_{m+n}$`,
+    T`$\therefore\ a^m a^n=a^{m+n}$`] },
+  { id: 'pe2', s: 'exp', t: '0과 음의 지수', f: T`a^0=1,\qquad a^{-n}=\dfrac{1}{a^n}`, st: [
+    T`지수법칙이 그대로 성립하도록 정합니다.`,
+    T`$a^0\cdot a^n=a^{0+n}=a^n$ 이므로 $a^0=1$`,
+    T`$a^{-n}\cdot a^n=a^{-n+n}=a^0=1$`,
+    T`$\therefore\ a^{-n}=\dfrac{1}{a^n}$`] },
+  { id: 'pe3', s: 'exp', t: '곱의 로그', f: T`\log_a xy=\log_a x+\log_a y`, st: [
+    T`$\log_a x=p,\ \log_a y=q$ 로 놓으면 $x=a^p,\ y=a^q$`,
+    T`$xy=a^p\cdot a^q=a^{p+q}$`,
+    T`로그의 뜻에서 $\log_a xy=p+q$`,
+    T`$\therefore\ \log_a xy=\log_a x+\log_a y$`] },
+  { id: 'pe4', s: 'exp', t: '거듭제곱의 로그', f: T`\log_a x^k=k\log_a x`, st: [
+    T`$\log_a x=p$ 로 놓으면 $x=a^p$`,
+    T`$x^k=(a^p)^k=a^{kp}$`,
+    T`$\therefore\ \log_a x^k=kp=k\log_a x$`] },
+  { id: 'pe5', s: 'exp', t: '밑 바꾸기', f: T`\log_a b=\dfrac{\log_c b}{\log_c a}`, st: [
+    T`$\log_a b=t$ 로 놓으면 $a^t=b$`,
+    T`양변에 $\log_c$를 취하면 $\log_c a^t=\log_c b$`,
+    T`$t\log_c a=\log_c b$`,
+    T`$\therefore\ t=\log_a b=\dfrac{\log_c b}{\log_c a}$`,
+    T`특히 $\log_a b\cdot\log_b a=\dfrac{\log_c b}{\log_c a}\cdot\dfrac{\log_c a}{\log_c b}=1$`] },
+
+  // ---------- 함수와 그래프 ----------
+  { id: 'pf1', s: 'func', t: '이차함수의 꼭짓점', f: T`y=ax^2+bx+c=a\left(x+\dfrac{b}{2a}\right)^2-\dfrac{b^2-4ac}{4a}`, st: [
+    T`$y=a\left(x^2+\dfrac{b}{a}x\right)+c$`,
+    T`$=a\left\{\left(x+\dfrac{b}{2a}\right)^2-\dfrac{b^2}{4a^2}\right\}+c$`,
+    T`$=a\left(x+\dfrac{b}{2a}\right)^2-\dfrac{b^2}{4a}+c$`,
+    T`$=a\left(x+\dfrac{b}{2a}\right)^2-\dfrac{b^2-4ac}{4a}$`,
+    T`따라서 꼭짓점 $\left(-\dfrac{b}{2a},\ -\dfrac{b^2-4ac}{4a}\right)$, 축 $x=-\dfrac{b}{2a}$`] },
+  { id: 'pf2', s: 'func', t: '근의 공식', f: T`ax^2+bx+c=0 \Rightarrow x=\dfrac{-b\pm\sqrt{b^2-4ac}}{2a}`, st: [
+    T`꼭짓점 꼴에서 $a\left(x+\dfrac{b}{2a}\right)^2=\dfrac{b^2-4ac}{4a}$`,
+    T`$\left(x+\dfrac{b}{2a}\right)^2=\dfrac{b^2-4ac}{4a^2}$`,
+    T`$x+\dfrac{b}{2a}=\pm\dfrac{\sqrt{b^2-4ac}}{2a}$`,
+    T`$\therefore\ x=\dfrac{-b\pm\sqrt{b^2-4ac}}{2a}$`,
+    T`근호 안 $D=b^2-4ac$의 부호가 근의 종류를 정합니다.`] },
+  { id: 'pf3', s: 'func', t: '근과 계수의 관계', f: T`\alpha+\beta=-\dfrac{b}{a},\qquad \alpha\beta=\dfrac{c}{a}`, st: [
+    T`$\alpha=\dfrac{-b+\sqrt D}{2a},\ \beta=\dfrac{-b-\sqrt D}{2a}$ ($D=b^2-4ac$)`,
+    T`$\alpha+\beta=\dfrac{-2b}{2a}=-\dfrac{b}{a}$`,
+    T`$\alpha\beta=\dfrac{(-b)^2-(\sqrt D)^2}{4a^2}=\dfrac{b^2-(b^2-4ac)}{4a^2}=\dfrac{4ac}{4a^2}=\dfrac{c}{a}$`] },
+
+  // ---------- 삼각함수 ----------
+  { id: 'pt1', s: 'trig', t: '기본 관계', f: T`\sin^2\theta+\cos^2\theta=1`, st: [
+    T`단위원(반지름 1) 위의 점 $P$의 좌표가 $(\cos\theta,\ \sin\theta)$`,
+    T`$P$는 원 $x^2+y^2=1$ 위에 있으므로`,
+    T`$\cos^2\theta+\sin^2\theta=1$`,
+    T`양변을 $\cos^2\theta$로 나누면 $1+\tan^2\theta=\dfrac{1}{\cos^2\theta}$`] },
+  { id: 'pt2', s: 'trig', t: '덧셈정리 (코사인)', f: T`\cos(\alpha-\beta)=\cos\alpha\cos\beta+\sin\alpha\sin\beta`, st: [
+    T`단위원 위의 두 점 $P(\cos\alpha,\sin\alpha),\ Q(\cos\beta,\sin\beta)$`,
+    T`좌표로: $\overline{PQ}^2=(\cos\alpha-\cos\beta)^2+(\sin\alpha-\sin\beta)^2$`,
+    T`$=(\cos^2\alpha+\sin^2\alpha)+(\cos^2\beta+\sin^2\beta)-2(\cos\alpha\cos\beta+\sin\alpha\sin\beta)$`,
+    T`$=2-2(\cos\alpha\cos\beta+\sin\alpha\sin\beta)$`,
+    T`코사인법칙으로(사이각 $\alpha-\beta$): $\overline{PQ}^2=1^2+1^2-2\cos(\alpha-\beta)=2-2\cos(\alpha-\beta)$`,
+    T`두 식을 비교하면 $\cos(\alpha-\beta)=\cos\alpha\cos\beta+\sin\alpha\sin\beta$`] },
+  { id: 'pt3', s: 'trig', t: '덧셈정리 (사인)', f: T`\sin(\alpha+\beta)=\sin\alpha\cos\beta+\cos\alpha\sin\beta`, st: [
+    T`$\sin x=\cos\left(\dfrac{\pi}{2}-x\right)$ 를 씁니다.`,
+    T`$\sin(\alpha+\beta)=\cos\left(\left(\dfrac{\pi}{2}-\alpha\right)-\beta\right)$`,
+    T`$=\cos\left(\dfrac{\pi}{2}-\alpha\right)\cos\beta+\sin\left(\dfrac{\pi}{2}-\alpha\right)\sin\beta$`,
+    T`$=\sin\alpha\cos\beta+\cos\alpha\sin\beta$`] },
+  { id: 'pt4', s: 'trig', t: '배각공식', f: T`\sin2\alpha=2\sin\alpha\cos\alpha,\qquad \cos2\alpha=1-2\sin^2\alpha`, st: [
+    T`덧셈정리에 $\beta=\alpha$ 를 넣습니다.`,
+    T`$\sin2\alpha=\sin\alpha\cos\alpha+\cos\alpha\sin\alpha=2\sin\alpha\cos\alpha$`,
+    T`$\cos2\alpha=\cos(\alpha-(-\alpha))=\cos\alpha\cos(-\alpha)+\sin\alpha\sin(-\alpha)=\cos^2\alpha-\sin^2\alpha$`,
+    T`$=(1-\sin^2\alpha)-\sin^2\alpha=1-2\sin^2\alpha$`] },
+  { id: 'pt5', s: 'trig', t: '코사인법칙', f: T`a^2=b^2+c^2-2bc\cos A`, st: [
+    T`$A$를 원점, $B(c,\ 0)$, $C(b\cos A,\ b\sin A)$ 로 놓습니다.`,
+    T`$a^2=\overline{BC}^2=(b\cos A-c)^2+(b\sin A)^2$`,
+    T`$=b^2\cos^2A-2bc\cos A+c^2+b^2\sin^2A$`,
+    T`$=b^2(\cos^2A+\sin^2A)+c^2-2bc\cos A=b^2+c^2-2bc\cos A$`] },
+  { id: 'pt6', s: 'trig', t: '삼각형의 넓이', f: T`S=\dfrac12 bc\sin A`, st: [
+    T`위 좌표에서 밑변 $\overline{AB}=c$`,
+    T`높이는 $C$의 $y$좌표 $b\sin A$`,
+    T`$S=\dfrac12\times c\times b\sin A=\dfrac12 bc\sin A$`] },
+
+  // ---------- 수열 ----------
+  { id: 'pq1', s: 'seq', t: '등차수열의 합', f: T`S_n=\dfrac{n(a_1+a_n)}{2}=\dfrac{n\{2a+(n-1)d\}}{2}`, st: [
+    T`$S_n=a_1+a_2+\cdots+a_n$`,
+    T`거꾸로 쓰면 $S_n=a_n+a_{n-1}+\cdots+a_1$`,
+    T`위아래 짝의 합은 모두 $a_1+a_n$ 으로 같아서 $2S_n=n(a_1+a_n)$`,
+    T`$a_n=a+(n-1)d$ 를 넣으면 $S_n=\dfrac{n\{2a+(n-1)d\}}{2}$`] },
+  { id: 'pq2', s: 'seq', t: '등비수열의 합', f: T`S_n=\dfrac{a(r^n-1)}{r-1}\ (r\ne1)`, st: [
+    T`$S_n=a+ar+ar^2+\cdots+ar^{n-1}$`,
+    T`$rS_n=ar+ar^2+\cdots+ar^{n-1}+ar^n$`,
+    T`빼면 가운데가 모두 지워져서 $rS_n-S_n=ar^n-a$`,
+    T`$(r-1)S_n=a(r^n-1)$ 이므로 $S_n=\dfrac{a(r^n-1)}{r-1}$`] },
+  { id: 'pq3', s: 'seq', t: '자연수의 합', f: T`\sum_{k=1}^{n}k=\dfrac{n(n+1)}{2}`, st: [
+    T`$1,2,\ldots,n$ 은 첫째항 $1$, 끝항 $n$ 인 등차수열`,
+    T`$\sum_{k=1}^{n}k=\dfrac{n(1+n)}{2}$`] },
+  { id: 'pq4', s: 'seq', t: '제곱의 합', f: T`\sum_{k=1}^{n}k^2=\dfrac{n(n+1)(2n+1)}{6}`, st: [
+    T`항등식 $(k+1)^3-k^3=3k^2+3k+1$`,
+    T`$k=1$부터 $n$까지 더하면 왼쪽은 지워지고 $(n+1)^3-1$ 이 남아요.`,
+    T`$(n+1)^3-1=3\sum k^2+3\cdot\dfrac{n(n+1)}{2}+n$`,
+    T`$3\sum k^2=(n+1)^3-1-\dfrac{3n(n+1)}{2}-n=\dfrac{n(n+1)(2n+1)}{2}$`,
+    T`$\therefore\ \sum_{k=1}^{n}k^2=\dfrac{n(n+1)(2n+1)}{6}$`] },
+  { id: 'pq5', s: 'seq', t: '합과 일반항', f: T`a_n=S_n-S_{n-1}\ (n\ge2)`, st: [
+    T`$S_n=a_1+\cdots+a_{n-1}+a_n$`,
+    T`$S_{n-1}=a_1+\cdots+a_{n-1}$`,
+    T`빼면 $S_n-S_{n-1}=a_n$, 그리고 $a_1=S_1$`] },
+
+  // ---------- 함수의 극한 ----------
+  { id: 'pl1', s: 'lim', t: '사인의 극한', f: T`\lim_{x\to0}\dfrac{\sin x}{x}=1`, st: [
+    T`$0<x<\dfrac{\pi}{2}$ 일 때 단위원에서 넓이를 비교하면`,
+    T`삼각형 $\dfrac12\sin x$ $<$ 부채꼴 $\dfrac12 x$ $<$ 큰 삼각형 $\dfrac12\tan x$`,
+    T`$\sin x<x<\tan x$ 를 $\sin x$로 나누면 $1<\dfrac{x}{\sin x}<\dfrac{1}{\cos x}$`,
+    T`뒤집으면 $\cos x<\dfrac{\sin x}{x}<1$`,
+    T`$x\to0$ 일 때 $\cos x\to1$ 이므로 $\lim_{x\to0}\dfrac{\sin x}{x}=1$ ($x<0$ 쪽도 같음)`] },
+  { id: 'pl2', s: 'lim', t: '로그·지수의 극한', f: T`\lim_{x\to0}\dfrac{\ln(1+x)}{x}=1,\qquad \lim_{x\to0}\dfrac{e^x-1}{x}=1`, st: [
+    T`$e$의 정의: $\lim_{x\to0}(1+x)^{\frac1x}=e$`,
+    T`$\dfrac{\ln(1+x)}{x}=\ln(1+x)^{\frac1x}\to\ln e=1$`,
+    T`$t=e^x-1$ 로 놓으면 $x=\ln(1+t)$, $x\to0$ 이면 $t\to0$`,
+    T`$\dfrac{e^x-1}{x}=\dfrac{t}{\ln(1+t)}=\dfrac{1}{\frac{\ln(1+t)}{t}}\to\dfrac11=1$`] },
+  { id: 'pl3', s: 'lim', t: '0/0 꼴', f: T`\lim_{x\to a}\dfrac{x^2-a^2}{x-a}=2a`, st: [
+    T`$x\ne a$ 이면 $\dfrac{x^2-a^2}{x-a}=\dfrac{(x-a)(x+a)}{x-a}=x+a$`,
+    T`$\lim_{x\to a}(x+a)=2a$`] },
+  { id: 'pl4', s: 'lim', t: '∞/∞ 꼴', f: T`\lim_{x\to\infty}\dfrac{px^2+qx+r}{sx^2+tx+u}=\dfrac{p}{s}`, st: [
+    T`분자·분모를 $x^2$으로 나누면 $\dfrac{p+\frac{q}{x}+\frac{r}{x^2}}{s+\frac{t}{x}+\frac{u}{x^2}}$`,
+    T`$x\to\infty$ 이면 $\dfrac{q}{x},\dfrac{r}{x^2},\dfrac{t}{x},\dfrac{u}{x^2}\to0$`,
+    T`따라서 극한값은 $\dfrac{p}{s}$`] },
+
+  // ---------- 미분 ----------
+  { id: 'pd1', s: 'diff', t: '거듭제곱의 미분', f: T`(x^n)'=nx^{n-1}`, st: [
+    T`$(x^n)'=\lim_{h\to0}\dfrac{(x+h)^n-x^n}{h}$`,
+    T`이항정리: $(x+h)^n=x^n+nx^{n-1}h+{}_n\mathrm{C}_2x^{n-2}h^2+\cdots+h^n$`,
+    T`$\dfrac{(x+h)^n-x^n}{h}=nx^{n-1}+{}_n\mathrm{C}_2x^{n-2}h+\cdots+h^{n-1}$`,
+    T`$h\to0$ 이면 $h$가 붙은 항이 모두 $0$, 따라서 $nx^{n-1}$`] },
+  { id: 'pd2', s: 'diff', t: '지수함수의 미분', f: T`(e^x)'=e^x,\qquad (e^{ax})'=ae^{ax}`, st: [
+    T`$(e^x)'=\lim_{h\to0}\dfrac{e^{x+h}-e^x}{h}=e^x\lim_{h\to0}\dfrac{e^h-1}{h}$`,
+    T`$\lim_{h\to0}\dfrac{e^h-1}{h}=1$ 이므로 $(e^x)'=e^x$`,
+    T`$(e^{ax})'=\lim_{h\to0}\dfrac{e^{ax+ah}-e^{ax}}{h}=ae^{ax}\lim_{h\to0}\dfrac{e^{ah}-1}{ah}=ae^{ax}$`] },
+  { id: 'pd3', s: 'diff', t: '로그함수의 미분', f: T`(\ln x)'=\dfrac1x`, st: [
+    T`$(\ln x)'=\lim_{h\to0}\dfrac{\ln(x+h)-\ln x}{h}=\lim_{h\to0}\dfrac{1}{h}\ln\left(1+\dfrac{h}{x}\right)$`,
+    T`$=\lim_{h\to0}\dfrac1x\cdot\dfrac{\ln\left(1+\frac{h}{x}\right)}{\frac{h}{x}}$`,
+    T`$t=\dfrac{h}{x}\to0$ 이고 $\dfrac{\ln(1+t)}{t}\to1$ 이므로 $(\ln x)'=\dfrac1x$`] },
+  { id: 'pd4', s: 'diff', t: '합과 상수배', f: T`\{f+g\}'=f'+g',\qquad \{cf\}'=cf'`, st: [
+    T`$\dfrac{\{f(x+h)+g(x+h)\}-\{f(x)+g(x)\}}{h}=\dfrac{f(x+h)-f(x)}{h}+\dfrac{g(x+h)-g(x)}{h}\to f'+g'$`,
+    T`$\dfrac{cf(x+h)-cf(x)}{h}=c\cdot\dfrac{f(x+h)-f(x)}{h}\to cf'$`,
+    T`그래서 다항식은 항마다 따로 미분해서 더하면 됩니다.`] },
+  { id: 'pd5', s: 'diff', t: '접선의 방정식', f: T`y-f(a)=f'(a)(x-a)`, st: [
+    T`접선의 기울기는 미분계수 $f'(a)$`,
+    T`점 $(a,\ f(a))$ 를 지나고 기울기가 $m$ 인 직선: $y-f(a)=m(x-a)$`,
+    T`$m=f'(a)$ 를 넣으면 $y-f(a)=f'(a)(x-a)$`] },
+
+  // ---------- 곱·몫·연쇄법칙 ----------
+  { id: 'pc1', s: 'chain', t: '곱의 미분', f: T`\{f(x)g(x)\}'=f'(x)g(x)+f(x)g'(x)`, st: [
+    T`분자에 $f(x)g(x+h)$ 를 빼고 더합니다.`,
+    T`$f(x+h)g(x+h)-f(x)g(x)=\{f(x+h)-f(x)\}g(x+h)+f(x)\{g(x+h)-g(x)\}$`,
+    T`$h$로 나누면 $\dfrac{f(x+h)-f(x)}{h}g(x+h)+f(x)\dfrac{g(x+h)-g(x)}{h}$`,
+    T`$h\to0$ 이면 $g(x+h)\to g(x)$, 따라서 $f'(x)g(x)+f(x)g'(x)$`] },
+  { id: 'pc2', s: 'chain', t: '몫의 미분', f: T`\left\{\dfrac{f}{g}\right\}'=\dfrac{f'g-fg'}{g^2}`, st: [
+    T`먼저 $\dfrac{1}{g(x+h)}-\dfrac{1}{g(x)}=-\dfrac{g(x+h)-g(x)}{g(x+h)g(x)}$`,
+    T`$h$로 나누고 $h\to0$: $\left(\dfrac1g\right)'=-\dfrac{g'}{g^2}$`,
+    T`곱의 미분: $\left(f\cdot\dfrac1g\right)'=f'\cdot\dfrac1g+f\cdot\left(-\dfrac{g'}{g^2}\right)$`,
+    T`$=\dfrac{f'g}{g^2}-\dfrac{fg'}{g^2}=\dfrac{f'g-fg'}{g^2}$`] },
+  { id: 'pc3', s: 'chain', t: '연쇄법칙', f: T`\{f(g(x))\}'=f'(g(x))\,g'(x)`, st: [
+    T`$u=g(x)$, $\Delta u=g(x+h)-g(x)$ 로 놓습니다.`,
+    T`$\dfrac{f(g(x+h))-f(g(x))}{h}=\dfrac{f(u+\Delta u)-f(u)}{\Delta u}\cdot\dfrac{\Delta u}{h}$ ($\Delta u\ne0$ 일 때)`,
+    T`$h\to0$ 이면 $\Delta u\to0$ 이므로 앞의 분수 $\to f'(u)$, 뒤의 분수 $\to g'(x)$`,
+    T`$\therefore\ \{f(g(x))\}'=f'(g(x))\,g'(x)$`] },
+  { id: 'pc4', s: 'chain', t: '연쇄법칙의 예', f: T`\{(ax+b)^n\}'=na(ax+b)^{n-1},\quad \{\ln g\}'=\dfrac{g'}{g},\quad \{e^{g}\}'=g'e^{g}`, st: [
+    T`겉 $f(u)=u^n$, 속 $u=ax+b$: $nu^{n-1}\cdot a=na(ax+b)^{n-1}$`,
+    T`겉 $f(u)=\ln u$: $\dfrac1u\cdot g'=\dfrac{g'}{g}$`,
+    T`겉 $f(u)=e^u$: $e^u\cdot g'=g'e^{g}$`] },
+
+  // ---------- 적분 ----------
+  { id: 'pi1', s: 'integ', t: '거듭제곱의 부정적분', f: T`\int x^n\,dx=\dfrac{x^{n+1}}{n+1}+C`, st: [
+    T`미분해서 $x^n$이 되는 함수를 찾습니다.`,
+    T`$\left(\dfrac{x^{n+1}}{n+1}\right)'=\dfrac{(n+1)x^n}{n+1}=x^n$`,
+    T`상수는 미분하면 $0$이므로 $+C$ 를 붙입니다.`] },
+  { id: 'pi2', s: 'integ', t: '미적분의 기본정리', f: T`\dfrac{d}{dx}\int_a^x f(t)\,dt=f(x)`, st: [
+    T`$F(x)=\int_a^x f(t)\,dt$ 로 놓습니다.`,
+    T`$F(x+h)-F(x)=\int_x^{x+h} f(t)\,dt$`,
+    T`폭 $h$인 좁은 띠의 넓이 $\approx f(x)\cdot h$`,
+    T`$\dfrac{F(x+h)-F(x)}{h}\to f(x)$, 즉 $F'(x)=f(x)$`] },
+  { id: 'pi3', s: 'integ', t: '정적분 계산', f: T`\int_a^b f(x)\,dx=F(b)-F(a)`, st: [
+    T`$G(x)=\int_a^x f(t)\,dt$ 는 $f$의 부정적분 (기본정리)`,
+    T`다른 부정적분 $F$와는 상수만 달라요: $F(x)=G(x)+C$`,
+    T`$F(b)-F(a)=\{G(b)+C\}-\{G(a)+C\}=G(b)-G(a)$`,
+    T`$G(a)=\int_a^a f=0$ 이므로 $F(b)-F(a)=G(b)=\int_a^b f(x)\,dx$`] },
+  { id: 'pi4', s: 'integ', t: '아래끝 대입 (자주 틀리는 곳)', f: T`\int_0^1 e^x\,dx=e-1,\qquad \int_1^e\dfrac1x\,dx=1`, st: [
+    T`$\Big[e^x\Big]_0^1=e^1-e^0$ — 아래끝 $0$을 넣어도 $e^0=1$ 이 남아요.`,
+    T`$=e-1$ ($e$가 아님!)`,
+    T`$\Big[\ln x\Big]_1^e=\ln e-\ln1=1-0=1$`,
+    T`다항식도 같아요: $\int_1^2 3x^2dx=\Big[x^3\Big]_1^2=8-1=7$`] },
+  { id: 'pi5', s: 'integ', t: '구간 성질', f: T`\int_b^a f=-\int_a^b f,\qquad \int_a^b f+\int_b^c f=\int_a^c f`, st: [
+    T`$\int_b^a f=F(a)-F(b)=-\{F(b)-F(a)\}=-\int_a^b f$`,
+    T`$\{F(b)-F(a)\}+\{F(c)-F(b)\}=F(c)-F(a)=\int_a^c f$`] },
+  { id: 'pi6', s: 'integ', t: '포물선과 직선 사이 넓이', f: T`\int_0^k(kx-x^2)\,dx=\dfrac{k^3}{6}`, st: [
+    T`$y=x^2$과 $y=kx$ 의 교점은 $x=0,\ x=k$, 사이에서 직선이 위`,
+    T`$\int_0^k(kx-x^2)\,dx=\Big[\dfrac{k}{2}x^2-\dfrac13x^3\Big]_0^k$`,
+    T`$=\dfrac{k^3}{2}-\dfrac{k^3}{3}-0=\dfrac{k^3}{6}$`] },
+
+  // ---------- 경우의 수와 확률 ----------
+  { id: 'pp1', s: 'prob', t: '순열', f: T`{}_n\mathrm{P}_r=n(n-1)\cdots(n-r+1)=\dfrac{n!}{(n-r)!}`, st: [
+    T`첫째 자리 $n$가지, 둘째 자리 $n-1$가지, …, $r$째 자리 $n-r+1$가지`,
+    T`곱의 법칙: ${'$'}{}_n\mathrm{P}_r=n(n-1)\cdots(n-r+1)$`,
+    T`분자·분모에 $(n-r)!$ 을 곱하면 $\dfrac{n!}{(n-r)!}$`] },
+  { id: 'pp2', s: 'prob', t: '조합', f: T`{}_n\mathrm{C}_r=\dfrac{{}_n\mathrm{P}_r}{r!}=\dfrac{n!}{r!(n-r)!}`, st: [
+    T`조합 하나마다 그 $r$개를 줄 세우는 방법이 $r!$가지`,
+    T`${'$'}{}_n\mathrm{C}_r\times r!={}_n\mathrm{P}_r$`,
+    T`$\therefore\ {}_n\mathrm{C}_r=\dfrac{n!}{r!(n-r)!}$, 이 식은 $r$과 $n-r$을 바꿔도 같아서 ${'$'}{}_n\mathrm{C}_r={}_n\mathrm{C}_{n-r}$`] },
+  { id: 'pp3', s: 'prob', t: '원순열', f: T`\dfrac{n!}{n}=(n-1)!`, st: [
+    T`한 줄로 세우는 $n!$가지를 원에 놓으면`,
+    T`돌려서 같아지는 것이 $n$개씩 묶여요.`,
+    T`$\dfrac{n!}{n}=(n-1)!$`] },
+  { id: 'pp4', s: 'prob', t: '덧셈정리와 여사건', f: T`P(A\cup B)=P(A)+P(B)-P(A\cap B),\quad P(A^c)=1-P(A)`, st: [
+    T`$n(A\cup B)=n(A)+n(B)-n(A\cap B)$ (겹친 부분을 두 번 셌으니 한 번 빼기)`,
+    T`양변을 $n(S)$로 나누면 덧셈정리`,
+    T`$A\cup A^c=S$, $A\cap A^c=\varnothing$ 이므로 $P(A)+P(A^c)=1$`] },
+  { id: 'pp5', s: 'prob', t: '조건부확률과 독립', f: T`P(B|A)=\dfrac{P(A\cap B)}{P(A)}`, st: [
+    T`$A$가 일어났다고 보면 전체가 $A$로 줄어들어요.`,
+    T`$P(B|A)=\dfrac{n(A\cap B)}{n(A)}=\dfrac{n(A\cap B)/n(S)}{n(A)/n(S)}=\dfrac{P(A\cap B)}{P(A)}$`,
+    T`독립: $P(B|A)=P(B)$ 이면 $P(A\cap B)=P(A)P(B)$`] },
+  { id: 'pp6', s: 'prob', t: '이항정리', f: T`(x+a)^n=\sum_{k=0}^{n}{}_n\mathrm{C}_k\,x^k a^{n-k}`, st: [
+    T`$(x+a)(x+a)\cdots(x+a)$ ($n$개)에서 괄호마다 $x$나 $a$를 하나씩 골라 곱합니다.`,
+    T`$x$를 $k$개 고르는 방법이 ${'$'}{}_n\mathrm{C}_k$가지, 나머지 $n-k$개는 $a$`,
+    T`따라서 $x^k$의 계수는 ${'$'}{}_n\mathrm{C}_k\,a^{n-k}$`] },
+
+  // ---------- 통계 ----------
+  { id: 'ps1', s: 'stat', t: '분산 계산 공식', f: T`V(X)=E(X^2)-\{E(X)\}^2`, st: [
+    T`$m=E(X)$ 일 때 $V(X)=\sum(x_i-m)^2p_i$`,
+    T`$=\sum x_i^2p_i-2m\sum x_ip_i+m^2\sum p_i$`,
+    T`$=E(X^2)-2m\cdot m+m^2\cdot1=E(X^2)-m^2$`] },
+  { id: 'ps2', s: 'stat', t: '일차식의 평균·분산', f: T`E(aX+b)=aE(X)+b,\qquad V(aX+b)=a^2V(X)`, st: [
+    T`$E(aX+b)=\sum(ax_i+b)p_i=a\sum x_ip_i+b\sum p_i=aE(X)+b$`,
+    T`$V(aX+b)=\sum\{(ax_i+b)-(am+b)\}^2p_i$`,
+    T`$=\sum a^2(x_i-m)^2p_i=a^2V(X)$, 그래서 $\sigma(aX+b)=|a|\sigma(X)$`] },
+  { id: 'ps3', s: 'stat', t: '이항분포의 평균·분산', f: T`E(X)=np,\qquad V(X)=np(1-p)`, st: [
+    T`$X=X_1+\cdots+X_n$, 각 $X_i$는 성공 $1$(확률 $p$), 실패 $0$`,
+    T`$E(X_i)=1\cdot p+0\cdot(1-p)=p$, 따라서 $E(X)=np$`,
+    T`$V(X_i)=E(X_i^2)-p^2=p-p^2=p(1-p)$`,
+    T`각 시행이 독립이라 분산도 더해져서 $V(X)=np(1-p)$`] },
+  { id: 'ps4', s: 'stat', t: '표준화', f: T`Z=\dfrac{X-m}{\sigma} \Rightarrow E(Z)=0,\ V(Z)=1`, st: [
+    T`$Z=\dfrac1\sigma X-\dfrac{m}{\sigma}$ 는 $aX+b$ 꼴 ($a=\frac1\sigma,\ b=-\frac m\sigma$)`,
+    T`$E(Z)=\dfrac1\sigma m-\dfrac m\sigma=0$`,
+    T`$V(Z)=\dfrac{1}{\sigma^2}\sigma^2=1$`] },
+  { id: 'ps5', s: 'stat', t: '표본평균의 분산', f: T`V(\bar X)=\dfrac{\sigma^2}{n}`, st: [
+    T`$\bar X=\dfrac{X_1+\cdots+X_n}{n}$, 각 $X_i$는 독립이고 분산 $\sigma^2$`,
+    T`$V(X_1+\cdots+X_n)=n\sigma^2$`,
+    T`$V(\bar X)=\dfrac{1}{n^2}\cdot n\sigma^2=\dfrac{\sigma^2}{n}$, $\sigma(\bar X)=\dfrac{\sigma}{\sqrt n}$`] }
+];
+PROOFS.push(
+  // ---------- 중등 ----------
+  { id: 'pm1', s: 'mnum', t: '음수 × 음수 = 양수', f: T`(-a)\times(-b)=ab`, st: [
+    T`$(-a)\times b=-ab$ (음수를 $b$번 더한 것)`,
+    T`$(-a)\times\{b+(-b)\}=(-a)\times0=0$`,
+    T`분배법칙: $(-a)\times b+(-a)\times(-b)=0$`,
+    T`$-ab+(-a)\times(-b)=0$ 이므로 $(-a)\times(-b)=ab$`] },
+  { id: 'pm2', s: 'meq', t: '연립방정식의 해 (가감법)', f: T`\begin{cases}ax+by=e\\ cx+dy=f\end{cases}\Rightarrow y=\dfrac{af-ce}{ad-bc}`, st: [
+    T`첫째 식에 $c$, 둘째 식에 $a$를 곱하면 $x$의 계수가 $ac$로 같아져요.`,
+    T`$acx+bcy=ce$, $\ acx+ady=af$`,
+    T`둘째에서 첫째를 빼면 $(ad-bc)y=af-ce$`,
+    T`$ad-bc\ne0$ 이면 $y=\dfrac{af-ce}{ad-bc}$, 같은 방법으로 $x=\dfrac{de-bf}{ad-bc}$`] },
+  { id: 'pm3', s: 'mfac', t: '완전제곱식', f: T`(a+b)^2=a^2+2ab+b^2`, st: [
+    T`$(a+b)^2=(a+b)(a+b)$`,
+    T`분배법칙: $=a(a+b)+b(a+b)=a^2+ab+ab+b^2$`,
+    T`$=a^2+2ab+b^2$`,
+    T`넓이로 보면: 한 변 $a+b$ 인 정사각형 = $a^2$ + $b^2$ + 직사각형 $ab$ 두 개`] },
+  { id: 'pm4', s: 'mfac', t: '합차 공식', f: T`(a+b)(a-b)=a^2-b^2`, st: [
+    T`$(a+b)(a-b)=a(a-b)+b(a-b)$`,
+    T`$=a^2-ab+ab-b^2$`,
+    T`$=a^2-b^2$ (가운데가 지워져요)`] },
+  { id: 'pm5', s: 'mroot', t: '근의 공식 유도', f: T`ax^2+bx+c=0 \Rightarrow x=\dfrac{-b\pm\sqrt{b^2-4ac}}{2a}`, st: [
+    T`양변을 $a$로 나누면 $x^2+\dfrac{b}{a}x=-\dfrac{c}{a}$`,
+    T`양변에 $\left(\dfrac{b}{2a}\right)^2$ 을 더하면 $x^2+\dfrac{b}{a}x+\dfrac{b^2}{4a^2}=\dfrac{b^2}{4a^2}-\dfrac{c}{a}$`,
+    T`$\left(x+\dfrac{b}{2a}\right)^2=\dfrac{b^2-4ac}{4a^2}$`,
+    T`$x+\dfrac{b}{2a}=\pm\dfrac{\sqrt{b^2-4ac}}{2a}$`,
+    T`$\therefore\ x=\dfrac{-b\pm\sqrt{b^2-4ac}}{2a}$`] },
+  { id: 'pm6', s: 'mroot', t: '제곱근의 곱', f: T`\sqrt a\sqrt b=\sqrt{ab}\ \ (a,b\ge0)`, st: [
+    T`$(\sqrt a\sqrt b)^2=(\sqrt a)^2(\sqrt b)^2=ab$`,
+    T`$\sqrt a\sqrt b\ge0$ 이고 제곱하면 $ab$ 이므로 $\sqrt a\sqrt b=\sqrt{ab}$`,
+    T`예: $\sqrt{72}=\sqrt{36}\sqrt2=6\sqrt2$`] },
+  { id: 'pm7', s: 'mfn', t: '직선의 방정식', f: T`y-q=a(x-p)`, st: [
+    T`기울기가 $a$ 이면 직선 위의 어느 점 $(x,y)$ 와 $(p,q)$ 사이에서도`,
+    T`$\dfrac{y-q}{x-p}=a$`,
+    T`양변에 $x-p$ 를 곱하면 $y-q=a(x-p)$`,
+    T`$x=0$ 을 넣으면 $y$절편 $q-ap$`] },
+  { id: 'pm8', s: 'mgeo', t: '피타고라스 정리', f: T`a^2+b^2=c^2`, st: [
+    T`한 변이 $a+b$ 인 정사각형 안에, 빗변 $c$ 인 직각삼각형 4개를 둘러 놓으면 가운데에 한 변 $c$ 인 정사각형이 생겨요.`,
+    T`큰 정사각형의 넓이: $(a+b)^2$`,
+    T`조각의 합: $4\times\dfrac12ab+c^2=2ab+c^2$`,
+    T`$(a+b)^2=2ab+c^2$ 에서 $a^2+2ab+b^2=2ab+c^2$`,
+    T`$\therefore\ a^2+b^2=c^2$`] },
+  { id: 'pm9', s: 'mgeo', t: '원주각과 중심각', f: T`\angle APB=\dfrac12\angle AOB`, st: [
+    T`(지름이 한 변인 경우) $\overline{OP}=\overline{OA}$ 이므로 $\triangle OPA$ 는 이등변삼각형`,
+    T`$\angle OPA=\angle OAP=x$ 로 놓으면, 바깥각 $\angle AOQ=x+x=2x$ ($Q$는 $PO$의 연장선 위)`,
+    T`$B$ 쪽도 같아서 $\angle BOQ=2y$, 원주각 $\angle APB=x+y$`,
+    T`$\angle AOB=2x+2y=2\angle APB$, 즉 원주각은 중심각의 절반`] },
+  { id: 'pm10', s: 'mgeo', t: '닮음비와 넓이의 비', f: T`m:n \Rightarrow \text{넓이 } m^2:n^2`, st: [
+    T`닮음비가 $m:n$ 이면 밑변도 높이도 $\dfrac{n}{m}$ 배`,
+    T`넓이 $=\dfrac12\times$ 밑변 $\times$ 높이 이므로 $\left(\dfrac nm\right)^2$ 배`,
+    T`입체는 가로·세로·높이 세 방향이 모두 $\dfrac nm$ 배라 부피는 $\left(\dfrac nm\right)^3$ 배`] },
+  { id: 'pm11', s: 'mgeo', t: '삼각비 사이의 관계', f: T`\sin^2A+\cos^2A=1,\qquad \tan A=\dfrac{\sin A}{\cos A}`, st: [
+    T`$\sin A=\dfrac ac,\ \cos A=\dfrac bc$ ($c$는 빗변)`,
+    T`$\sin^2A+\cos^2A=\dfrac{a^2+b^2}{c^2}=\dfrac{c^2}{c^2}=1$ (피타고라스)`,
+    T`$\dfrac{\sin A}{\cos A}=\dfrac{a/c}{b/c}=\dfrac ab=\tan A$`] },
+  { id: 'pm12', s: 'mstat', t: '편차의 합은 0', f: T`\sum(x_i-\bar x)=0`, st: [
+    T`$\sum(x_i-\bar x)=\sum x_i-n\bar x$`,
+    T`$\bar x=\dfrac{\sum x_i}{n}$ 이므로 $n\bar x=\sum x_i$`,
+    T`$\therefore\ \sum(x_i-\bar x)=0$. 그래서 편차를 그냥 더하지 않고 제곱해서 분산을 구해요.`] }
+);
 // 주관식 문제 일부를 객관식으로 바꿔 내기 (같은 씨앗이면 늘 같은 모양)
 function toMc(q, r) {
   const a = q.a;
@@ -994,6 +1628,8 @@ GEN.forEach(g => {
     return q;
   };
 });
+
+const GBY = Object.fromEntries(GEN.map(g => [g.id, g]));
 
 // ===== 저장 =====
 const KEY = 'hsmath.v1';
@@ -1040,7 +1676,19 @@ const SBY = Object.fromEntries(STAGES.map(s => [s.id, s]));
 const LVXP = 200;
 const level = () => Math.floor(S.xp / LVXP) + 1;
 const starsHtml = (n, cls) => '<span class="' + (cls || 'stars') + '" aria-label="별 ' + n + '개">' + [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join('') + '</span>';
-const totalStars = () => STAGES.reduce((a, s) => a + ((S.st[s.id] || {}).stars || 0), 0) + ((S.st.boss || {}).stars || 0);
+const totalStars = () => STAGES.reduce((a, s) => a + ((S.st[s.id] || {}).stars || 0), 0) + ((S.st.boss || {}).stars || 0) + ((S.st.mboss || {}).stars || 0);
+// 공식·증명 노트: 증명은 한 줄씩 펼쳐 봐요
+const PS = {};
+function notesHtml(sid) {
+  const pr = PROOFS.filter(p => p.s === sid);
+  return LESSONS[sid].map(([h, f, n]) => '<div class="lcard"><h3>' + esc(h) + '</h3>' + tex(f, true) + (n ? '<p class="nt">' + md(n) + '</p>' : '') + '</div>').join('')
+    + (pr.length ? '<h2 class="jua" style="font-size:22px;margin:18px 0 10px">증명</h2>' + pr.map(p => {
+      const k = PS[p.id] || 0;
+      return '<div class="lcard pcard" id="pf-' + p.id + '"><h3>' + esc(p.t) + '</h3>' + tex(p.f, true)
+        + (k ? '<ol class="pst">' + p.st.slice(0, k).map((x, i) => '<li' + (i === k - 1 ? ' class="new"' : '') + '>' + md(x) + '</li>').join('') + '</ol>' : '')
+        + '<div class="tools" style="margin:8px 0 0">' + (k < p.st.length ? '<button type="button" class="chipb" data-a="pstep" data-v="' + p.id + '">' + (k ? '다음 줄 (' + (k + 1) + '/' + p.st.length + ')' : '증명 한 줄씩 보기') + '</button>' + (p.st.length > 1 ? '<button type="button" class="chipb" data-a="pall" data-v="' + p.id + '">전체 보기</button>' : '') : '<span class="note">증명 끝 ∎</span><button type="button" class="chipb" data-a="pfold" data-v="' + p.id + '">접기</button>') + '</div></div>';
+    }).join('') : '');
+}
 function tex(t, disp) {
   if (window.katex) { try { return katex.renderToString(t, { throwOnError: false, displayMode: !!disp, strict: 'ignore' }); } catch (e) {} }
   return '<code>' + esc(t) + '</code>';
@@ -1093,8 +1741,8 @@ function inTex(s) { // 입력 미리보기
 // ===== 판 만들기 =====
 function makeIds(key) {
   const base = newSeed(); let gids = [];
-  if (key === 'boss') {
-    const order = []; for (let k = 0; k < 2; k++) order.push(...STAGES.map(s => s.id));
+  if (key === 'boss' || key === 'mboss') {
+    const w = key === 'boss' ? 'h' : 'm', order = []; for (let k = 0; k < 3; k++) order.push(...STAGES.filter(s => s.w === w).map(s => s.id));
     gids = order.slice(0, 15).map(sid => { const gs = GEN.filter(g => g.s === sid); return gs[Math.floor(Math.random() * gs.length)].id; });
     gids.sort(() => Math.random() - 0.5);
   } else {
@@ -1115,7 +1763,7 @@ function resume(key) {
   R = JSON.parse(JSON.stringify(r)); ASK = null; view = 'play'; render(); scrollTop();
 }
 const curQ = () => R && getQ(R.ids[R.i]);
-function stageName(key) { return key === 'boss' ? '종합 시험' : key === 'review' ? '오답 다시 풀기' : (SBY[key] || {}).n || ''; }
+function stageName(key) { return key === 'boss' ? '고등 종합 시험' : key === 'mboss' ? '중등 종합 시험' : key === 'review' ? '오답 다시 풀기' : (SBY[key] || {}).n || ''; }
 
 // ===== 답하기 =====
 function submit(choice) {
@@ -1219,26 +1867,28 @@ function vHome() {
     const st = S.st[s.id] || {}, sv = S.saved[s.id];
     return '<div class="stage"><div class="hd"><div class="ico" style="color:' + s.c + '">' + tex(s.icon) + '</div><div><h3>' + esc(s.n) + (s.isNew ? '<span class="tag">새로 배우기</span>' : '') + (sv ? '<span class="tag saved">이어 하기</span>' : '') + '</h3>'
       + '<div class="meta">' + starsHtml(st.stars || 0) + (st.plays ? ' · 최고 ' + st.best + '/' + (st.total || 10) : ' · 아직 안 풂') + '</div></div></div>'
-      + '<div class="row"><button type="button" class="btn sub sm" data-a="lesson" data-v="' + s.id + '">공식 보기</button><button type="button" class="btn sm" data-a="stage" data-v="' + s.id + '">문제 풀기 ›</button></div></div>';
+      + '<div class="row"><button type="button" class="btn sub sm" data-a="lesson" data-v="' + s.id + '">공식·증명</button><button type="button" class="btn sm" data-a="stage" data-v="' + s.id + '">문제 풀기 ›</button></div></div>';
   };
-  const bs = S.st.boss || {};
   return exitHtml() + '<section class="hero"><h1>고등수학<br>핵심 퀘스트</h1><p>공식을 보고, 매번 바뀌는 문제로 익혀요.</p>' + HERO_SVG + '</section>'
     + '<div class="hud"><div class="lv"><small>LV</small><b>' + lv + '</b></div><div class="xpw"><div class="lab"><span>경험치 ' + xin + ' / ' + LVXP + '</span><span>총 ' + S.xp + ' XP</span></div><div class="bar"><i style="width:' + (xin / LVXP * 100) + '%"></i></div></div></div>'
-    + '<div class="row" style="margin-top:8px"><span class="pill">★ ' + totalStars() + ' / ' + (STAGES.length + 1) * 3 + '</span><button type="button" class="pill" data-a="review">오답 노트 ' + wn + '</button>' + (S.ans ? '<span class="pill">정답률 ' + Math.round(S.ok / S.ans * 100) + '%</span>' : '') + '</div>'
+    + '<div class="row" style="margin-top:8px"><span class="pill">★ ' + totalStars() + ' / ' + (STAGES.length + 2) * 3 + '</span><button type="button" class="pill" data-a="review">오답 노트 ' + wn + '</button>' + (S.ans ? '<span class="pill">정답률 ' + Math.round(S.ok / S.ans * 100) + '%</span>' : '') + '</div>'
     + cont
-    + '<div class="grid">' + STAGES.map(card).join('')
-    + '<div class="stage boss"><div class="hd"><div class="ico" style="color:#ffd84d">' + tex('\\star') + '</div><div><h3>종합 시험' + (S.saved.boss ? '<span class="tag saved">이어 하기</span>' : '') + '</h3><div class="meta">' + starsHtml(bs.stars || 0) + ' · 모든 단원에서 15문제' + (bs.plays ? ' · 최고 ' + bs.best + '/15' : '') + '</div></div></div>'
-    + '<div class="row"><button type="button" class="btn sm" data-a="stage" data-v="boss">시험 보기 ›</button></div></div></div>'
+    + [['m', '중등 기초', 'mboss', '중학교에서 꼭 알아야 할 것'], ['h', '고등 핵심', 'boss', '고등학교 수학의 핵심']].map(([w, wn, bk, sub]) => {
+      const b = S.st[bk] || {};
+      return '<h2 class="world">' + wn + '<small>' + sub + '</small></h2><div class="grid">' + STAGES.filter(s => s.w === w).map(card).join('')
+        + '<div class="stage boss"><div class="hd"><div class="ico" style="color:#ffd84d">' + tex('\\star') + '</div><div><h3>' + esc(stageName(bk)) + (S.saved[bk] ? '<span class="tag saved">이어 하기</span>' : '') + '</h3><div class="meta">' + starsHtml(b.stars || 0) + ' · ' + wn + ' 모든 단원에서 15문제' + (b.plays ? ' · 최고 ' + b.best + '/15' : '') + '</div></div></div>'
+        + '<div class="row"><button type="button" class="btn sm" data-a="stage" data-v="' + bk + '">시험 보기 ›</button></div></div></div>';
+    }).join('')
     + '<div class="foot"><button type="button" data-a="resetask">진도 초기화</button></div>';
 }
 function vLesson() {
   const s = SBY[lessonId]; if (!s) { view = 'home'; return vHome(); }
   $app.className = 'dock-on';
   $dock.innerHTML = '<div class="dock"><div class="in"><button type="button" class="btn sub" data-a="home">지도로</button><button type="button" class="btn" data-a="stage" data-v="' + s.id + '">문제 풀기 ›</button></div></div>';
-  return '<div class="top"><button type="button" class="back" data-a="home">‹ 지도</button><div class="ttl">' + esc(s.n) + ' 공식</div></div>'
+  return '<div class="top"><button type="button" class="back" data-a="home">‹ 지도</button><div class="ttl">' + esc(s.n) + ' 공식·증명</div></div>'
     + (s.isNew ? '<div class="newbox">아직 배우지 않은 내용이에요. 공식 세 개(곱, 몫, 연쇄법칙)만 외우면 됩니다. 문제마다 힌트와 풀이가 있어요.</div>' : '')
     + (s.id === 'integ' ? '<div class="newbox">정적분은 언제나 <b>위끝 넣은 값 − 아래끝 넣은 값</b>. 아래끝이 0이어도 $e^0=1$처럼 0이 아닌 값이 남을 수 있어요.</div>'.replace('$e^0=1$', tex('e^0=1')) : '')
-    + LESSONS[s.id].map(([h, f, n]) => '<div class="lcard"><h3>' + esc(h) + '</h3>' + tex(f, true) + (n ? '<p class="nt">' + md(n) + '</p>' : '') + '</div>').join('');
+    + notesHtml(s.id);
 }
 function vPlay() {
   const q = curQ(); if (!q) { view = 'home'; R = null; return vHome(); }
@@ -1247,7 +1897,7 @@ function vPlay() {
     + '<div class="bar" style="margin-bottom:12px"><i style="width:' + ((R.i + (done ? 1 : 0)) / n * 100) + '%"></i></div>'
     + '<div class="qcard"><div class="qtop"><span class="chip">' + esc((SBY[q.s] || {}).n) + '</span><span class="chip">' + (q.t === 'mc' ? '객관식' : '주관식') + '</span>' + (R.combo >= 2 ? '<span class="combo">콤보 ' + R.combo + '</span>' : '') + '<span class="chip" style="margin-left:auto">+' + R.xp + ' XP</span></div>'
     + '<div class="qtext">' + md(q.q) + '</div>'
-    + (R.hint ? '<div class="hintb"><b>힌트</b> · ' + md(q.h) + '</div>' : '') + '</div>';
+    + (R.hint ? '<div class="hintb"><b>힌트</b> · ' + md(q.h) + '<div style="margin-top:8px"><button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">관련 공식·증명 보기 ›</button></div></div>' : '') + '</div>';
   if (q.t === 'mc') {
     h += '<div class="chs">' + q.ch.map((c, i) => {
       let cls = 'ch'; if (done) { if (i === q.k) cls += ' ok'; else if (i === R.pick) cls += ' no'; }
@@ -1258,7 +1908,7 @@ function vPlay() {
     h += '<div class="ansbox' + (done ? (last.ok ? ' ok' : ' no') : '') + '" aria-live="polite">' + shown + '</div>' + (R.err ? '<p class="err">' + esc(R.err) + '</p>' : '');
   }
   if (!done) {
-    h += '<div class="tools" style="margin-top:12px">' + (R.hint ? '' : '<button type="button" class="chipb" data-a="hint">힌트 보기 (점수 반)</button>') + '<button type="button" class="chipb" data-a="giveup">모르겠어요 · 풀이 보기</button>' + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div>';
+    h += '<div class="tools" style="margin-top:12px">' + (R.hint ? '' : '<button type="button" class="chipb" data-a="hint">힌트 보기 (점수 반)</button>') + '<button type="button" class="chipb" data-a="giveup">모르겠어요 · 풀이 보기</button><button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">공식·증명</button>' + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div>';
   } else {
     h += '<div class="fb ' + (last.ok ? 'ok' : 'no') + '" style="margin-top:12px"><h3>' + (last.ok ? '정답! +' + last.pts + ' XP' : last.given === null ? '같이 풀어 봐요' : '아쉬워요') + '</h3>'
       + (last.ok ? '' : '<p>정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansTex(q.a))) + '</p>')
@@ -1266,7 +1916,7 @@ function vPlay() {
     const st = q.st, k = R.step;
     h += '<div class="sol"><b class="jua" style="font-size:18px">풀이</b>' + (k ? '<ol>' + st.slice(0, k).map((x, i) => '<li' + (i === k - 1 ? ' class="new"' : '') + '>' + md(x) + '</li>').join('') + '</ol>' : '<p class="note">한 단계씩 넘기며 볼 수 있어요.</p>')
       + '<div class="tools" style="margin:6px 0 0">' + (k < st.length ? '<button type="button" class="chipb" data-a="step">' + (k ? '다음 단계 (' + (k + 1) + '/' + st.length + ')' : '풀이 한 단계씩 보기') + '</button>' + (st.length > 1 ? '<button type="button" class="chipb" data-a="stepall">전체 보기</button>' : '') : '<span class="note">풀이 끝 ✓</span>')
-      + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div></div>';
+      + '<button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">공식·증명</button>' + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div></div>';
   }
   if (q.t === 'num' && !done) {
     $app.className = 'pad-on';
@@ -1310,6 +1960,8 @@ function renderSheet() {
   if (sheet.t === 'resume') {
     const r = S.saved[sheet.key];
     inner = '<div class="sh"><h2>' + esc(stageName(sheet.key)) + '</h2></div><p class="note">저장된 판이 있어요 (' + (r.i + 1) + ' / ' + r.ids.length + ' 번째 문제).</p><div class="gap"><button type="button" class="btn" data-a="resume" data-v="' + esc(sheet.key) + '">이어 하기</button><button type="button" class="btn sub" data-a="restart" data-v="' + esc(sheet.key) + '">새로 시작</button><button type="button" class="btn sub" data-a="close">닫기</button></div>';
+  } else if (sheet.t === 'notes') {
+    inner = '<div class="sh"><h2>' + esc((SBY[sheet.sid] || {}).n || '') + ' 공식·증명</h2><button type="button" class="back" data-a="close">닫기</button></div><div class="body" id="notesbody">' + notesHtml(sheet.sid) + '</div>';
   } else if (sheet.t === 'reset') {
     inner = '<div class="sh"><h2>진도를 처음부터?</h2></div><p class="note">레벨, 별, 오답 노트, 저장된 판이 모두 지워져요. 되돌릴 수 없어요.</p><div class="gap"><button type="button" class="btn" data-a="resetgo" style="background:var(--cor);box-shadow:0 5px 0 #b35648">모두 지우기</button><button type="button" class="btn sub" data-a="close">취소</button></div>';
   } else if (sheet.t === 'ask') {
@@ -1324,9 +1976,11 @@ function renderSheet() {
       + '<div class="askrow"><label class="sr" for="askq">질문</label><textarea id="askq" rows="2" placeholder="궁금한 것을 적어 주세요"></textarea><button type="button" class="btn" data-a="asksend"' + (ASK && ASK.busy ? ' disabled' : '') + '>보내기</button></div>';
   }
   const keep = document.getElementById('askq'), val = keep ? keep.value : '';
+  const nb = document.getElementById('notesbody'), nTop = nb ? nb.scrollTop : 0;
   $layer.innerHTML = '<div class="veil" data-a="veil"><div class="sheet" role="dialog" aria-modal="true">' + inner + '</div></div>';
   const ta = document.getElementById('askq'); if (ta && val) ta.value = val;
   const b = document.getElementById('askbody'); if (b) b.scrollTop = b.scrollHeight;
+  const nb2 = document.getElementById('notesbody'); if (nb2 && sheet.keep) nb2.scrollTop = nTop;
 }
 
 // ===== 버튼 =====
@@ -1347,6 +2001,14 @@ function act(a, v) {
     case 'resetask': sheet = { t: 'reset' }; renderSheet(); break;
     case 'resetgo': S = fresh(); save(); push(); sheet = null; view = 'home'; render(); break;
     case 'saveexit': saveExit(); break;
+    case 'notes': if (SBY[v]) { sheet = { t: 'notes', sid: v }; renderSheet(); } break;
+    case 'pstep': case 'pall': case 'pfold': {
+      const p = PROOFS.find(x => x.id === v); if (!p) break;
+      PS[v] = a === 'pfold' ? 0 : a === 'pall' ? p.st.length : Math.min((PS[v] || 0) + 1, p.st.length);
+      if (sheet && sheet.t === 'notes') { sheet.keep = true; renderSheet(); sheet.keep = false; }
+      else { const y = window.scrollY || 0; render(); try { window.scrollTo(0, y); } catch (e) {} }
+      break;
+    }
     case 'saveonly': save(); break;
     case 'pick': submit(+v); break;
     case 'key': {
