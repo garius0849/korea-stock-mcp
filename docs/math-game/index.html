@@ -172,7 +172,7 @@ main{padding-top:calc(env(safe-area-inset-top) + 12px)}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-25-5';
+const BUILD = '2026-12-25-6';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -666,7 +666,7 @@ const GEN = [
       [T`$\dfrac{${top}}{${b}x}=\dfrac{${top}}{${a}x}\times\dfrac{${a}}{${b}}$`, T`$1\times\dfrac{${a}}{${b}}=${ft(ans)}$`], { a, b, ex });
   } },
   { id: 'l7', s: 'lim', make(r) {
-    const a = r.i(1, 5), ans = F(1, 2 * a);
+    const a = r.i(1, 9), ans = F(1, 2 * a);
     return num(T`$\displaystyle\lim_{x\to0}\frac{\sqrt{x+${a * a}}-${a}}{x}$ 의 값은?`, ans,
       '분자를 유리화하세요: 분자·분모에 $\\sqrt{x+' + a * a + '}+' + a + '$ 를 곱합니다.',
       [T`$\dfrac{(x+${a * a})-${a * a}}{x(\sqrt{x+${a * a}}+${a})}=\dfrac{1}{\sqrt{x+${a * a}}+${a}}$`, T`$x\to0$: $\dfrac{1}{${a}+${a}}=${ft(ans)}$`], { a });
@@ -779,12 +779,13 @@ const GEN = [
       [T`$f'(x)=(${poly([2, a])})e^{${poly([1, a, 0])}}$`, T`$x=${x0}$: 지수 $=${np(x0)}^2${sg(a)}\times${np(x0)}=0$, $e^0=1$`, T`$f'(${x0})=${2 * x0 + a}\times1=${ans}$`], { a, x0 });
   } },
   { id: 'c7', s: 'chain', make(r) {
-    const n = r.i(2, 4);
-    const good = T`(x^{${n}}+${n}x^{${n - 1}})e^x`.replace('x^{1}', 'x');
-    const g2 = T`${n}x^{${n - 1}}e^x`.replace('x^{1}', 'x'), g3 = T`x^{${n}}e^x`, g4 = T`(x^{${n}}+${n}x^{${n - 1}})e^{x-1}`.replace('x^{1}', 'x'), g5 = T`${n}x^{${n - 1}}e^{x}+e^x`.replace('x^{1}', 'x');
-    return mc(r, T`$\left(x^{${n}}e^x\right)'$ 은?`, M(good), r.sh([g2, g3, g4, g5]).map(M),
-      T`곱의 미분: $(uv)'=u'v+uv'$`,
-      [T`$u=x^{${n}},\ v=e^x$`, T`$u'v+uv'=${n}x^{${n - 1}}e^x+x^{${n}}e^x$`.replace('x^{1}', 'x'), T`$=${good}$`], { n });
+    const n = r.i(2, 5), a = r.i(1, 3), ex = a === 1 ? 'e^x' : T`e^{${a}x}`, x1 = s => s.replace('x^{1}', 'x');
+    const ca = a === 1 ? '' : a;
+    const good = x1(T`(${ca}x^{${n}}+${n}x^{${n - 1}})${ex}`);
+    const g2 = x1(T`${n}x^{${n - 1}}${ex}`), g3 = x1(T`${a === 1 ? '' : a}x^{${n}}${ex}`), g4 = x1(T`(x^{${n}}+${n}x^{${n - 1}})e^{${a === 1 ? 'x-1' : a + 'x'}}`), g5 = x1(T`(${n}x^{${n - 1}}+${a * n}x^{${n - 1}})${ex}`);
+    return mc(r, T`$\left(x^{${n}}${ex}\right)'$ 은?`, M(good), r.sh([g2, g3, g4, g5].filter(x => x !== good)).map(M),
+      T`곱의 미분: $(uv)'=u'v+uv'$${a === 1 ? '' : T`, 그리고 $(e^{${a}x})'=${a}e^{${a}x}$`}`,
+      [T`$u=x^{${n}},\ v=${ex}$`, x1(T`$u'v+uv'=${n}x^{${n - 1}}${ex}+x^{${n}}\cdot ${a === 1 ? '' : a}${ex}$`), T`$=${good}$`], { n, a });
   } },
   { id: 'c8', s: 'chain', make(r) {
     const a = r.i(2, 5), b = r.nz(-4, 4), n = r.i(3, 5), in1 = poly([a, b]);
@@ -794,11 +795,11 @@ const GEN = [
       [T`겉: $${n}(${in1})^{${n - 1}}$, 속: $(${in1})'=${a}$`, T`곱하면 $${good}$`], { a, b, n });
   } },
   { id: 'c9', s: 'chain', make(r) {
-    const a = r.i(1, 5);
-    const good = T`-\dfrac{2x}{(x^2+${a})^2}`, b1 = T`\dfrac{2x}{(x^2+${a})^2}`, b2 = T`-\dfrac{1}{(x^2+${a})^2}`, b3 = T`\dfrac{1}{2x}`, b4 = T`-\dfrac{2x}{x^2+${a}}`;
-    return mc(r, T`$\left(\dfrac{1}{x^2+${a}}\right)'$ 은?`, M(good), r.sh([b1, b2, b3, b4]).map(M),
+    const a = r.i(1, 9), b = r.i(1, 3), bx = b === 1 ? 'x^2' : b + 'x^2', g = T`${bx}+${a}`, tb = 2 * b === 1 ? '' : 2 * b;
+    const good = T`-\dfrac{${tb}x}{(${g})^2}`, b1 = T`\dfrac{${tb}x}{(${g})^2}`, b2 = T`-\dfrac{1}{(${g})^2}`, b3 = T`\dfrac{1}{${tb}x}`, b4 = T`-\dfrac{${tb}x}{${g}}`;
+    return mc(r, T`$\left(\dfrac{1}{${g}}\right)'$ 은?`, M(good), r.sh([b1, b2, b3, b4]).map(M),
       T`몫의 미분에서 분자가 상수 1이면 $\left(\dfrac1g\right)'=-\dfrac{g'}{g^2}$`,
-      [T`$g=x^2+${a},\ g'=2x$`, T`$-\dfrac{g'}{g^2}=${good}$`], { a });
+      [T`$g=${g},\ g'=${tb}x$`, T`$-\dfrac{g'}{g^2}=${good}$`], { a, b });
   } },
 
   // ---------- 적분 ----------
@@ -824,11 +825,12 @@ const GEN = [
       [T`$F(${b})=${Fb}$`, T`$F(${a})=${Fa}$`, T`$F(${b})-F(${a})=${Fb}-${np(Fa)}=${Fb - Fa}$`], { a, b, cs: pder(Fc) });
   } },
   { id: 'i4', s: 'integ', make(r) {
-    const k = r.i(1, 3), ek = k === 1 ? 'e' : T`e^{${k}}`;
-    const good = ek + '-1';
-    return mc(r, T`$\displaystyle\int_0^{${k}}e^x\,dx$ 의 값은?`, M(good), [ek, ek + '+1', T`${k}${ek}`, k === 1 ? 'e^2-1' : T`${ek}-e`].map(M),
+    const k = r.i(1, 6), m = r.i(1, 4), ek = k === 1 ? 'e' : T`e^{${k}}`, mm = m === 1 ? '' : m;
+    const good = T`${mm}${ek}-${m}`;
+    const bad = [T`${mm}${ek}`, T`${mm}${ek}+${m}`, T`${m * k === 1 ? "" : m * k}${ek}`, k === 1 ? T`${mm}e^2-${m}` : T`${mm}${ek}-${mm}e`].filter(x => x !== good);
+    return mc(r, T`$\displaystyle\int_0^{${k}}${mm}e^x\,dx$ 의 값은?`, M(good), bad.map(M),
       T`아래끝 $0$을 넣으면 $e^0=1$ 이에요. $0$이 아닙니다!`,
-      [T`$\Big[e^x\Big]_0^{${k}}=e^{${k}}-e^0$`, T`$e^0=1$ 이므로 $${good}$`], { k });
+      [T`$\Big[${mm}e^x\Big]_0^{${k}}=${mm}e^{${k}}-${mm}e^0$`, T`$e^0=1$ 이므로 $${good}$`], { k, m });
   } },
   { id: 'i5', s: 'integ', make(r) {
     const k = r.i(2, 9);
@@ -845,13 +847,13 @@ const GEN = [
       [T`$\Big[${a}\ln x\Big]_{${lower}}^{e^{${k}}}=${a}\ln e^{${k}}-${a}\ln ${lower}$`, T`$=${a}\times${k}-${a}\times${lo ? 1 : 0}=${ans}$`], { a, k, lo });
   } },
   { id: 'i7', s: 'integ', make(r) {
-    const p = r.i(1, 4);
-    const pe = p === 1 ? 'e' : p + 'e';
-    const good = p === 1 ? 'e' : T`${pe}-${p - 1}`;
-    const bad = [p === 1 ? 'e-1' : T`${pe}-${p}`, T`${pe}+1`, p === 1 ? 'e+2' : pe, T`${pe}-${p + 1}`];
-    return mc(r, T`$\displaystyle\int_1^{e}\left(${p}+\frac1x\right)dx$ 의 값은?`, M(good), bad.map(M),
-      T`$F(x)=${p === 1 ? '' : p}x+\ln x$. 아래끝 $1$: $\ln 1=0$, 하지만 $${p === 1 ? '' : p}x$ 부분은 $${p}$이 남아요.`,
-      [T`$F(x)=${p === 1 ? '' : p}x+\ln x$`, T`$F(e)=${pe}+1$`, T`$F(1)=${p}+\ln1=${p}$`, T`$F(e)-F(1)=${pe}+1-${p}=${good}$`], { p });
+    const p = r.i(1, 6), q = r.i(1, 4), pp = p === 1 ? '' : p, qq = q === 1 ? '' : q, pe = pp + 'e';
+    const c = q - p, sgn = v => v === 0 ? '' : v > 0 ? '+' + v : String(v);
+    const good = pe + sgn(c);
+    const bad = [...new Set([pe + sgn(-p), pe + sgn(q), pe + sgn(c + 1), pe + sgn(c - 1), pe, pe + sgn(c + 2), pe + sgn(c - 2)])].filter(x => x !== good);
+    return mc(r, T`$\displaystyle\int_1^{e}\left(${p}+\frac{${q}}{x}\right)dx$ 의 값은?`, M(good), r.sh(bad).map(M),
+      T`$F(x)=${pp}x+${qq}\ln x$. 아래끝 $1$: $\ln 1=0$ 이지만 $${pp}x$ 부분은 $${p}$이 남아요.`,
+      [T`$F(x)=${pp}x+${qq}\ln x$`, T`$F(e)=${pe}+${q}$`, T`$F(1)=${p}+${qq}\ln1=${p}$`, T`$F(e)-F(1)=${pe}+${q}-${p}=${good}$`], { p, q });
   } },
   { id: 'i8', s: 'integ', make(r) {
     const ty = r.c(), k = r.i(1, 6), m = r.i(1, 3);
@@ -1630,6 +1632,187 @@ PROOFS.push(
     T`$\bar x=\dfrac{\sum x_i}{n}$ 이므로 $n\bar x=\sum x_i$`,
     T`$\therefore\ \sum(x_i-\bar x)=0$. 그래서 편차를 그냥 더하지 않고 제곱해서 분산을 구해요.`] }
 );
+// ===== 문제 종류 늘리기 (같은 문제가 덜 반복되게) =====
+const gcdN = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+GEN.push(
+  // ---------- 수와 식 ----------
+  { id: 'mn6', s: 'mnum', make(r) {
+    const a = r.p([2, 3, 5]), m = r.i(2, 6), n = r.i(2, 5), k = r.i(1, 4), ty = r.i(0, 1);
+    if (ty) return num(T`$(${a}^{${m}})^{${n}}=${a}^{\square}$ 일 때 $\square$는?`, m * n, T`$(a^m)^n=a^{mn}$`, [T`$${m}\times${n}=${m * n}$`], { m, n, ty });
+    return num(T`$${a}^{${m}}\times${a}^{${n}}\div${a}^{${k}}=${a}^{\square}$ 일 때 $\square$는?`, m + n - k, '곱하면 지수끼리 더하고, 나누면 빼요.', [T`$${m}+${n}-${k}=${m + n - k}$`], { m, n, k, ty });
+  } },
+  { id: 'mn7', s: 'mnum', make(r) {
+    const ps = r.sh([2, 3, 5, 7]).slice(0, r.i(2, 3)).sort((a, b) => a - b), es = ps.map(() => r.i(1, 3)), n = ps.reduce((s, p, i) => s * p ** es[i], 1), cnt = es.reduce((s, e) => s * (e + 1), 1);
+    return num(T`$${n}$ 의 약수의 개수는?`, cnt, '소인수분해해서 (지수+1)을 모두 곱해요.',
+      [T`$${n}=${ps.map((p, i) => es[i] === 1 ? p : p + '^{' + es[i] + '}').join('\\times')}$`, T`약수의 개수 $=${es.map(e => '(' + e + '+1)').join('\\times')}=${cnt}$`], { n });
+  } },
+  { id: 'mn8', s: 'mnum', make(r) {
+    const g = r.i(2, 9), a = g * r.i(2, 9), b0 = r.i(2, 9); let b = g * b0; if (b === a) b += g;
+    const G = gcdN(a, b), L = a * b / G, askL = r.c();
+    return num(T`$${a}$와 $${b}$의 ${askL ? '최소공배수' : '최대공약수'}는?`, askL ? L : G, askL ? T`최소공배수 $=\dfrac{a\times b}{\text{최대공약수}}$` : '두 수를 동시에 나누는 가장 큰 수를 찾아요.',
+      [T`최대공약수 $=${G}$`].concat(askL ? [T`최소공배수 $=\dfrac{${a}\times${b}}{${G}}=${L}$`] : []), { a, b, askL });
+  } },
+  { id: 'mn9', s: 'mnum', make(r) {
+    const a = r.nz(-9, 9), b = r.nz(-9, 9), c = r.nz(-9, 9), ans = Math.abs(a) - Math.abs(b) + Math.abs(c);
+    return num(T`$|${a}|-|${b}|+|${c}|$ 의 값은?`, ans, '절댓값은 0에서의 거리라서 항상 0 이상이에요.', [T`$${Math.abs(a)}-${Math.abs(b)}+${Math.abs(c)}=${ans}$`], { a, b, c });
+  } },
+
+  // ---------- 방정식과 부등식 ----------
+  { id: 'me5', s: 'meq', make(r) {
+    const a = r.nz(-5, 6), b = r.i(-6, 6), x = r.i(-6, 7), c = a * (x + b);
+    return num(T`방정식 $${a}(x${sg(b)})=${c}$ 의 해는?`, x, '양변을 ' + a + '로 나누거나 괄호를 풀어요.', [T`$x${sg(b)}=\dfrac{${c}}{${a}}=${x + b}$`, T`$x=${x}$`], { a, b, c });
+  } },
+  { id: 'me6', s: 'meq', make(r) {
+    const ty = r.c(), n = ty ? r.i(-5, 30) : 2 * r.i(-3, 15), s = ty ? 3 * n + 3 : 3 * n + 6;
+    return num(ty ? T`연속하는 세 정수의 합이 $${s}$ 일 때, 가장 작은 수는?` : T`연속하는 세 짝수의 합이 $${s}$ 일 때, 가장 작은 수는?`, ty ? n : n,
+      ty ? '가장 작은 수를 $x$로 놓으면 $x, x+1, x+2$' : '가장 작은 수를 $x$로 놓으면 $x, x+2, x+4$',
+      ty ? [T`$x+(x+1)+(x+2)=3x+3=${s}$`, T`$x=${n}$`] : [T`$x+(x+2)+(x+4)=3x+6=${s}$`, T`$x=${n}$`], { s, ty });
+  } },
+  { id: 'me7', s: 'meq', make(r) {
+    const c = r.i(3, 15), k = r.i(2, 12), heads = c + k, legs = 2 * c + 4 * k, askK = r.c();
+    return num(T`닭과 토끼가 모두 $${heads}$마리이고 다리 수의 합이 $${legs}$개일 때, ${askK ? '토끼' : '닭'}는 몇 마리인가요?`, askK ? k : c,
+      '닭을 $x$마리, 토끼를 $y$마리로 놓고 연립방정식을 세워요.',
+      [T`$x+y=${heads},\ 2x+4y=${legs}$`, T`두 번째 식 $-2\times$ 첫 번째 식: $2y=${legs - 2 * heads}$, $y=${k}$`, T`$x=${heads}-${k}=${c}$`], { heads, legs, askK });
+  } },
+  { id: 'me8', s: 'meq', make(r) {
+    const a = r.nz(-4, 5), x = r.nz(-6, 6), b = r.i(-9, 9), c = a * x + b, ty = r.c();
+    return num(T`$x=${x}$ 가 방정식 $ax${sg(b)}=${c}$ 의 해일 때, $a$의 값은?`, a, '해를 방정식에 넣으면 등식이 성립해요.',
+      [T`$a\times${np(x)}${sg(b)}=${c}$`, T`$${x === 1 ? '' : x === -1 ? '-' : x}a=${c - b}$, $a=${a}$`], { x, b, c, ty });
+  } },
+  { id: 'me9', s: 'meq', make(r) {
+    const a = r.nz(-4, 5), b = r.i(-8, 8), lo = r.i(-6, 0), hi = lo + r.i(2, 6);
+    // lo ≤ x ≤ hi 인 정수의 개수
+    return num(T`부등식 $${lo}\le x\le ${hi}$ 를 만족하는 정수 $x$는 모두 몇 개인가요?`, hi - lo + 1, '양 끝을 포함하는지 확인하세요.', [T`$${lo},\ ${lo + 1},\ \ldots,\ ${hi}$ → $${hi}-(${lo})+1=${hi - lo + 1}$개`], { lo, hi });
+  } },
+
+  // ---------- 곱셈공식과 인수분해 ----------
+  { id: 'mf6', s: 'mfac', make(r) {
+    const h = r.nz(-8, 8), k = 2 * h;
+    return num(T`$x^2${sg(k, 'x')}+\square$ 가 완전제곱식이 되도록 하는 $\square$의 값은?`, h * h, T`$x^2+2hx+h^2=(x+h)^2$`, [T`$2h=${k}$ 이므로 $h=${h}$`, T`$\square=h^2=${h * h}$`], { k });
+  } },
+  { id: 'mf7', s: 'mfac', make(r) {
+    const a = r.i(2, 6), b = r.nz(-9, 9), c = r.i(1, 3), ask = r.c();
+    // a x^2 + a b x = a x (x + b)
+    return num(T`$${a}x^2${sg(a * b, 'x')}=${a}x(x+\square)$ 일 때 $\square$의 값은?`, b, '공통인수 $' + a + 'x$로 묶어요.', [T`$${a}x^2${sg(a * b, 'x')}=${a}x(x${sg(b)})$`], { a, b });
+  } },
+  { id: 'mf8', s: 'mfac', make(r) {
+    let p, q; do { p = r.nz(-7, 7); q = r.nz(-7, 7); } while (p === q);
+    return num(T`$(x${sg(p)})(x${sg(q)})=x^2+ax+b$ 일 때, $a+b$의 값은?`, p + q + p * q, T`$(x+p)(x+q)=x^2+(p+q)x+pq$`, [T`$a=${p + q},\ b=${p * q}$`, T`$a+b=${p + q + p * q}$`], { p, q });
+  } },
+  { id: 'mf9', s: 'mfac', make(r) {
+    const a = r.i(2, 9), b = r.i(1, 9), ty = r.c();
+    // (a+b)^2 - (a-b)^2 = 4ab
+    return num(ty ? T`$(${a}+\sqrt{${b}})(${a}-\sqrt{${b}})$ 의 값은?` : T`$x=${a},\ y=${b}$ 일 때 $(x+y)^2-(x-y)^2$ 의 값은?`, ty ? a * a - b : 4 * a * b,
+      ty ? T`$(a+b)(a-b)=a^2-b^2$` : T`$(x+y)^2-(x-y)^2=4xy$`,
+      [ty ? T`$${a}^2-(\sqrt{${b}})^2=${a * a}-${b}=${a * a - b}$` : T`$4\times${a}\times${b}=${4 * a * b}$`], { a, b, ty });
+  } },
+
+  // ---------- 제곱근과 이차방정식 ----------
+  { id: 'mr7', s: 'mroot', make(r) {
+    const k = r.i(2, 9);
+    return num(T`$\sqrt{n}<${k}$ 를 만족하는 자연수 $n$은 모두 몇 개인가요?`, k * k - 1, '양변을 제곱해요.', [T`$n<${k * k}$`, T`$n=1,2,\ldots,${k * k - 1}$ → $${k * k - 1}$개`], { k });
+  } },
+  { id: 'mr8', s: 'mroot', make(r) {
+    let n; do { n = r.i(2, 99); } while (Number.isInteger(Math.sqrt(n)));
+    const f = Math.floor(Math.sqrt(n));
+    return num(T`$\sqrt{${n}}$ 의 정수 부분은?`, f, '가까운 제곱수 사이에 넣어 보세요.', [T`$${f * f}<${n}<${(f + 1) ** 2}$`, T`$${f}<\sqrt{${n}}<${f + 1}$ 이므로 정수 부분은 $${f}$`], { n });
+  } },
+  { id: 'mr9', s: 'mroot', make(r) {
+    const p = r.nz(-6, 6), b = r.i(-9, 9), c = -p * p - b * p, other = -b - p;
+    return num(T`이차방정식 $${poly([1, b, c])}=0$ 의 한 근이 $${p}$ 일 때, 다른 한 근은?`, other, '두 근의 합은 $-(x$의 계수$)$ 예요.', [T`두 근의 합 $=${-b}$`, T`다른 근 $=${-b}-(${p})=${other}$`], { p, b, c });
+  } },
+
+  // ---------- 일차·이차함수 ----------
+  { id: 'mg6', s: 'mfn', make(r) {
+    const p = r.nz(-4, 4), a = r.nz(-3, 4), q = a * p * p;
+    return num(T`$y=ax^2$ 의 그래프가 점 $(${p},\ ${q})$ 를 지날 때, $a$의 값은?`, a, '점의 좌표를 식에 넣어요.', [T`$${q}=a\times${np(p)}^2=${p * p}a$`, T`$a=${a}$`], { p, q });
+  } },
+  { id: 'mg7', s: 'mfn', make(r) {
+    const a = r.nz(-5, 5), b = r.i(-9, 9), d = r.i(1, 6);
+    return num(T`일차함수 $y=${poly([a, b])}$ 에서 $x$의 값이 $${d}$만큼 증가할 때 $y$의 값의 증가량은?`, a * d, '$y$의 증가량 $=$ 기울기 $\\times$ $x$의 증가량', [T`$${a}\times${d}=${a * d}$`], { a, d });
+  } },
+  { id: 'mg8', s: 'mfn', make(r) {
+    const x1 = r.i(-4, 3), x2 = x1 + r.i(1, 4), a = r.nz(-3, 3), b = r.i(-6, 6), y1 = a * x1 + b, y2 = a * x2 + b;
+    return num(T`두 점 $(${x1},\ ${y1}),\ (${x2},\ ${y2})$ 를 지나는 직선의 $y$절편은?`, b, '기울기를 먼저 구하고 한 점을 넣어요.', [T`기울기 $=\dfrac{${y2}-${np(y1)}}{${x2}-${np(x1)}}=${a}$`, T`$${y1}=${a}\times${np(x1)}+b$, $b=${b}$`], { x1, y1, x2, y2 });
+  } },
+  { id: 'mg9', s: 'mfn', make(r) {
+    const p = r.i(-5, 5), q = r.i(-6, 6), m = r.i(-4, 4), n = r.i(-4, 4), ask = r.c();
+    return num(T`$y=(x${sg(-p)})^2${sg(q)}$ 의 그래프를 $x$축 방향으로 $${m}$, $y$축 방향으로 $${n}$만큼 평행이동한 그래프의 꼭짓점의 ${ask ? '$x$' : '$y$'}좌표는?`, ask ? p + m : q + n,
+      '꼭짓점을 그대로 옮기면 돼요.', [T`꼭짓점 $(${p},\ ${q})$ → $(${p}${sg(m)},\ ${q}${sg(n)})=(${p + m},\ ${q + n})$`], { p, q, m, n, ask });
+  } },
+
+  // ---------- 도형 ----------
+  { id: 'mo7', s: 'mgeo', make(r) {
+    const n = r.i(3, 12), reg = r.c(), sum = 180 * (n - 2);
+    if (reg && sum % n === 0) return num(T`정${n}각형의 한 내각의 크기는 몇 도인가요?`, sum / n, T`내각의 합 $180^\circ\times(n-2)$ 를 $n$으로 나눠요.`, [T`$180\times${n - 2}=${sum}$`, T`$${sum}\div${n}=${sum / n}$`], { n, reg: true });
+    return num(T`${n}각형의 내각의 합은 몇 도인가요?`, sum, T`$180^\circ\times(n-2)$ (삼각형 $n-2$개로 나뉨)`, [T`$180\times(${n}-2)=${sum}$`], { n, reg: false });
+  } },
+  { id: 'mo8', s: 'mgeo', make(r) {
+    const rr = r.i(2, 12), area = r.c();
+    return num(T`반지름이 $${rr}$ 인 원의 ${area ? '넓이' : '둘레'}를 $k\pi$ 라 할 때 $k$의 값은?`, area ? rr * rr : 2 * rr, area ? T`넓이 $=\pi r^2$` : T`둘레 $=2\pi r$`, [area ? T`$\pi\times${rr}^2=${rr * rr}\pi$` : T`$2\pi\times${rr}=${2 * rr}\pi$`], { rr, area });
+  } },
+  { id: 'mo9', s: 'mgeo', make(r) {
+    const [a, b, c] = r.p([[3, 4, 5], [5, 12, 13], [8, 15, 17], [6, 8, 10]]), k = r.i(1, 2);
+    return num(T`가로 $${a * k}$, 세로 $${b * k}$ 인 직사각형의 대각선의 길이는?`, c * k, '대각선은 직각삼각형의 빗변이에요.', [T`$\sqrt{${a * k}^2+${b * k}^2}=\sqrt{${(c * k) ** 2}}=${c * k}$`], { a, b, k });
+  } },
+
+  // ---------- 확률과 통계 기초 ----------
+  { id: 'mt7', s: 'mstat', make(r) {
+    const tot = r.p([20, 25, 40, 50]), f = r.i(1, tot - 1), ans = F(f, tot);
+    return num(T`전체 도수가 $${tot}$ 인 자료에서 어떤 계급의 도수가 $${f}$ 일 때, 그 계급의 상대도수는? (소수도 됨)`, ans, T`상대도수 $=\dfrac{\text{그 계급의 도수}}{\text{전체 도수}}$`, [T`$\dfrac{${f}}{${tot}}=${ft(ans)}$`], { f, tot });
+  } },
+  { id: 'mt8', s: 'mstat', make(r) {
+    const n = r.i(3, 6), k = r.i(2, Math.min(3, n)), ty = r.c(), ans = ty ? fact(n) : nPr(n, k);
+    return num(ty ? T`$${n}$명을 한 줄로 세우는 방법은 몇 가지인가요?` : T`$${n}$명 중에서 회장 $1$명, 부회장 $1$명${k === 3 ? ', 총무 $1$명' : ''}을 뽑는 방법은 몇 가지인가요?`, ans,
+      '첫 자리, 둘째 자리… 차례로 고를 수 있는 수를 곱해요.', [T`$${Array.from({ length: ty ? n : k }, (_, i) => n - i).join('\\times')}=${ans}$`], { n, k, ty });
+  } },
+  { id: 'mt9', s: 'mstat', make(r) {
+    const tot = r.i(5, 12), red = r.i(1, tot - 1), not = r.c(), ans = F(not ? tot - red : red, tot);
+    return num(T`빨간 공 $${red}$개를 포함해 공이 모두 $${tot}$개 든 주머니에서 한 개를 꺼낼 때, 빨간 공이 ${not ? '아닐' : '나올'} 확률은?`, ans,
+      not ? T`$1-P(\text{빨간 공})$` : T`$\dfrac{\text{빨간 공 수}}{\text{전체 공 수}}$`, [not ? T`$1-\dfrac{${red}}{${tot}}=${ft(ans)}$` : T`$\dfrac{${red}}{${tot}}=${ft(ans)}$`], { tot, red, not });
+  } },
+
+  // ---------- 고등: 함수 ----------
+  { id: 'f8', s: 'func', make(r) {
+    const a = r.nz(-3, 3), b = r.i(-4, 4), c = r.i(-5, 5), k = r.i(-3, 3), ty = r.c();
+    const fk = a * k * k + b * k + c;
+    if (ty) return num(T`$f(x)=${poly([a, b, c])}$ 일 때 $f(${k})$ 의 값은?`, fk, '음수는 괄호로 감싸서 넣어요.', [T`$${a}\times${np(k)}^2${sg(b)}\times${np(k)}${sg(c)}=${fk}$`], { a, b, c, k, ty });
+    const m = r.nz(-3, 3);
+    return num(T`$f(x)=${poly([m, b])}$ 일 때 $f(f(${k}))$ 의 값은?`, m * (m * k + b) + b, '안쪽 $f(' + k + ')$ 부터 계산해요.', [T`$f(${k})=${m * k + b}$`, T`$f(${m * k + b})=${m * (m * k + b) + b}$`], { m, b, k, ty });
+  } },
+  { id: 'f9', s: 'func', make(r) {
+    const a = r.nz(-3, 3), p = r.i(-4, 4), q = r.i(-6, 6), lo = r.i(-3, 1), hi = lo + r.i(2, 5);
+    const f = x => a * (x - p) ** 2 + q; let mx = -Infinity, mn = Infinity; for (let x = lo; x <= hi; x += 0.5) { mx = Math.max(mx, f(x)); mn = Math.min(mn, f(x)); }
+    const askMax = r.c(), ans = askMax ? mx : mn;
+    const inR = p >= lo && p <= hi;
+    return num(T`$${lo}\le x\le ${hi}$ 에서 $y=${a === 1 ? '' : a === -1 ? '-' : a}(x${sg(-p)})^2${sg(q)}$ 의 ${askMax ? '최댓값' : '최솟값'}은?`, ans,
+      '꼭짓점이 범위 안에 있는지 보고, 양 끝값과 비교해요.',
+      [T`꼭짓점 $x=${p}$ ${inR ? '(범위 안)' : '(범위 밖)'}`, T`$f(${lo})=${f(lo)},\ f(${hi})=${f(hi)}${inR ? ',\\ f(' + p + ')=' + q : ''}$`, T`${askMax ? '최댓값' : '최솟값'} $${ans}$`], { a, p, q, lo, hi, askMax });
+  } },
+
+  // ---------- 고등: 통계 ----------
+  { id: 's7', s: 'stat', make(r) {
+    const n = r.i(2, 5), k = r.i(0, n), p = r.p([F(1, 2), F(1, 3), F(1, 4)]);
+    const ans = Fmul(F(nCr(n, k)), Fmul(F(p.n ** k, p.d ** k), F((p.d - p.n) ** (n - k), p.d ** (n - k))));
+    return num(T`$X\sim B\left(${n},\ ${ft(p)}\right)$ 일 때 $P(X=${k})$ 는?`, ans, T`$P(X=k)={}_n\mathrm{C}_k\,p^k(1-p)^{n-k}$`,
+      [T`$_{${n}}\mathrm{C}_{${k}}\left(${ft(p)}\right)^{${k}}\left(${ft(Fsub(F(1), p))}\right)^{${n - k}}=${ft(ans)}$`], { n, k, p: Fv(p) });
+  } },
+  { id: 's8', s: 'stat', make(r) {
+    const n = r.p([4, 9, 16, 25, 36, 64, 100]), sig = r.i(1, 10), m = r.i(10, 90), wantE = r.c();
+    return num(wantE ? T`모평균이 $${m}$ 인 모집단에서 크기 $${n}$인 표본의 표본평균 $\bar X$ 의 평균 $E(\bar X)$ 는?` : T`모분산이 $${sig * sig * n}$ 인 모집단에서 크기 $${n}$인 표본을 뽑을 때 $V(\bar X)$ 는?`, wantE ? m : sig * sig,
+      wantE ? T`$E(\bar X)=m$` : T`$V(\bar X)=\dfrac{\sigma^2}{n}$`, [wantE ? T`$E(\bar X)=${m}$` : T`$\dfrac{${sig * sig * n}}{${n}}=${sig * sig}$`], { m, n, sig, wantE });
+  } },
+  { id: 's9', s: 'stat', make(r) {
+    const a = r.p([F(1), F(1, 2)]), b = r.p([F(2), F(3, 2), F(1)]);
+    const T6 = { '1/2': 1915, '1/1': 3413, '3/2': 4332, '2/1': 4772 }, key = x => x.n + '/' + x.d;
+    if (Fv(a) >= Fv(b)) return this.make(r);
+    const pa = T6[key(a)], pb = T6[key(b)], ty = r.c(), ans = ty ? F(pb - pa, 10000) : F(pa + pb, 10000);
+    const at = Fv(a).toString(), bt = Fv(b).toString();
+    return num(T`표준정규분포표에서 $P(0\le Z\le ${at})=${(pa / 1e4).toFixed(4)},\ P(0\le Z\le ${bt})=${(pb / 1e4).toFixed(4)}$ 일 때, $${ty ? 'P(' + at + '\\le Z\\le ' + bt + ')' : 'P(-' + at + '\\le Z\\le ' + bt + ')'}$ 는? (소수로)`, ans,
+      ty ? '큰 구간에서 작은 구간을 빼요.' : '0을 기준으로 왼쪽과 오른쪽을 더해요(대칭).',
+      [ty ? T`$${(pb / 1e4).toFixed(4)}-${(pa / 1e4).toFixed(4)}=${(Fv(ans)).toFixed(4)}$` : T`$${(pa / 1e4).toFixed(4)}+${(pb / 1e4).toFixed(4)}=${(Fv(ans)).toFixed(4)}$`], { pa, pb, ty });
+  } }
+);
 // 주관식 문제 일부를 객관식으로 바꿔 내기 (같은 씨앗이면 늘 같은 모양)
 function toMc(q, r) {
   const a = q.a;
@@ -1650,7 +1833,7 @@ const GBY = Object.fromEntries(GEN.map(g => [g.id, g]));
 
 // ===== 저장 =====
 const KEY = 'hsmath.v1';
-const fresh = () => ({ xp: 0, st: {}, wrong: {}, saved: {}, last: null, askNote: false, ans: 0, ok: 0, updated: 0 });
+const fresh = () => ({ xp: 0, st: {}, wrong: {}, saved: {}, last: null, askNote: false, ans: 0, ok: 0, updated: 0, gu: {}, recent: {} });
 function load() { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return fresh(); } }
 let S = load(), DOC = null, pushT = 0, SAMPLE = null;
 let view = 'home', R = null, lessonId = null, resultR = null, sheet = null, ASK = null, flash = '';
@@ -1768,18 +1951,47 @@ function inTex(s) { // 입력 미리보기
 }
 
 // ===== 판 만들기 =====
+const RECENT_MAX = 80;
+function qSig(q) { // 문제 글(숫자 포함)로 만든 짧은 지문
+  const t = q.gid + '|' + q.q + '|' + (q.t === 'mc' ? q.ch[q.k] : q.a.n + '/' + q.a.d);
+  let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function lru(gs) { // 오래 안 나온 유형부터 (같으면 무작위)
+  if (!S.gu) S.gu = {};
+  return shuffle(gs.slice()).sort((x, y) => (S.gu[x] || 0) - (S.gu[y] || 0));
+}
 function makeIds(key) {
-  const base = newSeed(); let gids = [];
+  if (!S.gu) S.gu = {}; if (!S.recent) S.recent = {};
+  let gids = [];
   if (key === 'boss' || key === 'mboss') {
-    const w = key === 'boss' ? 'h' : 'm', order = []; for (let k = 0; k < 3; k++) order.push(...STAGES.filter(s => s.w === w).map(s => s.id));
-    gids = order.slice(0, 15).map(sid => { const gs = GEN.filter(g => g.s === sid); return gs[Math.floor(Math.random() * gs.length)].id; });
-    gids.sort(() => Math.random() - 0.5);
+    const w = key === 'boss' ? 'h' : 'm', sids = STAGES.filter(s => s.w === w).map(s => s.id), used = {};
+    for (let k = 0; gids.length < 15; k++) {
+      const sid = sids[k % sids.length], gs = lru(GEN.filter(g => g.s === sid && !used[g.id]).map(g => g.id));
+      if (gs.length) { gids.push(gs[0]); used[gs[0]] = 1; }
+    }
   } else {
     const gs = GEN.filter(g => g.s === key).map(g => g.id);
-    while (gids.length < 10) gids.push(...gs.slice().sort(() => Math.random() - 0.5));
+    while (gids.length < 10) gids.push(...lru(gs)); // 유형을 한 바퀴씩 고르게
     gids = gids.slice(0, 10);
   }
-  return gids.map((g, i) => g + '@' + ((base + i * 2654435761) >>> 0));
+  const now = Date.now(), seen = new Set(), ids = [];
+  gids.forEach((gid, i) => {
+    const sid = GBY[gid].s, rec = S.recent[sid] || (S.recent[sid] = []);
+    let id = null, sig = null;
+    for (let t = 0; t < 40; t++) {
+      const cand = gid + '@' + newSeed(), q = getQ(cand); if (!q) continue;
+      const sg = qSig(q); id = cand; sig = sg;
+      if (!seen.has(sg) && !rec.includes(sg)) break; // 최근에 푼 문제·이번 판 문제와 겹치지 않게
+    }
+    if (!id) id = gid + '@' + newSeed();
+    seen.add(sig); ids.push(id);
+    rec.push(sig); if (rec.length > RECENT_MAX) rec.splice(0, rec.length - RECENT_MAX);
+    S.gu[gid] = now + i;
+  });
+  save();
+  return shuffle(ids);
 }
 function wrongIds() { return Object.keys(S.wrong).filter(id => getQ(id)).sort((a, b) => S.wrong[b].t - S.wrong[a].t); }
 function startRound(key, ids) {
