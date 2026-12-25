@@ -101,8 +101,9 @@ def head(title, desc, path, depth=0):
 def nav(cur, depth=0):
     pre = "../" * depth
     items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
-    links = "".join(f'<a href="{pre}{h}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in items)
-    return f'''<header class="nav"><div class="wrap"><a class="exitb" href="{pre}home/">‹ 나가기</a><a class="logo" href="{pre}index.html"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
+    # 주소 뒤 ?v=화면버전: 메뉴로 옮겨 갈 때 휴대폰에 남은 예전 화면 대신 새 화면을 받게 한다
+    links = "".join(f'<a href="{pre}{h}?v={BUILD}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in items)
+    return f'''<header class="nav"><div class="wrap"><a class="exitb" href="{pre}home/">‹ 나가기</a><a class="logo" href="{pre}index.html?v={BUILD}"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
 '''
 
 def foot(depth=0):
@@ -709,7 +710,7 @@ def gone(code, name):
 <div class="tags"><span class="tag num">{E(code)}</span><span class="tag">지금은 순위 밖</span></div>
 <p class="lead">이 종목은 예전에 순위에 올랐지만 {ASOF} 기준으로는 시가총액 {MAXCAP}억 원 미만 저평가 30위 안에 없습니다. 아래에서 지금 순위나 이 종목의 최신 지표를 볼 수 있습니다.</p>
 <div class="ctl" style="margin-top:24px">
-<a class="btn" href="../finder.html#{E(code)}">이 종목 지금 지표 보기</a>
+<a class="btn" href="../finder.html?v={BUILD}#{E(code)}">이 종목 지금 지표 보기</a>
 <a class="btn ghost" href="../index.html">지금 순위 30곳 보기</a>
 <a class="btn ghost" href="https://finance.naver.com/item/main.naver?code={E(code)}" rel="noopener">네이버 금융에서 보기</a>
 </div>
@@ -731,7 +732,7 @@ def notfound():
 <p class="lead">주소가 바뀌었거나 없어진 페이지입니다. 지금 순위나 종목 찾기에서 다시 찾아보세요.</p>
 <div class="ctl" style="margin-top:24px">
 <a class="btn" href="{BASE}">지금 순위 보기</a>
-<a class="btn ghost" href="{BASE}finder.html">종목 찾기</a>
+<a class="btn ghost" href="{BASE}finder.html?v={BUILD}">종목 찾기</a>
 </div>
 </div></section>
 </main>
