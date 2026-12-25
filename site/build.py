@@ -627,16 +627,11 @@ def finder():
 <section class="hero fd-hero" id="v-search"><div class="wrap">
 {stamp([("범위", "코스피·코스닥 전 종목"), ("시세", "실시간"), ("재무", "최근 사업보고서")])}
 <h1>조건으로 종목 찾기</h1>
-<p class="lead">조건을 넣고 찾기를 누르면 맞는 회사를 바로 골라 줍니다. 회사를 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
+<p class="lead">조건을 고르면 맞는 종목이 아래에 바로 나옵니다. 종목을 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
 <form class="fd-form" id="f" autocomplete="off">
 <fieldset><legend>시장</legend>
 <div class="seg dark" role="group"><button type="button" data-k="market" data-v="ALL" aria-pressed="true">전체</button><button type="button" data-k="market" data-v="KOSPI" aria-pressed="false">코스피</button><button type="button" data-k="market" data-v="KOSDAQ" aria-pressed="false">코스닥</button></div>
 </fieldset>
-<fieldset class="grid2"><legend>업종·이름</legend>
-{industry_select()}
-<label><span>회사 이름</span><input name="q" type="search" enterkeyhint="search" placeholder="예: 시큐, 안랩" maxlength="30"></label>
-</fieldset>
-<p class="fd-note">업종은 DART에 등록된 표준산업분류로 나눴습니다. 보안 회사는 대개 '소프트웨어 (시스템·응용·보안)'이나 'IT서비스'에 있어요.</p>
 <fieldset><legend>시가총액</legend>
 <div class="chips" id="capchips"><button type="button" data-min="" data-max="">전체</button><button type="button" data-min="" data-max="500">500억 미만</button><button type="button" data-min="500" data-max="2000">500억~2,000억</button><button type="button" data-min="2000" data-max="10000">2,000억~1조</button><button type="button" data-min="10000" data-max="">1조 이상</button></div>
 <div class="range"><label><span>최소</span><input name="cap_min" inputmode="numeric" placeholder="0"><em>억</em></label><i>~</i><label><span>최대</span><input name="cap_max" inputmode="numeric" placeholder="제한 없음"><em>억</em></label></div>
@@ -645,6 +640,10 @@ def finder():
 <label><span>POR 최대</span><input name="por_max" inputmode="decimal" placeholder="제한 없음"><em>배</em></label>
 <label><span>PBR 최대</span><input name="pbr_max" inputmode="decimal" placeholder="제한 없음"><em>배</em></label>
 <label><span>영업ROE 최소</span><input name="roe_min" inputmode="decimal" value="5"><em>%</em></label>
+</fieldset>
+<fieldset><legend>업종</legend>
+{industry_select()}
+<p class="fd-note">DART 표준산업분류 기준. 보안 회사는 대개 '소프트웨어 (시스템·응용·보안)'에 있어요.</p>
 </fieldset>
 <fieldset><legend>빼고 보기</legend>
 <div class="checks">
@@ -656,9 +655,13 @@ def finder():
 </fieldset>
 <div class="fd-go">
 <label class="sel"><span>정렬</span><select name="sort"><option value="score">종합점수 높은순</option><option value="por">POR 낮은순</option><option value="pbr">PBR 낮은순</option><option value="roe">영업ROE 높은순</option><option value="cap">시가총액 작은순</option><option value="cap_desc">시가총액 큰순</option></select></label>
-<button class="btn big-btn" type="submit">찾기</button>
+<button class="btn big-btn" type="submit" id="go">찾기</button>
 </div>
 <p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다.</p>
+</form>
+<form class="fd-name" id="nf" autocomplete="off" role="search">
+<label><span>회사 이름으로 찾기</span><input name="q" type="search" enterkeyhint="search" placeholder="예: 안랩, 시큐" maxlength="30"></label>
+<button class="btn ghost" type="submit">이름 찾기</button>
 </form>
 </div></section>
 
