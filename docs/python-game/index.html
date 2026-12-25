@@ -419,6 +419,69 @@ const GEN = [
   { id: 'g7f', s: 's7', make: r => { const ns = r.shuf(NM).slice(0, 2), i = r.int(0, 1); return { t: 'type', k: 'out', c: ['data = {"status": "000",', '        "list": [{"corp": "' + ns[0] + '"},', '                 {"corp": "' + ns[1] + '"}]}', 'print(data["list"][' + i + ']["corp"])'], ans: [ns[i]], w: '"list" 열쇠 → ' + i + '번 칸 → "corp" 열쇠 순서로 꺼내요.', h: '바깥 괄호부터 하나씩 꺼내요.' }; } }
 ];
 
+// ===== 더 많은 문제 틀 (숫자·이름·리스트 값이 매번 바뀌어요) =====
+const NM2 = NM.concat(['아이오케이', '삼성', '카카오', '네이버', '셀트리온', '한미', '대한', '코스모']);
+const fmt1 = x => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? r + '.0' : String(r); };
+const GEN2 = [
+  // s1 상자와 글자
+  { id: 'g1g', s: 's1', make: r => { const x = r.int(10, 999); let y = r.int(10, 999); if (y === x) y++; return { t: 'type', k: 'out', c: ['a = ' + x, 'b = a', 'a = ' + y, 'print(b)'], ans: ['' + x], w: 'b = a는 그 순간 a에 든 값(' + x + ')을 b에 담아요. 나중에 a를 바꿔도 b는 그대로예요.', h: 'b에 값을 담은 건 a를 바꾸기 전이에요.' }; } },
+  { id: 'g1h', s: 's1', make: r => { const a = r.int(2, 40), b = r.int(2, 9); return { t: 'type', k: 'out', c: ['x = ' + a, 'x = x * ' + b, 'print(x)'], ans: ['' + a * b], w: '오른쪽(x * ' + b + ')을 먼저 계산해서 다시 x에 담아요: ' + a + ' × ' + b + ' = ' + a * b, h: '= 오른쪽을 먼저 계산해요.' }; } },
+  { id: 'g1i', s: 's1', make: r => { const n = r.int(3, 60), m = r.int(2, 5), u = r.pick(['개', '주', '억', '번']); return { t: 'type', k: 'out', c: ['n = ' + n, 'print(f"{n * ' + m + '}' + u + '")'], ans: [n * m + u], w: '중괄호 안에서 계산도 돼요. ' + n + ' × ' + m + ' = ' + n * m, h: '중괄호 안의 식을 먼저 계산해요.' }; } },
+  { id: 'g1j', s: 's1', make: r => { const k = r.int(2, 6), ch = r.pick(['=', '*', '-', '#']); return { t: 'out', c: ['print("' + ch + '" * ' + k + ')'], o: opts4(ch.repeat(k), [ch + k, '에러', ch.repeat(k + 1)]), w: '글자 * 숫자는 그 글자를 숫자만큼 이어 붙여요.', h: '"' + ch + '"를 ' + k + '번 이어 붙이면?' }; } },
+  { id: 'g1k', s: 's1', make: r => { const nm = r.pick(NM2); return { t: 'type', k: 'out', c: ['name = "' + nm + '"', 'print(len(name))'], ans: ['' + nm.length], w: 'len은 글자 수를 세요. "' + nm + '"는 ' + nm.length + '글자예요.', h: '한글은 한 글자씩, 영어는 알파벳 하나씩 세요.' }; } },
+  { id: 'g1l', s: 's1', make: r => { const a = r.int(1, 99), b = r.int(1, 99); return { t: 'type', k: 'out', c: ['a = ' + a, 'b = ' + b, 'print(str(a) + str(b))'], ans: ['' + a + b], w: 'str()로 글자가 된 뒤라 더하기가 아니라 이어 붙이기예요.', h: 'str()을 거치면 숫자가 글자가 돼요.' }; } },
+  { id: 'g1m', s: 's1', make: r => { const k = r.int(1, 50), d = r.pick([11, 12, 13, 14, 16, 17, 18, 19, 21, 23, 27, 31, 38, 42, 46, 53, 61, 68, 72, 77, 81, 89, 93, 97]); const x = k + d / 100; return { t: 'type', k: 'out', c: ['x = ' + k + '.' + (d < 10 ? '0' + d : d), 'print(round(x, 1))'], ans: [fmt1(x)], w: 'round(x, 1)은 소수 둘째 자리에서 반올림해서 첫째 자리까지 남겨요.', h: '소수 둘째 자리 숫자가 5 이상이면 올려요.' }; } },
+  { id: 'g1n', s: 's1', make: r => { const p = r.int(1000000, 99999999); return { t: 'type', k: 'out', c: ['won = ' + p, 'print(f"{won:,}원")'], ans: [comma(p) + '원'], w: '{won:,}는 세 자리마다 쉼표를 넣어요.', h: '뒤에서부터 세 자리씩 끊어요.' }; } },
+  // s2 함수와 return
+  { id: 'g2g', s: 's2', make: r => { const x = r.int(2, 30); return { t: 'type', k: 'out', c: ['def double(n):', '    return n * 2', '', 'print(double(double(' + x + ')))'], ans: ['' + x * 4], w: '안쪽 double(' + x + ')가 ' + x * 2 + ', 바깥 double이 다시 두 배라 ' + x * 4 + '예요.', h: '안쪽 괄호부터 계산해요.' }; } },
+  { id: 'g2h', s: 's2', make: r => { const nm = r.pick(NM2), tail = r.pick(['님', '주식', '(주)', ' 회장']); return { t: 'type', k: 'out', c: ['def greet(name):', '    return name + "' + tail + '"', '', 'print(greet("' + nm + '"))'], ans: [nm + tail], w: 'name에 "' + nm + '"가 들어가서 "' + tail + '"를 이어 붙여 돌려줘요.', h: '괄호 안 값이 name으로 들어가요.' }; } },
+  { id: 'g2i', s: 's2', make: r => { const x = r.int(-30, 30); return { t: 'type', k: 'out', c: ['def sign(n):', '    if n >= 0:', '        return "플러스"', '    else:', '        return "마이너스"', '', 'print(sign(' + x + '))'], ans: [x >= 0 ? '플러스' : '마이너스'], w: x + ' >= 0은 ' + (x >= 0 ? '참이에요.' : '거짓이라 else 쪽이에요.'), h: '>= 는 "같거나 크다"예요. 0도 참이에요.' }; } },
+  { id: 'g2j', s: 's2', make: r => { const a = r.int(1, 50), b = r.int(1, 50), c = r.int(1, 50); return { t: 'type', k: 'out', c: ['def total3(a, b, c):', '    return a + b + c', '', 'print(total3(' + a + ', ' + b + ', ' + c + '))'], ans: ['' + (a + b + c)], w: '세 값이 순서대로 a, b, c에 들어가서 더한 값을 돌려줘요.', h: '괄호 안 순서대로 들어가요.' }; } },
+  { id: 'g2k', s: 's2', make: r => { const a = r.int(1, 9), b = r.int(1, 9); return { t: 'out', c: ['def show(n):', '    print(n * 10)', '', 'show(' + a + ')', 'show(' + b + ')'], o: opts4(a * 10 + '\n' + b * 10, [a + '\n' + b, '' + (a + b) * 10, 'None\nNone']), w: 'show를 두 번 불러서 두 번 찍혀요. 바퀴마다 n * 10이에요.', h: 'show가 몇 번 불렸나요?' }; } },
+  { id: 'g2l', s: 's2', make: r => { const n = Array.from({ length: 4 }, () => r.int(1, 99)), T = r.pick([30, 50, 70, 90]); const f = n.find(x => x > T); return { t: 'type', k: 'out', c: ['def first_big(nums):', '    for n in nums:', '        if n > ' + T + ':', '            return n', '    return None', '', 'print(first_big(' + L(n) + '))'], ans: [f === undefined ? 'None' : '' + f], w: f === undefined ? T + '보다 큰 수가 없어서 for가 끝까지 돌고 None을 돌려줘요.' : T + '보다 큰 첫 수 ' + f + '에서 바로 return해요.', h: 'return을 만나면 for도 함수도 바로 끝나요.' }; } },
+  { id: 'g2m', s: 's2', make: r => { const n = Array.from({ length: r.int(3, 5) }, () => r.int(1, 99)); return { t: 'type', k: 'out', c: ['def biggest(nums):', '    b = nums[0]', '    for n in nums:', '        if n > b:', '            b = n', '    return b', '', 'print(biggest(' + L(n) + '))'], ans: ['' + Math.max(...n)], w: '더 큰 수를 만날 때마다 b를 바꿔서, 끝나면 가장 큰 수가 남아요.', h: '한 바퀴씩 b가 어떻게 바뀌는지 적어 보세요.' }; } },
+  // s3 갈림길 if
+  { id: 'g3g', s: 's3', make: r => { const x = r.int(40, 100); const g = x >= 90 ? 'A' : x >= 70 ? 'B' : 'C'; return { t: 'type', k: 'out', c: ['score = ' + x, 'if score >= 90:', '    print("A")', 'elif score >= 70:', '    print("B")', 'else:', '    print("C")'], ans: [g], w: '위에서부터 차례로 보고 처음 참인 곳 하나만 실행해요.', h: 'elif는 "앞이 거짓이면 이것도 물어봐"예요.' }; } },
+  { id: 'g3h', s: 's3', make: r => { const a = r.int(1, 20), b = r.int(1, 20); const ok = a > 10 || b > 10; return { t: 'type', k: 'out', c: ['a = ' + a, 'b = ' + b, 'if a > 10 or b > 10:', '    print("하나라도")', 'else:', '    print("둘 다 아님")'], ans: [ok ? '하나라도' : '둘 다 아님'], w: 'or는 하나만 참이어도 참이에요. a > 10은 ' + (a > 10 ? '참' : '거짓') + ', b > 10은 ' + (b > 10 ? '참' : '거짓') + '이에요.', h: 'or는 둘 중 하나만 참이면 돼요.' }; } },
+  { id: 'g3i', s: 's3', make: r => { const v = r.int(-20, 20), on = v > 0; return { t: 'type', k: 'out', c: ['x = ' + v, 'flag = x > 0', 'if not flag:', '    print("꺼짐")', 'else:', '    print("켜짐")'], ans: [on ? '켜짐' : '꺼짐'], w: 'flag는 ' + (on ? 'True' : 'False') + '예요. not은 참·거짓을 뒤집어요.', h: '먼저 flag가 True인지 False인지 정해요.' }; } },
+  { id: 'g3j', s: 's3', make: r => { const ns = r.shuf(NM2).slice(0, 3), q = r.pick(NM2); const has = ns.includes(q); return { t: 'out', c: ['names = ' + LD(ns), 'if "' + q + '" in names:', '    print("있음")', 'else:', '    print("없음")'], o: opts4(has ? '있음' : '없음', [has ? '없음' : '있음', '에러', q]), w: '"' + q + '"는 리스트 안에 ' + (has ? '있어요.' : '없어요.'), h: 'in은 "안에 들어 있나요?"를 물어요.' }; } },
+  { id: 'g3k', s: 's3', make: r => { const x = r.int(1, 99); let y = r.int(1, 99); if (y === x) y++; return { t: 'type', k: 'out', c: ['x = ' + x, 'y = ' + y, 'm = x if x > y else y', 'print(m)'], ans: ['' + Math.max(x, y)], w: '둘 중 큰 쪽이 골라져요.', h: 'x > y가 참이면 x, 거짓이면 y예요.' }; } },
+  { id: 'g3l', s: 's3', make: r => { const k = r.pick(['a', 'b', 'c', 'x']), v = r.int(1, 9); const has = k !== 'x'; return { t: 'type', k: 'out', c: ['d = {"a": ' + v + ', "b": ' + (v + 1) + ', "c": ' + (v + 2) + '}', 'v = d.get("' + k + '")', 'print("없음" if v is None else v)'], ans: [has ? '' + ({ a: v, b: v + 1, c: v + 2 })[k] : '없음'], w: has ? '"' + k + '" 열쇠가 있어서 그 값이 찍혀요.' : '"x" 열쇠가 없어서 .get()이 None을 주고 "없음"이 찍혀요.', h: '.get()은 없는 열쇠면 None이에요.' }; } },
+  { id: 'g3m', s: 's3', make: r => { const a = r.pick(NM2), b = r.bool() ? a : r.pick(NM2); return { t: 'type', k: 'out', c: ['name = "' + a + '"', 'print(name == "' + b + '")'], ans: [a === b ? 'True' : 'False'], w: '== 는 같은지 묻고 True나 False로 답해요.', h: '두 글자가 똑같은지 보세요.' }; } },
+  // s4 돌고 도는 for
+  { id: 'g4g', s: 's4', make: r => { const n = Array.from({ length: r.int(4, 6) }, () => r.int(1, 99)), T = r.pick([20, 40, 60]); return { t: 'type', k: 'out', c: ['count = 0', 'for n in ' + L(n) + ':', '    if n > ' + T + ':', '        count = count + 1', 'print(count)'], ans: ['' + n.filter(x => x > T).length], w: T + '보다 큰 것만 셀 때마다 1씩 늘어요.', h: '조건에 맞는 수가 몇 개인지 세면 돼요.' }; } },
+  { id: 'g4h', s: 's4', make: r => { const n = Array.from({ length: r.int(4, 5) }, () => r.int(1, 60)), T = r.pick([10, 25, 40]); return { t: 'type', k: 'out', c: ['total = 0', 'for n in ' + L(n) + ':', '    if n > ' + T + ':', '        total = total + n', 'print(total)'], ans: ['' + sum(n.filter(x => x > T))], w: T + '보다 큰 것만 더해요.', h: '조건에 맞는 수만 골라 더해요.' }; } },
+  { id: 'g4i', s: 's4', make: r => { const ns = r.shuf(NM2).slice(0, r.int(2, 4)); return { t: 'type', k: 'out', c: ['s = ""', 'for n in ' + LD(ns) + ':', '    s = s + n[0]', 'print(s)'], ans: [ns.map(x => x[0]).join('')], w: 'n[0]은 첫 글자예요. 바퀴마다 첫 글자를 이어 붙여요.', h: '이름마다 맨 앞 글자만 모아요.' }; } },
+  { id: 'g4j', s: 's4', make: r => { const n = Array.from({ length: 5 }, () => r.int(1, 50)), T = r.pick([30, 40]); let t = 0; for (const x of n) { if (x > T) break; t += x; } return { t: 'type', k: 'out', c: ['total = 0', 'for n in ' + L(n) + ':', '    if n > ' + T + ':', '        break', '    total = total + n', 'print(total)'], ans: ['' + t], w: T + '보다 큰 수를 만나면 그 자리에서 멈춰요. 그 앞까지만 더해져요.', h: 'break가 먼저 나오면 아래 더하기는 안 해요.' }; } },
+  { id: 'g4k', s: 's4', make: r => { const n = Array.from({ length: 5 }, () => r.int(-20, 20)); return { t: 'type', k: 'out', c: ['out = []', 'for n in ' + L(n) + ':', '    if n < 0:', '        continue', '    out.append(n)', 'print(out)'], ans: [L(n.filter(x => x >= 0))], w: '음수는 continue로 건너뛰고, 나머지만 쌓여요.', h: 'continue는 그 바퀴의 아래 줄을 건너뛰어요.' }; } },
+  { id: 'g4l', s: 's4', make: r => { const ns = r.shuf(NM).slice(0, 3), a = ns.map(() => r.int(10, 200)), T = r.pick([50, 100]); return { t: 'type', k: 'out', c: ['cbs = [{"name": "' + ns[0] + '", "amt": ' + a[0] + '},', '       {"name": "' + ns[1] + '", "amt": ' + a[1] + '},', '       {"name": "' + ns[2] + '", "amt": ' + a[2] + '}]', 'big = []', 'for cb in cbs:', '    if cb["amt"] > ' + T + ':', '        big.append(cb["name"])', 'print(big)'], ans: [LS(ns.filter((_, i) => a[i] > T))], w: 'amt가 ' + T + '보다 큰 것의 이름만 쌓여요.', h: '바퀴마다 cb["amt"]를 ' + T + '과 비교해요.' }; } },
+  { id: 'g4m', s: 's4', cnt: true, make: r => { const ns = r.shuf(NM2).slice(0, 5), k = r.int(0, 4); return { t: 'out', ask: 'print가 모두 몇 번 찍힐까요?', c: ['for n in ' + LD(ns) + ':', '    print(n)', '    if n == "' + ns[k] + '":', '        break', 'print("끝")'], o: opts4((k + 2) + '번', [(k + 1) + '번', '6번', (k + 3) + '번', '5번']), w: ns[k] + '까지 ' + (k + 1) + '번 찍히고 break해요. for 밖 "끝"까지 ' + (k + 2) + '번이에요.', h: 'break 전에 몇 번 찍혔는지, 그리고 for 밖 print도 세요.' }; } },
+  // s5 리스트와 딕셔너리
+  { id: 'g5g', s: 's5', make: r => { const n = Array.from({ length: 3 }, () => r.int(1, 99)), x = r.int(100, 999); return { t: 'type', k: 'out', c: ['nums = ' + L(n), 'nums.append(' + x + ')', 'print(nums[-1])'], ans: ['' + x], w: 'append는 맨 끝에 붙여요. [-1]은 맨 끝이에요.', h: '맨 끝에 무엇이 붙었나요?' }; } },
+  { id: 'g5h', s: 's5', make: r => { const n = Array.from({ length: 6 }, () => r.int(1, 99)), a = r.int(0, 3), b = r.int(a + 1, 6); return { t: 'type', k: 'out', c: ['nums = ' + L(n), 'print(nums[' + a + ':' + b + '])'], ans: [L(n.slice(a, b))], w: '[' + a + ':' + b + ']는 ' + a + '번부터 ' + b + '번 앞까지예요.', h: '끝 번호는 포함하지 않아요.' }; } },
+  { id: 'g5i', s: 's5', make: r => { const k = r.int(2, 4); const keys = ['name', 'amount', 'price', 'code'].slice(0, k); return { t: 'type', k: 'out', c: ['cb = {' + keys.map((x, i) => '"' + x + '": ' + (i + 1)).join(', ') + '}', 'cb["new"] = 0', 'print(len(cb))'], ans: ['' + (k + 1)], w: '새 열쇠를 넣으면 하나가 늘어요. ' + k + ' + 1 = ' + (k + 1), h: 'len은 딕셔너리 열쇠 개수를 세요.' }; } },
+  { id: 'g5k', s: 's5', make: r => { const n = Array.from({ length: 5 }, () => r.int(1, 50)), i = r.int(0, 4); let j = r.int(-3, -1); return { t: 'type', k: 'out', c: ['nums = ' + L(n), 'print(nums[' + i + '] + nums[' + j + '])'], ans: ['' + (n[i] + n[5 + j])], w: '[' + i + ']는 ' + n[i] + ', [' + j + ']는 ' + n[5 + j] + '이에요.', h: '앞은 0부터, 음수는 뒤에서부터 세요.' }; } },
+  { id: 'g5l', s: 's5', make: r => { const code = r.pick(['078860', '016670', '005930', '000660', '035720', '068270']), k = r.int(2, 4), front = r.bool(); return { t: 'type', k: 'out', c: ['code = "' + code + '"', 'print(code[' + (front ? ':' + k : '-' + k + ':') + '])'], ans: [front ? code.slice(0, k) : code.slice(-k)], w: front ? '앞에서 ' + k + '글자예요.' : '뒤에서 ' + k + '글자예요.', h: '글자도 리스트처럼 자를 수 있어요.' }; } },
+  { id: 'g5m', s: 's5', make: r => { const k = r.pick(['name', 'amount', 'price', 'code']); return { t: 'type', k: 'out', c: ['cb = {"name": "디모아", "amount": 46}', 'print("' + k + '" in cb)'], ans: [k === 'name' || k === 'amount' ? 'True' : 'False'], w: 'in은 딕셔너리에서 열쇠가 있는지 물어요.', h: '왼쪽(열쇠)만 보세요.' }; } },
+  // s6 글자 다루기
+  { id: 'g6g', s: 's6', make: r => { const p = r.int(1000, 99999999); return { t: 'type', k: 'out', c: ['s = "' + comma(p) + '"', 's = s.replace(",", "")', 'print(len(s))'], ans: ['' + String(p).length], w: '쉼표를 지우면 숫자만 ' + String(p).length + '글자 남아요.', h: '쉼표를 뺀 글자 수를 세요.' }; } },
+  { id: 'g6h', s: 's6', make: r => { const pool = r.shuf(['합계', '합산', '소계', '6회차', '합병', '원', '소각', '5회차']).slice(0, 5), p = r.pick(['합', '소', '6']); return { t: 'type', k: 'out', c: ['out = []', 'for t in ' + LD(pool) + ':', '    if t.startswith("' + p + '"):', '        out.append(t)', 'print(out)'], ans: [LS(pool.filter(x => x.startsWith(p)))], w: '"' + p + '"로 시작하는 것만 쌓여요.', h: '글자마다 맨 앞이 "' + p + '"인지 보세요.' }; } },
+  { id: 'g6i', s: 's6', make: r => { const x = r.int(1, 99); let y = r.int(1, 99); if (y === x) y++; const pa = r.bool(); return { t: 'type', k: 'out', c: ['a, b = ' + x + ', ' + y, 'a, b = b, a', 'print(' + (pa ? 'a' : 'b') + ')'], ans: ['' + (pa ? y : x)], w: '두 번째 줄에서 a와 b가 서로 바뀌어요.', h: 'a, b = b, a는 두 상자를 맞바꿔요.' }; } },
+  { id: 'g6j', s: 's6', make: r => { const t = r.pick(['2,379원', '46억', '6회차', '100주', '3,100원']), e = r.pick(['원', '억', '주', '차']); return { t: 'type', k: 'out', c: ['t = "' + t + '"', 'print(t.endswith("' + e + '"))'], ans: [t.endsWith(e) ? 'True' : 'False'], w: 'endswith는 "이걸로 끝나나요?"를 물어요. startswith의 반대쪽이에요.', h: '맨 끝 글자를 보세요.' }; } },
+  { id: 'g6k', s: 's6', make: r => { const p = r.int(1000, 9999), m = r.int(2, 5); return { t: 'type', k: 'out', c: ['txt = "' + comma(p) + '원"', 'n = int(txt.replace(",", "").replace("원", ""))', 'print(n * ' + m + ')'], ans: ['' + p * m], w: '쉼표와 "원"을 지우고 숫자로 바꿨어요. ' + p + ' × ' + m + ' = ' + p * m, h: 'replace를 두 번 해서 숫자만 남겨요.' }; } },
+  { id: 'g6l', s: 's6', make: r => { const nm = r.pick(NM2), a = r.int(1, 3), b = r.int(1, 3); return { t: 'type', k: 'out', c: ['s = "' + ' '.repeat(a) + nm + ' '.repeat(b) + '"', 'print(len(s.strip()))'], ans: ['' + nm.length], w: 'strip으로 앞뒤 빈칸을 지우면 "' + nm + '" ' + nm.length + '글자예요.', h: '빈칸을 지운 뒤에 세요.' }; } },
+  { id: 'g6m', s: 's6', make: r => { const nm = r.pick(NM2), n = r.int(2, 9), p = r.int(1000, 9999), i = r.int(0, 2); return { t: 'type', k: 'out', c: ['row = ("' + nm + '", ' + n + ', ' + p + ')', 'print(row[' + i + '])'], ans: ['' + [nm, n, p][i]], w: '튜플도 0부터 세요. [' + i + ']는 ' + (i + 1) + '번째 칸이에요.', h: '튜플 번호도 0부터예요.' }; } },
+  // s7 우리 서버 코드
+  { id: 'g7g', s: 's7', make: r => { const k = r.int(2, 99), d = r.int(1, 9); return { t: 'type', k: 'out', c: ['eok = lambda n: round(n / 1e8, 1)', 'print(eok(' + (k * 100000000 + d * 10000000) + '))'], ans: [k + '.' + d], w: '1e8은 1억이에요. ' + k + '억 ' + d + '천만 원이라 ' + k + '.' + d + '억이에요.', h: '0의 개수를 세어 몇 억인지 보세요.' }; } },
+  { id: 'g7h', s: 's7', make: r => { const p = r.int(1000, 9999), withc = r.bool(); return { t: 'type', k: 'out', c: ['s = "' + (withc ? comma(p) : p) + '"', 'try:', '    n = int(s)', 'except:', '    n = 0', 'print(n + 1)'], ans: [withc ? '1' : '' + (p + 1)], w: withc ? '쉼표가 있으면 int가 에러를 내서 except로 가고 n = 0이에요.' : '쉼표가 없어서 바로 숫자가 돼요.', h: 'int()는 쉼표가 섞인 글자를 바꿀 수 없어요.' }; } },
+  { id: 'g7i', s: 's7', make: r => { const a = r.int(1, 99), b = r.int(1, 99); return { t: 'type', k: 'out', c: ['a = ' + a, 'b = ' + b, 'print(abs(a - b))'], ans: ['' + Math.abs(a - b)], w: 'a - b는 ' + (a - b) + ', abs로 부호를 떼면 ' + Math.abs(a - b) + '이에요.', h: '빼고 나서 마이너스를 떼요.' }; } },
+  { id: 'g7j', s: 's7', make: r => { const vals = [comma(r.int(100, 9999)), r.pick(['원', '-', '합계']), comma(r.int(100, 9999)), r.pick(['주', '소계'])]; const nums = vals.map(v => /^[\d,]+$/.test(v) ? +v.replace(/,/g, '') : null); return { t: 'type', k: 'out', ask: '_num은 숫자가 아니면 None을 돌려줘요. 출력은?', c: NUMC.concat(['', 'total = 0', 'for v in ' + LD(vals) + ':', '    n = _num(v)', '    if n is not None:', '        total = total + n', 'print(total)']), ans: ['' + sum(nums.filter(x => x !== null))], w: '숫자로 바뀌는 두 개만 더해져요.', h: '"원", "-" 같은 건 None이라 건너뛰어요.' }; } },
+  { id: 'g7k', s: 's7', make: r => { const ns = r.shuf(NM).slice(0, r.int(1, 4)); return { t: 'type', k: 'out', c: ['data = {"status": "000",', '        "list": ' + ns.map(x => '{"corp": "' + x + '"}').reduce((a, x, i) => a + (i ? ', ' : '') + x, '[') + ']}', 'print(len(data["list"]))'], ans: ['' + ns.length], w: '"list" 열쇠 안의 리스트에 딕셔너리가 ' + ns.length + '개 있어요.', h: 'data["list"]를 먼저 꺼내고 개수를 세요.' }; } },
+  { id: 'g7l', s: 's7', make: r => { const p = r.pick([1999, 2000, 4999, 5000, 19999, 20000, 49999, 50000, 199999, 200000, 499999, 500000]); return { t: 'type', k: 'out', ask: '경계값이에요. 출력은?', c: TICKC.concat(['', 'print(tick_size(' + p + '))']), ans: ['' + tick(p)], w: 'price < limit은 "작다"라서 같은 값이면 거짓이에요. 그래서 ' + p + '의 호가단위는 ' + tick(p) + '예요.', h: '< 는 같을 때 거짓이에요.' }; } },
+  { id: 'g7m', s: 's7', make: r => { const x = r.int(-9, 9); return { t: 'type', k: 'out', c: ['f = lambda x: "양수" if x > 0 else "양수 아님"', 'print(f(' + x + '))'], ans: [x > 0 ? '양수' : '양수 아님'], w: 'lambda 안에서도 한 줄 if를 쓸 수 있어요. ' + x + ' > 0은 ' + (x > 0 ? '참' : '거짓') + '이에요.', h: '0은 양수가 아니에요.' }; } }
+];
+GEN.push(...GEN2);
+
 const QBY = Object.fromEntries(Q.concat(QT).map(q => [q.id, q]));
 const GBY = Object.fromEntries(GEN.map(g => [g.id, g]));
 const GCACHE = {};
@@ -431,7 +494,7 @@ function getQ(id) {
 }
 
 // ===== 저장 =====
-const BUILD = '2026-12-25-7';
+const BUILD = '2026-12-26-1';
 const ONSITE = typeof location !== 'undefined' && /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요. 앱처럼 위로 쓸어 올려 닫으면 돼요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -502,21 +565,27 @@ function codeLine(s, i, tag, extra) {
 
 // ===== 오늘의 문제 고르기 =====
 // 날짜를 씨앗으로 써서, 같은 날에는 같은 문제가, 다음 날에는 새 문제가 나와요.
-const GVAR = 40; // 문제 틀마다 미리 풀이를 만들어 둔 40가지
+const GVAR = 60; // 문제 틀마다 미리 풀이를 만들어 둔 60가지
+const gsT = id => (S.gs && S.gs[id] && S.gs[id].t) || 0;
+const codeHash = id => { const q = getQ(id); return q ? hashStr(q.c.join('\n')) : 0; };
 function pickSet(sid, base, recent) {
   const r = mkRng(base + '|' + sid);
   const rec = new Set(recent || []);
   const fresh1st = arr => { const sh = r.shuf(arr); return sh.filter(q => !rec.has(q.id)).concat(sh.filter(q => rec.has(q.id))); };
   const inStage = x => sid === 'boss' || x.s === sid;
-  const nQ = sid === 'boss' ? 4 : 3, nT = sid === 'boss' ? 3 : 2, nG = sid === 'boss' ? 8 : 7;
+  const nQ = sid === 'boss' ? 3 : 2, nT = sid === 'boss' ? 2 : 1, nG = sid === 'boss' ? 10 : 9;
   const a = fresh1st(Q.filter(inStage)).slice(0, nQ).map(q => q.id);
   const b = fresh1st(QT.filter(inStage)).slice(0, nT).map(q => q.id);
-  const gens = r.shuf(GEN.filter(inStage));
+  // 오래 안 나온 문제 틀부터 골라요 (같은 시간이면 무작위)
+  const gens = r.shuf(GEN.filter(inStage)).sort((x, y) => gsT(x.id) - gsT(y.id));
   const c = [];
   for (let k = 0; c.length < nG; k++) {
     const g = gens[k % gens.length];
+    // 최근에 본 코드(숫자까지 같은 것)는 피해요
+    const seen = new Set(((S.gs || {})[g.id] || {}).h || []);
+    const used = new Set(c.map(codeHash));
     const cand = r.shuf(Array.from({ length: GVAR }, (_, n) => g.id + '@' + n)).filter(id => !c.includes(id));
-    c.push(cand.find(id => !rec.has(id)) || cand[0]);
+    c.push(cand.find(id => { const hh = codeHash(id); return !seen.has(hh) && !used.has(hh); }) || cand.find(id => !used.has(codeHash(id))) || cand[0]);
   }
   return r.shuf(a.concat(b, c));
 }
@@ -575,6 +644,11 @@ function newQ() {
 }
 function judge(ok, q) {
   R.ok = ok;
+  if (String(q.id).includes('@')) {
+    if (!S.gs || typeof S.gs !== 'object') S.gs = {};
+    const gid = String(q.id).split('@')[0], o = S.gs[gid] || { h: [] };
+    S.gs[gid] = { t: Date.now(), h: [codeHash(q.id)].concat(o.h || []).slice(0, 80) };
+  }
   (R.log = R.log || []).push({ id: q.id, ok });
   S.answered++;
   if (!S.days.includes(today())) { S.days.push(today()); S.days = S.days.slice(-60); }
@@ -665,11 +739,11 @@ async function ask(text) {
 }
 
 // ===== 풀이 =====
-let TR = null, TRload = 0;
-function needTR() {
-  if (TRload) return;
-  TRload = 1;
-  fetch('traces.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { TR = j; TRload = 2; render(); }).catch(() => { TRload = 3; render(); });
+const TR = {}, TRload = {};
+function needTR(st) {
+  if (TRload[st]) return;
+  TRload[st] = 1;
+  fetch('traces-' + st + '.json' + (ONSITE ? '?b=' + BUILD : '')).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { Object.assign(TR, j); TRload[st] = 2; render(); }).catch(() => { TRload[st] = 3; render(); });
 }
 function codeOf(q) {
   if (q.t === 'fill') return q.c.map(l => l.replace('___', q.o[0]));
@@ -683,11 +757,11 @@ function solution(q, withCode) {
   if (withCode && q.c.length) h += '<div class="code">' + q.c.map((s, i) => codeLine(s, i, 'div')).join('') + '</div>';
   h += '<p class="solh">정답</p><pre class="ansb">' + esc(correct) + '</pre><p class="solh">설명</p><p class="solp">' + esc(q.w) + '</p>';
   h += '<p class="solh">한 줄씩 따라가기</p>';
-  needTR();
-  if (TRload === 1) h += '<p class="tip">풀이를 불러오는 중이에요…</p>';
-  else if (TRload === 3) h += '<p class="tip">한 줄씩 풀이를 불러오지 못했어요. 위 설명을 봐 주세요.</p>';
+  needTR(q.s);
+  if (TRload[q.s] === 1) h += '<p class="tip">풀이를 불러오는 중이에요…</p>';
+  else if (TRload[q.s] === 3) h += '<p class="tip">한 줄씩 풀이를 불러오지 못했어요. 위 설명을 봐 주세요.</p>';
   else {
-    const t = TR && TR[q.id];
+    const t = TR[q.id];
     if (!t) h += '<p class="tip">이 문제는 코드를 실행해 볼 수 없는 문제라 위 설명으로 대신해요.</p>';
     else {
       if (q.t === 'fill' || (q.t === 'type' && q.k === 'code')) h += '<p class="tip">빈칸에 정답을 넣고 실행한 순서예요.</p>';
@@ -724,7 +798,7 @@ function home() {
     }).join('') + '</div>' +
     pendSheet() +
     '<p class="savenote">진도와 풀던 판은 저절로 저장돼요. 언제든 창을 닫고 나가도 돼요.</p>' +
-    '<p class="today">단계마다 12문제가 나오고, 다시 해도 매번 다른 문제예요. 최근에 푼 문제는 뒤로 미뤄요. </p>' +
+    '<p class="today">단계마다 12문제가 나와요. 숫자와 이름이 바뀌는 문제가 많아서 할 때마다 새 코드가 나오고, 오래 안 푼 유형부터, 최근에 본 문제는 피해서 내요. </p>' +
     '<div class="row2"><button class="btn" data-act="review"' + (wn || savedFor('review') ? '' : ' disabled') + '>' + (savedFor('review') ? '오답 노트 이어 하기' : '오답 노트 ' + wn + '문제') + '</button><button class="btn" type="button" data-act="reset">진도 초기화</button></div>' +
     '<p class="note">정답률 ' + acc + ', 지금까지 ' + S.answered + '문제를 풀었어요. 문제마다 힌트와 질문하기가 있고, 풀고 나면 풀이를 펼쳐 볼 수 있어요.</p></div>';
 }
