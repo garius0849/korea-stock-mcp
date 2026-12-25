@@ -45,6 +45,15 @@
       throw e;
     });
   }
+  // 무료 서버(메모리 512MB)를 아끼려고 한 번에 3개까지만 부르고, 나머지는 줄 세운다
+  var running = 0, queue = [];
+  function slot(fn) {
+    return new Promise(function (ok, no) {
+      function go() { running++; fn().then(function (v) { running--; next(); ok(v); }, function (e) { running--; next(); no(e); }); }
+      if (running < 3) go(); else queue.push(go);
+    });
+  }
+  function next() { if (queue.length && running < 3) queue.shift()(); }
   function waitMsg(s) { return s < 5 ? '' : s < 70 ? '서버를 깨우고 자료를 모으는 중이에요… ' + s + '초 (무료 서버라 처음엔 1분쯤 걸릴 수 있어요)' : '조금만 더 기다려 주세요… ' + s + '초'; }
   function notDeployed(e) { return e && e.status === 404 && e.raw; }
 
@@ -161,17 +170,17 @@
       $('#r-listing').innerHTML = '<p class="fd-none">상장 유지 기준·관리종목 위험: ' + esc(m) + '</p>';
     });
     load('trend', '#c-trend .rv-b', renderTrend);
-    load('capital', '#c-capital .rv-b', renderCapital);
     load('holders', '#c-holders .rv-b', function (box, d) { renderHolders(box, d.holders || {}); renderDisc($('#c-disc .rv-b'), d.disclosures); }, false, function (e) {
       $('#c-disc .rv-b').innerHTML = '<p class="fd-none">' + esc(e.message) + '</p>';
     });
+    load('capital', '#c-capital .rv-b', renderCapital);
     load('anomaly', '#r-anom', renderAnom);
     load('pstats', '#r-px', renderPx);
   }
 
   function load(kind, sel, fn, slow, onFail) {
     var code = cur, box = $(sel);
-    call('/api/stock/' + code + '/' + kind, slow ? function (s) { var m = waitMsg(s); if (cur === code && m && box.querySelector('.skel')) box.setAttribute('data-wait', m); } : null).then(function (d) {
+    slot(function () { return cur === code ? call('/api/stock/' + code + '/' + kind, slow ? function (s) { var m = waitMsg(s); if (cur === code && m && box.querySelector('.skel')) box.setAttribute('data-wait', m); } : null) : Promise.reject(new Error('stale')); }).then(function (d) {
       if (cur !== code) return;
       box.removeAttribute('data-wait'); box.innerHTML = '';
       try { fn(box, d); } catch (e) { box.innerHTML = '<p class="fd-none">정리하지 못했습니다: ' + esc(e.message) + '</p>'; }

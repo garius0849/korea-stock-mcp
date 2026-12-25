@@ -24,6 +24,7 @@ Render 시작 명령: python web_api.py
   GET /api/stock/{code}/profile     회사 개요(DART 기업개황)·업종·상장 유지 기준·관리종목 지정 위험 (종목 리뷰 화면)
 """
 import contextlib
+import io
 import json
 import os
 import re
@@ -31,6 +32,8 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -47,6 +50,52 @@ import company_server as ca
 import industry as ind
 import server as ec
 import servser as ks
+
+# ------------------------------------------------------------ 상장사 목록 (메모리 절약)
+# servser.py와 company_server.py는 각자 DART corpCode.xml(전체 회사 약 10만 곳, 풀면 30MB 안팎)을
+# 통째로 트리로 읽는다. 서버가 막 깨어났을 때 요청 여러 개가 한꺼번에 오면 두 모듈이 동시에, 그것도 여러 번
+# 읽어서 무료 Render 512MB를 넘겼다(2026-12-25 메모리 초과). 여기서는 한 번만, 한 줄씩 흘려 읽어
+# 상장사만 남기고 두 모듈이 같은 목록을 쓰게 한다. 결과 모양(회사명, corp_code, 종목코드)은 그대로.
+_CORP_LOCK = threading.Lock()
+_CORP_LIST = None
+
+
+def _shared_corps():
+    global _CORP_LIST
+    if _CORP_LIST is not None:
+        return _CORP_LIST
+    with _CORP_LOCK:
+        if _CORP_LIST is not None:
+            return _CORP_LIST
+        raw = ks._http(f"{ks.DART}/corpCode.xml", {"crtfc_key": os.environ["DART_API_KEY"].strip()}, timeout=60)
+        if not raw.startswith(b"PK"):
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                d = {}
+            raise ks.DartError(d.get("status", "?"), d.get("message", "상장사 목록을 받지 못했습니다."))
+        out = []
+        with zipfile.ZipFile(io.BytesIO(raw)) as z, z.open(z.namelist()[0]) as f:
+            root = None
+            for ev, el in ET.iterparse(f, events=("start", "end")):
+                if ev == "start":
+                    if root is None:
+                        root = el
+                    continue
+                if el.tag == "list":
+                    stock = (el.findtext("stock_code") or "").strip()
+                    if stock:
+                        out.append(((el.findtext("corp_name") or "").strip(), (el.findtext("corp_code") or "").strip(), stock))
+                    el.clear()
+                    root.clear()  # 지나간 회사는 트리에서 바로 버린다
+        del raw
+        _CORP_LIST = out
+        ks._CORPS = ca._CORPS = out
+        return out
+
+
+ks._corps = _shared_corps
+ca._corps = _shared_corps
 
 KST = timezone(timedelta(hours=9))
 DART = "https://opendart.fss.or.kr/api"
