@@ -72,19 +72,17 @@
   function onResize(fn) { var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fn, 150); }); }
 
   // ---------- 검색 폼 ----------
-  // 조건을 고르면 결과가 바로 바뀐다(버튼·고르기는 즉시, 숫자 칸은 입력을 마치면). 찾기 버튼은 결과로 내려간다.
+  // 조건만 고르고, 찾기 버튼을 눌렀을 때만 서버에 묻고 결과를 보여 준다.
   var form = $('#f'), state = { market: 'ALL' }, goBtn = $('#go');
   $$('[data-k="market"]', form).forEach(function (b) {
-    b.onclick = function () { state.market = b.dataset.v; $$('[data-k="market"]', form).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); live(); };
+    b.onclick = function () { state.market = b.dataset.v; $$('[data-k="market"]', form).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); };
   });
   function markChip() {
     var a = form.cap_min.value, b = form.cap_max.value;
     $$('#capchips button').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.min === a && c.dataset.max === b); });
   }
-  $$('#capchips button').forEach(function (c) { c.onclick = function () { form.cap_min.value = c.dataset.min; form.cap_max.value = c.dataset.max; markChip(); live(); }; });
+  $$('#capchips button').forEach(function (c) { c.onclick = function () { form.cap_min.value = c.dataset.min; form.cap_max.value = c.dataset.max; markChip(); }; });
   form.cap_min.oninput = form.cap_max.oninput = markChip;
-  ['cap_min', 'cap_max', 'por_max', 'pbr_max', 'roe_min'].forEach(function (k) { form[k].addEventListener('change', function () { live(); }); });
-  $$('select, input[type="checkbox"]', form).forEach(function (x) { x.addEventListener('change', function () { live(); }); });
 
   function params() {
     var p = new URLSearchParams();
@@ -111,25 +109,18 @@
     markChip();
   }
 
-  var last = null, lastKey = null, seq = 0, liveTimer = null;
-  function live() {
-    clearTimeout(liveTimer);
-    liveTimer = setTimeout(function () {
-      var p = params(); p.set('limit', '60');
-      history.replaceState(null, '', p.toString() ? '?' + p.toString() : location.pathname);
-      runSearch(p, false);
-    }, 450);
-  }
+  var last = null, seq = 0;
   form.onsubmit = function (e) {
     e.preventDefault();
-    clearTimeout(liveTimer);
     var p = params(); p.set('limit', '60');
     history.replaceState(null, '', p.toString() ? '?' + p.toString() : location.pathname);
-    if (last && lastKey === p.toString()) { $('#v-result').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); return; }
     runSearch(p, true);
   };
-  function setGo(d) {
-    goBtn.textContent = d && d.total != null ? fmt(d.total) + '곳 보기' : '찾기';
+  function setGo() { goBtn.textContent = '찾기'; }
+  // 찾기를 누르기 전에는 결과 자리에 안내만 둔다
+  function guide() {
+    $('#v-result').hidden = false; $('#st').textContent = '';
+    $('#res').innerHTML = '<div class="fd-empty"><h2>조건을 고르고 찾기를 누르세요</h2><p class="lead">맞는 종목이 여기에 나옵니다.</p></div>';
   }
   function runSearch(p, scroll, tries) {
     var vr = $('#v-result'), st = $('#st'), res = $('#res'), my = tries ? seq : ++seq, t0 = tries ? runSearch.t0 : (runSearch.t0 = Date.now());
@@ -143,8 +134,8 @@
     if (!p.has('limit')) p.set('limit', '60');
     api('/api/screen?' + p.toString(), function () { if (my === seq) st.textContent = waitMsg(Math.round((Date.now() - t0) / 1000)); }).then(function (d) {
       if (my !== seq) return;
-      last = d; lastKey = p.toString(); st.textContent = ''; res.classList.remove('busy');
-      setGo(d);
+      last = d; st.textContent = ''; res.classList.remove('busy');
+      setGo();
       renderResults(d);
     }, function (e) {
       if (my !== seq) return;
@@ -154,7 +145,7 @@
         setTimeout(function () { if (my === seq) runSearch(p, false, (tries || 0) + 1); }, 8000);
         return;
       }
-      st.textContent = ''; res.classList.remove('busy'); setGo(null);
+      st.textContent = ''; res.classList.remove('busy'); setGo();
       res.innerHTML = ''; res.appendChild(errBox(e.message, function () { runSearch(p); }));
     });
   }
@@ -242,16 +233,14 @@
     var code = (location.hash || '').replace('#', '').toUpperCase();
     if (/^[0-9A-Z]{6}$/.test(code)) { showDetail(code); return; }
     showView('search');
-    // 처음 들어오면 기본 조건으로 바로 결과를 보여 준다
-    if (!last) { var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.delete('v'); p.set('limit', '60'); runSearch(p, false); }
+    // 처음 들어오면 찾지 않는다: 찾기 버튼을 누를 때까지 안내만 보여 준다
+    if (!last && !seq) guide();
   }
   window.addEventListener('hashchange', route);
   window.addEventListener('popstate', function () {
     load(new URLSearchParams(location.search));
     if (/^#[0-9A-Z]{6}$/i.test(location.hash)) { route(); return; }
     showView('search');
-    var p = location.search.length > 1 ? new URLSearchParams(location.search) : params(); p.delete('q'); p.delete('v'); p.set('limit', '60');
-    if (!last || lastKey !== p.toString()) runSearch(p, false);
   });
 
   // ---------- 상세 ----------
