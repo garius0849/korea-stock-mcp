@@ -132,6 +132,10 @@ button.ln:not([disabled]):hover{background:#18245a}
 .rq{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rv{font-size:14px;color:var(--yel);font-weight:700}
 .ri .sol{margin:4px 0 10px}
+.pend{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:5;margin:14px 0 0;padding:16px;border-radius:20px;background:var(--card);border:2px solid var(--yel);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.pendh{margin:0 0 4px;font-family:"Jua","Apple SD Gothic Neo",sans-serif;font-size:21px}
+.here.cont{background:var(--teal)}
+.savex{font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px}
 claude-share{flex:none;margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -491,7 +495,35 @@ function pickSet(sid, base, recent) {
 let view = 'home', R = null;
 const app = document.getElementById('app');
 
+// ===== 풀던 판 저장 =====
+const rkey = (mode, sid) => mode === 'boss' ? 'boss' : mode === 'review' ? 'review' : sid;
+function persistR() {
+  if (!R || view !== 'play') return;
+  const c = Object.assign({}, R, { chat: [], askOpen: false, busy: false, askDraft: '', askErr: '', at: Date.now() });
+  if (!S.saved || typeof S.saved !== 'object') S.saved = {};
+  S.saved[rkey(R.mode, R.sid)] = JSON.parse(JSON.stringify(c));
+  save();
+}
+function savedFor(key) {
+  const x = S.saved && S.saved[key];
+  if (!x || !Array.isArray(x.ids) || !x.ids.length || !(x.hearts > 0) || !(x.i < x.ids.length) || !x.ids.every(id => getQ(id))) return null;
+  return x;
+}
+function resume(key) {
+  const x = savedFor(key); if (!x) return;
+  R = Object.assign(JSON.parse(JSON.stringify(x)), { chat: [], askOpen: false, busy: false, askDraft: '', askErr: '' });
+  R.max = R.max || 4; R.log = R.log || []; R.solOpen = R.solOpen || {}; R.wrongs = R.wrongs || [];
+  if (R.ord === null && getQ(R.ids[R.i]).o) R.ord = shuffle(getQ(R.ids[R.i]).o.map((_, k) => k));
+  view = 'play'; PEND = null; render(); scrollTo(0, 0);
+}
+let PEND = null;
+function askStart(mode, sid) {
+  const key = rkey(mode, sid);
+  if (savedFor(key)) { PEND = { mode, sid, key }; render(); const b = document.getElementById('pend'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  else start(mode, sid);
+}
 function start(mode, sid, base) {
+  PEND = null;
   let ids;
   if (!base) base = 'r' + Date.now() + Math.random();
   if (mode === 'review') ids = shuffle(wrongIds()).slice(0, 10);
@@ -504,7 +536,7 @@ function start(mode, sid, base) {
   }
   if (!ids.length) return;
   R = { v: 2, log: [], solOpen: {}, mode, sid, base, ids, i: 0, hearts: 4, max: 4, score: 0, combo: 0, best: 0, right: 0, picked: null, ord: null, wrongs: [], hints: 0 };
-  newQ(); view = 'play'; render(); scrollTo(0, 0);
+  newQ(); view = 'play'; persistR(); render(); scrollTo(0, 0);
 }
 function newQ() {
   const q = getQ(R.ids[R.i]);
@@ -526,7 +558,7 @@ function judge(ok, q) {
     S.wrong[q.id] = (S.wrong[q.id] || 0) + 1;
     R.wrongs.push(q.id);
   }
-  save(); render(!ok, true);
+  persistR(); render(!ok, true);
 }
 function pick(k) {
   if (R.picked !== null) return;
@@ -542,13 +574,15 @@ function typed(v) {
 }
 function next() {
   if (R.hearts <= 0 || R.i + 1 >= R.ids.length) return finish();
-  R.i++; newQ(); render(); scrollTo(0, 0);
+  R.i++; newQ(); persistR(); render(); scrollTo(0, 0);
 }
 function finish() {
   const total = R.ids.length, fail = R.hearts <= 0;
   const rate = R.right / total;
   R.stars = fail ? 0 : rate === 1 ? 3 : rate >= 0.8 ? 2 : 1;
   R.fail = fail;
+  if (S.saved) delete S.saved[rkey(R.mode, R.sid)];
+  save();
   if (R.mode === 'stage' || R.mode === 'boss') {
     const key = R.mode === 'boss' ? 'boss' : R.sid;
     const o = S.st[key] || { stars: 0, best: 0 };
@@ -653,14 +687,24 @@ function home() {
     '<div class="map" id="map" style="height:' + (STAGES.length * ROW - 20) + 'px"><svg class="trail" id="trail" aria-hidden="true"></svg>' + STAGES.map((s, i) => {
       const open = unlocked(i), r = S.st[s.id] || {};
       return '<button class="st' + (open ? '' : ' lock') + (i === cur ? ' cur' : '') + '" style="--f:' + ZIG[i % 4] + ';top:' + i * ROW + 'px" data-act="stage" data-id="' + s.id + '"' + (open ? '' : ' disabled aria-disabled="true"') + '>' +
-        (i === cur ? '<span class="here">여기부터</span>' : '') +
+        (savedFor(s.id) ? '<span class="here cont">이어 하기</span>' : i === cur ? '<span class="here">여기부터</span>' : '') +
         '<span class="node" style="--c:' + s.color + '">' + (open ? (s.id === 'boss' ? '★' : i + 1) : lock) + '</span>' +
         '<b class="sn">' + esc(s.name) + '</b><span class="sub">' + esc(s.sub) + '</span>' +
         stars(r.stars || 0, 'stars') + (r.best ? '<span class="sub">최고 ' + r.best + '점</span>' : '') + '</button>';
     }).join('') + '</div>' +
-    '<p class="today">단계마다 12문제가 나오고, 다시 해도 매번 다른 문제예요. 최근에 푼 문제는 뒤로 미뤄요.</p>' +
-    '<div class="row2"><button class="btn" data-act="review"' + (wn ? '' : ' disabled') + '>오답 노트 ' + wn + '문제</button><button class="btn" type="button" data-act="reset">진도 초기화</button></div>' +
+    pendSheet() +
+    '<p class="today">단계마다 12문제가 나오고, 다시 해도 매번 다른 문제예요. 최근에 푼 문제는 뒤로 미뤄요. 풀던 판은 저절로 저장돼서, 나갔다 와도 이어서 풀 수 있어요.</p>' +
+    '<div class="row2"><button class="btn" data-act="review"' + (wn || savedFor('review') ? '' : ' disabled') + '>' + (savedFor('review') ? '오답 노트 이어 하기' : '오답 노트 ' + wn + '문제') + '</button><button class="btn" type="button" data-act="reset">진도 초기화</button></div>' +
     '<p class="note">정답률 ' + acc + ', 지금까지 ' + S.answered + '문제를 풀었어요. 문제마다 힌트와 질문하기가 있고, 풀고 나면 풀이를 펼쳐 볼 수 있어요.</p></div>';
+}
+function pendSheet() {
+  if (!PEND) return '';
+  const x = savedFor(PEND.key); if (!x) { PEND = null; return ''; }
+  const name = PEND.key === 'review' ? '오답 노트' : (stageOf(PEND.key) || {}).name || '';
+  return '<div class="pend" id="pend" role="dialog" aria-label="풀던 판이 있어요"><p class="pendh">' + esc(name) + ': 풀던 판이 있어요</p>' +
+    '<p class="lead" style="margin:0">' + (x.i + 1) + '번째 문제까지 왔어요. 하트 ' + x.hearts + '개, ' + x.score + '점이에요.</p>' +
+    '<div class="row2"><button class="btn main" data-act="resume">이어 하기</button><button class="btn" data-act="restart">새로 시작</button></div>' +
+    '<button class="x" data-act="pclose" style="margin-top:6px">닫기</button></div>';
 }
 let mapRO = null;
 function drawMap() {
@@ -729,7 +773,7 @@ function play() {
     res = '<div class="fb" role="status">' + head + '<p>' + esc(q.w) + '</p></div>';
     nextBtn = (R.sol ? solution(q, false) : '') + '<button class="btn main go" data-act="next">' + (R.hearts <= 0 || R.i + 1 >= R.ids.length ? '결과 보기' : '다음 문제') + '</button>';
   }
-  return '<div class="wrap"><div class="top"><button class="x" data-act="quit">← 지도</button><span class="hearts" aria-label="하트 ' + R.hearts + '개">' + Array.from({ length: R.max }, (_, i) => '<i class="' + (i < R.hearts ? '' : 'off') + '">♥</i>').join('') + '</span></div>' +
+  return '<div class="wrap"><div class="top"><button class="x savex" data-act="quit">저장하고 나가기</button><span class="hearts" aria-label="하트 ' + R.hearts + '개">' + Array.from({ length: R.max }, (_, i) => '<i class="' + (i < R.hearts ? '' : 'off') + '">♥</i>').join('') + '</span></div>' +
     '<div class="meter"><b>' + esc(st.name) + '</b><span>' + (R.i + 1) + ' / ' + R.ids.length + '</span><b style="margin-left:auto">' + R.score + '<span>점</span></b>' + (R.combo >= 2 ? '<span class="combo">' + R.combo + '연속!</span>' : '') + '</div>' +
     '<div class="prog"><i style="width:' + ((R.i + (done ? 1 : 0)) / R.ids.length * 100) + '%;background:' + st.color + '"></i></div>' +
     '<div class="q" id="qcard"><span class="kind" style="background:' + kc + '">' + kn + '</span><p class="ask">' + esc(ask) + '</p>' + code + answer + hint + res + tools + nextBtn + askPanel() + '</div></div>';
@@ -776,15 +820,18 @@ app.addEventListener('click', e => {
   if (t.dataset.line !== undefined) return pick(+t.dataset.line);
   const a = t.dataset.act;
   if (a !== 'reset') confirmReset = false;
-  if (a === 'stage') start(t.dataset.id === 'boss' ? 'boss' : 'stage', t.dataset.id);
-  else if (a === 'review') start('review');
+  if (a === 'stage') askStart(t.dataset.id === 'boss' ? 'boss' : 'stage', t.dataset.id);
+  else if (a === 'review') askStart('review');
+  else if (a === 'resume') { if (PEND) resume(PEND.key); }
+  else if (a === 'restart') { if (PEND) { if (S.saved) delete S.saved[PEND.key]; start(PEND.mode, PEND.sid); } }
+  else if (a === 'pclose') { PEND = null; render(); }
   else if (a === 'next') next();
-  else if (a === 'hint') { R.hint = true; R.hints++; render(); }
+  else if (a === 'hint') { R.hint = true; R.hints++; persistR(); render(); }
   else if (a === 'sol') { R.sol = !R.sol; render(); }
   else if (a === 'rsol') { R.solOpen = R.solOpen || {}; R.solOpen[t.dataset.n] = !R.solOpen[t.dataset.n]; render(); }
   else if (a === 'askexplain') { R.askOpen = true; ask('이 코드를 한 줄씩 쉬운 말로 풀어서 설명해 줘.'); }
   else if (a === 'askopen') { R.askOpen = !R.askOpen; render(); if (R.askOpen) { const b = document.getElementById('askbox'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
-  else if (a === 'quit') { view = 'home'; R = null; render(); scrollTo(0, 0); }
+  else if (a === 'quit') { if (view === 'play') persistR(); view = 'home'; R = null; PEND = null; render(); scrollTo(0, 0); }
   else if (a === 'again') start(R.mode, R.sid, R.base);
   else if (a === 'fresh') start(R.mode, R.sid, 'r' + Date.now());
   else if (a === 'next-stage') start('stage', t.dataset.id);
