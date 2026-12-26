@@ -77,6 +77,8 @@ class FakePortal:
             if params.get("bun"):
                 rows = [r for r in rows if r["bun"] == params["bun"] and r["ji"] == params["ji"]]
             n, p = int(params["numOfRows"]), int(params["pageNo"])
+            if n > 100:  # 실제 서버처럼 100줄 넘게 달라면 빈 응답
+                return b""
             page = rows[(p - 1) * n:p * n]
             items = {"item": page[0]} if len(page) == 1 else ({"item": page} if page else "")
             return json.dumps({"response": {"header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE."},
@@ -124,6 +126,15 @@ class Building(Base):
         self.assertEqual(out["법정동"], "역삼동")
         self.assertEqual(out["지번"], "364")
         self.assertEqual({b["건물명"] for b in out["건물"]}, {"대륭강남타워", "부속창고"})  # 1520은 안 걸림
+
+    def test_road_scan_pages_through_many_buildings(self):
+        many = [bld(f"{i:04d}", "0000", f"강남대로 {i}", f"건물{i}") for i in range(1, 251)]
+        with mock.patch("tests.test_map_api.HUB_ROWS", HUB_ROWS + many):
+            out = rs.building_info("서울특별시 강남구", "역삼1동", road="강남대로", num="250")
+        self.assertTrue(out["찾음"])
+        self.assertEqual(out["건물"][0]["건물명"], "건물250")
+        pages = sorted(c["pageNo"] for u, c in self.fake.calls if "BldRgst" in u)
+        self.assertEqual(pages, [1, 2, 3])
 
     def test_road_scan_is_cached(self):
         rs.building_info("서울특별시 강남구", "역삼1동", road="테헤란로", num="152")

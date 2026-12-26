@@ -565,14 +565,18 @@ def _hub_items(params):
 
 def _hub_all(sgg5, bj5):
     """한 법정동의 표제부 전체(도로명으로 찾을 때). 하루 동안 기억."""
+    # 건축HUB는 한 번에 100줄까지만 제대로 줘요(1000줄을 달라면 빈 응답). 첫 장으로 전체 수를 알고 나머지는 5개씩 같이 받음.
+    def page(n):
+        it, total = _hub_items({"sigunguCd": sgg5, "bjdongCd": bj5, "numOfRows": 100, "pageNo": n})
+        return [{k: r.get(k) for k in _BLD_KEYS} for r in it], total
+
     def work():
-        rows, page = [], 1
-        while page <= 40:
-            it, total = _hub_items({"sigunguCd": sgg5, "bjdongCd": bj5, "numOfRows": 1000, "pageNo": page})
-            rows += [{k: r.get(k) for k in _BLD_KEYS} for r in it]
-            if not it or len(rows) >= total:
-                break
-            page += 1
+        rows, total = page(1)
+        last = min((total + 99) // 100, 80)
+        if last > 1:
+            with _Pool(max_workers=5) as pool:
+                for more, _ in pool.map(page, range(2, last + 1)):
+                    rows += more
         return rows
     return _cached(("hub", sgg5, bj5), 86400, work)
 
@@ -712,7 +716,7 @@ def nearby_trades(sgg, dong, months=3, jibun=""):
             try:
                 res.setdefault(k, []).extend(f.result())
             except Exception as e:  # 활용신청 안 한 종류 등
-                errs[k] = str(e)[:160]
+                errs[k] = "활용신청 안 됨" if "403" in str(e) else str(e)[:160]
     out = []
     for k in NEAR_KINDS:
         rows = [r for r in res.get(k, []) if not r.get("cdealType", "").strip() and _same_dong(r.get("umdNm"), d)]
