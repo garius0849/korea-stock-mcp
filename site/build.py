@@ -8,7 +8,7 @@ OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
 # 파일 주소 뒤에 ?v=버전을 붙여 아이폰(사파리·홈 화면 아이콘)이 예전 파일을 다시 쓰지 않게 하고, 맨 아래에 보여 준다.
 BUILD = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read()
-                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "review.js"))).hexdigest()[:7]
+                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "review.js", "member.js"))).hexdigest()[:7]
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "소형주 저평가 레이더"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
@@ -93,6 +93,7 @@ def head(title, desc, path, depth=0):
 // 예전 화면이 캐시에 남아 있으면(홈 화면 아이콘·사파리) 새 화면으로 다시 연다
 (function(){{if(!/github\\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{{cache:'no-store'}}).then(function(r){{return r.text()}}).then(function(t){{var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='{BUILD}')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(function(){{}})}})();</script>
 <script src="{pre}assets/app.js?v={BUILD}" defer></script>
+<script src="{pre}assets/member.js?v={BUILD}" data-api="{API_BASE}" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -100,7 +101,7 @@ def head(title, desc, path, depth=0):
 
 def nav(cur, depth=0):
     pre = "../" * depth
-    items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("review.html", "종목 리뷰", "review"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
+    items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("review.html", "종목 리뷰", "review"), ("member.html", "내 종목", "member"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
     # 주소 뒤 ?v=화면버전: 메뉴로 옮겨 갈 때 휴대폰에 남은 예전 화면 대신 새 화면을 받게 한다
     links = "".join(f'<a href="{pre}{h}?v={BUILD}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in items)
     return f'''<header class="nav"><div class="wrap"><a class="exitb" href="{pre}home/">‹ 나가기</a><a class="logo" href="{pre}index.html?v={BUILD}"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
@@ -443,6 +444,7 @@ def stock(i, s):
 <p class="crumb"><a href="../index.html">순위</a> / {s["rank"]}위</p>
 <h1>{E(s["name"])}</h1>
 <div class="tags"><span class="tag num">{s["code"]}</span><span class="tag">{mk(s["mkt"])}</span><span class="tag">{fsn}재무제표 기준</span></div>
+<div class="mb-starw" data-star="{s["code"]}"></div>
 <div class="payback"><p>지금 시가총액은 영업이익 <b class="num">{f2(s["por"])}년치</b>입니다.</p>{cells(s["por"])}</div>
 <div class="kpis">
 <div><b class="num">{f0(s["cap"])}억</b><span>시가총액</span></div>
@@ -706,6 +708,24 @@ def review():
     h += foot()
     open(f"{OUT}/review.html", "w", encoding="utf-8").write(h)
 
+# ---------- 내 종목 (회원) ----------
+def member():
+    desc = "관심 종목을 담아 두면 새 공시와 전환사채(CB) 변동을 아이폰 알림으로 알려 드립니다. 비밀번호와 이메일 없이 Face ID로 시작합니다."
+    h = head("내 종목", desc, "member.html")
+    h = h.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1)
+    h += nav("member")
+    h += f'''<main id="main">
+<section class="hero"><div class="wrap mb-wrap">
+<h1>내 종목</h1>
+<p class="lead">관심 종목을 담아 두면 새 공시와 CB 변동을 아이폰으로 알려 드려요.</p>
+<div id="mb"></div>
+<p class="note">DART 공시를 자동으로 읽어 보내는 알림이라 늦거나 빠질 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다.</p>
+</div></section>
+</main>
+'''
+    h += foot()
+    open(f"{OUT}/member.html", "w", encoding="utf-8").write(h)
+
 # ---------- 순위에서 빠진 종목 ----------
 # 예전에는 매번 stocks 폴더를 통째로 지워서, 순위 밖으로 빠진 종목 주소가 구글에서 404가 됐다.
 # 이제 지난 페이지는 남기고 "지금은 순위 밖" 안내 페이지로 바꿔 쓴다. 종목 이름은 그 파일의 <h1>에서 읽는다.
@@ -780,7 +800,9 @@ json.dump({"name": SITE, "short_name": "저평가레이더", "lang": "ko", "star
 shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
 shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
 shutil.copy(os.path.join(HERE, "review.js"), f"{OUT}/assets/review.js")
-home(); market(); method(); finder(); review()
+shutil.copy(os.path.join(HERE, "member.js"), f"{OUT}/assets/member.js")
+shutil.copy(os.path.join(HERE, "sw.js"), f"{OUT}/sw.js")  # 알림 받기. 사이트 맨 위에 있어야 모든 화면에서 통한다
+home(); market(); method(); finder(); review(); member()
 for i, s in enumerate(S): stock(i, s)
 for code, name in GONE.items(): gone(code, name)
 notfound()

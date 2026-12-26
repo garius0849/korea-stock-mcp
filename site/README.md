@@ -39,3 +39,15 @@
 - 회사 이름(일부)이나 종목코드 6자리를 넣으면 web_api.py를 불러 한 화면에 정리한다: 한 줄 요약, 주가·PER·PBR·POR, 회사 개요, 6년 재무 추세, 전환사채·유상증자·희석, 대주주 지분, 상장 위험·회계 이상 신호·1년 주가, 최근 120일 주요 공시.
 - 쓰는 주소: 기존 `summary`·`trend`·`capital`·`holders`·`anomaly`·`pstats`에 새 주소 두 개 `/api/search?q=`(상장사 전체 이름 찾기)와 `/api/stock/{code}/profile`(DART 기업개황·상장 유지 기준·관리종목 지정 위험).
 - 새 주소가 Render에 아직 없으면: 이름 찾기는 `/api/screen?q=`(흑자 회사만)로 대신하고, 회사 개요·상장 위험 칸은 "서버 업데이트 뒤에 보여요"라고 띄운다.
+
+## 내 종목: 회원·관심 종목·알림 (member.html)
+
+- 화면: `site/member.js`(모든 화면에 실림. 종목 화면의 `data-star` 자리에 '관심 종목 담기' 버튼도 만든다), 알림 받기: `site/sw.js`(사이트 맨 위 `docs/sw.js`로 복사).
+- 서버: 저장소 루트의 `members.py`를 `web_api.py`가 불러 주소를 붙인다. 주소 목록은 `members.py` 맨 위에 있다.
+- 로그인은 Face ID(패스키)다. 이름·이메일·비밀번호를 받지 않고, 탈퇴하면 그 회원의 자료를 모두 지운다.
+- 저장소는 Postgres(Neon 무료). Render `korea-stock-web-api`에 환경변수 `DATABASE_URL`을 넣으면 켜지고, 표는 서버가 알아서 만든다. 없으면 '준비하고 있어요'만 보인다.
+  이 주소는 비밀번호와 같으니 저장소(GitHub)에 적지 않는다.
+- 알림: GitHub Actions `관심 종목 알림 확인`(.github/workflows/alerts.yml)이 평일 오전 7시~저녁 8시에 30분마다 `/api/alerts/run`을 부른다.
+  서버는 DART 전체 공시 목록에서 관심 종목 것만 골라 보내고, CB 공시면 `get_cb_status`로 전환가·남은 금액이 얼마나 달라졌는지 함께 적는다.
+  한 번 못 돌면 다음번에 빠진 날짜부터(최대 7일) 다시 본다.
+- 시험: `TEST_DATABASE_URL=<시험용 빈 Postgres> python -m unittest tests.test_members -v`

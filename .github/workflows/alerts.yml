@@ -1,0 +1,33 @@
+name: 관심 종목 알림 확인
+
+# 평일 오전 7시 13분 ~ 오후 7시 43분(한국 시간), 30분마다 웹 서버에 "새 공시 확인"을 시킨다.
+# 실제 확인과 알림 보내기는 web_api.py(members.py)가 하고, 여기엔 비밀번호나 회원 정보가 없다.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "13,43 22,23 * * 0-4"   # 한국 시간 평일 07:13~08:43
+    - cron: "13,43 0-10 * * 1-5"    # 한국 시간 평일 09:13~19:43
+
+permissions: {}
+
+concurrency:
+  group: alerts
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: 새 공시 확인 시키기
+        run: |
+          # 무료 서버가 자고 있으면 깨어날 때까지 다시 부른다
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o out.json -w '%{http_code}' --max-time 240 -X POST -H 'Content-Type: application/json' -d '{}' \
+              https://korea-stock-web-api.onrender.com/api/alerts/run || true)
+            if [ "$code" = 200 ]; then cat out.json; exit 0; fi
+            echo "응답 $code, 20초 뒤 다시"
+            sleep 20
+          done
+          # 못 해도 실패 메일은 보내지 않는다. 다음 30분 뒤에 빠진 공시까지 함께 확인한다
+          echo "::warning::서버가 응답하지 않아 이번 확인은 건너뜀"
