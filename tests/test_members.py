@@ -1,4 +1,4 @@
-"""회원 기능(members.py) 테스트. 인터넷 없이 가짜 공시와 가짜 Face ID로 돈다.
+"""회원 기능(members.py) 테스트. 인터넷 없이 가짜 공시와 가짜 패스키로 돈다.
 저장소가 필요한 시험은 TEST_DATABASE_URL(시험용 빈 Postgres)이 있을 때만 돈다. 그 저장소의 표는 모두 지운다.
 실행: TEST_DATABASE_URL=postgresql://... python -m unittest tests.test_members -v
 """
@@ -209,7 +209,7 @@ class WithDB(unittest.TestCase):
         self.call("/api/member/finish", {"cid": b["cid"], "credential": phone.get(b["options"], origin="https://evil.com")}, status=401)
         b = self.call("/api/member/begin", {"mode": "signup"})
         self.call("/api/member/finish", {"cid": b["cid"], "credential": Phone().create(b["options"], origin="https://evil.com")}, status=401)
-        # Face ID 확인 없이 만든 패스키
+        # 본인 확인 없이 만든 패스키
         b = self.call("/api/member/begin", {"mode": "signup"})
         self.call("/api/member/finish", {"cid": b["cid"], "credential": Phone().create(b["options"], flags=0x59)}, status=401)
         # 가입용 요청으로 로그인

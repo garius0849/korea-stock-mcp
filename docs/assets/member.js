@@ -1,4 +1,4 @@
-// 내 종목: Face ID(패스키) 로그인, 관심 종목, 공시·CB 알림. 서버는 web_api.py에 붙은 members.py.
+// 내 종목: 패스키 로그인(지문·Face ID·아이폰 암호), 관심 종목, 공시·CB 알림. 서버는 web_api.py에 붙은 members.py.
 // 모든 화면에 실린다: 종목 화면의 [data-star] 자리에 '관심 종목 담기' 버튼을 만들고, member.html에서는 내 종목 화면을 그린다.
 (function () {
   'use strict';
@@ -102,8 +102,8 @@
       root.innerHTML = '<div class="fd-card"><h3>이 브라우저에서는 로그인할 수 없어요</h3><p class="sub">아이폰이라면 사파리나 홈 화면 아이콘으로 열어 주세요.</p></div>';
       return;
     }
-    root.innerHTML = '<div class="fd-card mb-login"><h3>Face ID로 바로 시작해요</h3>' +
-      '<p>비밀번호도, 이메일도 필요 없어요. 관심 종목을 담아 두면 새 공시와 CB 변동을 알려 드려요.</p>' +
+    root.innerHTML = '<div class="fd-card mb-login"><h3>아이폰 잠금 풀듯이 시작해요</h3>' +
+      '<p>지문이나 아이폰 암호면 돼요(Face ID가 있으면 Face ID). 비밀번호도, 이메일도 필요 없어요. 관심 종목을 담아 두면 새 공시와 CB 변동을 알려 드려요.</p>' +
       '<div class="ctl"><button class="btn big-btn" type="button" data-m="signup" disabled>새로 시작하기</button>' +
       '<button class="btn ghost big-btn" type="button" data-m="login" disabled>이미 회원이에요</button></div>' +
       '<p class="mb-msg" role="status">' + esc(note || '') + '</p>' +
@@ -114,7 +114,7 @@
       prepare(m);
     });
   }
-  // 아이폰은 누른 바로 그 순간에만 Face ID를 띄워 준다 → 서버 요청은 버튼을 켜기 전에 미리 받아 둔다
+  // 아이폰은 누른 바로 그 순간에만 본인 확인 창을 띄워 준다 → 서버 요청은 버튼을 켜기 전에 미리 받아 둔다
   function prepare(m) {
     ready[m] = null;
     var b = $('[data-m=' + m + ']', root);
@@ -152,7 +152,7 @@
       wait();
       return (p ? call('/api/member/watch', { code: p, on: true }).catch(function () { }) : Promise.resolve()).then(home);
     }, function (e) {
-      say(e.name === 'NotAllowedError' ? (m === 'login' ? '취소됐거나 저장된 패스키가 없어요. 처음이면 새로 시작하기를 눌러 주세요.' : '취소됐어요. 다시 눌러 주세요.') : e.status ? e.message : 'Face ID를 쓰지 못했어요. 아이폰 설정에서 암호와 iCloud 키체인이 켜져 있는지 봐 주세요.', true);
+      say(e.name === 'NotAllowedError' ? (m === 'login' ? '취소됐거나 저장된 패스키가 없어요. 처음이면 새로 시작하기를 눌러 주세요.' : '취소됐어요. 다시 눌러 주세요.') : e.status ? e.message : '본인 확인 창을 열지 못했어요. 아이폰 설정에서 화면 잠금 암호와 iCloud 키체인이 켜져 있는지 봐 주세요.', true);
       prepare(m);
     });
   }

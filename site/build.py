@@ -710,7 +710,7 @@ def review():
 
 # ---------- 내 종목 (회원) ----------
 def member():
-    desc = "관심 종목을 담아 두면 새 공시와 전환사채(CB) 변동을 아이폰 알림으로 알려 드립니다. 비밀번호와 이메일 없이 Face ID로 시작합니다."
+    desc = "관심 종목을 담아 두면 새 공시와 전환사채(CB) 변동을 아이폰 알림으로 알려 드립니다. 비밀번호와 이메일 없이 지문이나 아이폰 암호로 시작합니다."
     h = head("내 종목", desc, "member.html")
     h = h.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1)
     h += nav("member")

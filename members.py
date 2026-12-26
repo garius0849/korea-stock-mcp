@@ -1,4 +1,4 @@
-"""저평가레이더 회원 기능: Face ID(패스키) 로그인, 관심 종목 저장, 공시·CB 변동 알림
+"""저평가레이더 회원 기능: 패스키 로그인(지문·Face ID·아이폰 암호), 관심 종목 저장, 공시·CB 변동 알림
 
 web_api.py가 불러서 주소를 붙인다. 이름·이메일·전화번호는 받지 않는다. 저장하는 것은
 패스키 공개키, 관심 종목, 알림 받을 기기 주소, 보낸 알림 기록뿐이고 탈퇴하면 모두 지운다.
@@ -224,7 +224,7 @@ def begin(mode):
     if mode not in ("signup", "login"):
         raise Bad("잘못된 요청입니다.")
     uid = None
-    with connect() as con:  # 저장소가 안 되면 Face ID를 띄우기 전에 알린다
+    with connect() as con:  # 저장소가 안 되면 본인 확인 창을 띄우기 전에 알린다
         if mode == "signup" and con.execute("select count(*) from member").fetchone()[0] >= MEMBER_MAX:
             raise Bad("지금은 새 회원을 더 받지 않아요.", 403)
     if mode == "signup":
