@@ -161,7 +161,9 @@ const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Wo
 map.createPane('glPane');
 map.getPane('glPane').style.zIndex = 250; // 위성사진(200) 위, 건물 모양(400) 아래
 S.base = S.base === 'sat' ? 'sat' : 'map';
-let gl = null, glOn = false, glStyle = null, glAttr = false;
+let gl = null, glOn = false, glStyle = null, glAttr = false, glWhy = '시작 전';
+const DEBUG = /[?&]debug/.test(location.search);
+const glNote = w => { glWhy = w; if (DEBUG) { hint.textContent = '바탕: ' + w; hint.classList.remove('off'); } };
 function applyBase() {
   const satOn = S.base === 'sat';
   if (satOn) sat.addTo(map); else sat.remove();
@@ -192,27 +194,30 @@ function hasWebGL() {
 function loadScript(src) {
   return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 }
-function dropGL() {
+function dropGL(why) {
+  glNote('예전 지도 (' + (why && why.message || why || '?') + ')');
   if (gl) { try { gl.remove(); } catch (e) {} }
   gl = null; glOn = false; applyBase();
 }
 async function startGL() {
-  if (!hasWebGL()) return;
+  if (!hasWebGL()) { glNote('예전 지도 (WebGL 없음)'); return; }
+  glNote('불러오는 중');
   try {
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'maplibre-gl.css?v=5.24.2'; document.head.appendChild(css);
     const [style] = await Promise.all([
       getJSON(OFM_STYLE, {}, 15000),
       loadScript('maplibre-gl.js?v=5.24.2').then(() => loadScript('leaflet-maplibre-gl.js?v=0.1.4')),
     ]);
-    if (!window.maplibregl || !L.maplibreGL) return;
+    if (!window.maplibregl || !L.maplibreGL) { glNote('예전 지도 (스크립트 없음)'); return; }
     glStyle = koLabels(style);
     gl = L.maplibreGL({ style: glStyle, pane: 'glPane', interactive: false, attributionControl: false,
       localIdeographFontFamily: '"Apple SD Gothic Neo","Noto Sans KR",sans-serif' }).addTo(map);
     const gm = gl.getMaplibreMap();
-    const late = setTimeout(() => { if (!glOn) dropGL(); }, 15000); // 15초 안에 못 그리면 예전 지도로
-    gm.once('load', () => { clearTimeout(late); if (gl) { glOn = true; applyBase(); } });
-    gm.on('webglcontextlost', dropGL); // 아이폰 메모리가 모자라 그림판이 꺼지면 예전 지도로
-  } catch (e) { dropGL(); }
+    const late = setTimeout(() => { if (!glOn) dropGL('15초 넘음'); }, 15000); // 15초 안에 못 그리면 예전 지도로
+    gm.once('load', () => { clearTimeout(late); if (gl) { glOn = true; glNote('깔끔한 지도'); applyBase(); } });
+    if (DEBUG) gm.on('error', e => glNote('오류 ' + ((e && e.error && e.error.message) || '')));
+    gm.on('webglcontextlost', () => dropGL('그림판 꺼짐')); // 아이폰 메모리가 모자라 그림판이 꺼지면 예전 지도로
+  } catch (e) { dropGL(e); }
 }
 let shape = null, pin = null, meDot = null, reqId = 0;
 
@@ -586,7 +591,7 @@ $('locate').onclick = () => {
 };
 
 // 시험용
-window.__mapapp = { koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
+window.__mapapp = { glState: () => glWhy, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
 }
 </script>
 </body>
