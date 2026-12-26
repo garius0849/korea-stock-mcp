@@ -125,7 +125,7 @@ const PHOTON = 'https://photon.komoot.io'; // 노미나팀이 안 될 때 쓰는
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const KEY = 'buildingmap.v1';
 // 카카오맵 JavaScript 키. https://garius0849.github.io 에서만 쓰이도록 카카오에 도메인을 등록해 둔 키라 공개돼도 괜찮아요.
-const KAKAO_KEY = '';
+const KAKAO_KEY = '5cbaa53dbfdbabd0462c77a72b8b3aff';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -252,6 +252,7 @@ async function startKakao() {
     K.event.addListener(kmap, 'idle', () => emit('moveend'));
     K.event.addListener(kmap, 'zoom_changed', () => emit('zoomend'));
     K.event.addListener(kmap, 'dragstart', () => emit('movestart'));
+    addEventListener('resize', () => kmap && kmap.relayout && kmap.relayout()); // 화면을 돌리면 다시 맞춰요
     map.attributionControl.remove();
     live.forEach(o => { o.undo(); draw(o); }); // 이미 그려 둔 표시를 카카오맵으로 옮겨요
     applyBase(); updHint();
