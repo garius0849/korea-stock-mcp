@@ -84,6 +84,11 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 .kind:first-child{margin-top:0}
 .kind h4{margin:0 0 2px;font-size:15px}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pnum{min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#e8455a;color:#fff;border:2px solid #fff;font:800 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.pnum.on{background:var(--acc);color:#2a1a00;transform:scale(1.2)}
+.qhead{padding:10px 16px 4px;color:var(--soft);font-size:13px;font-weight:700}
+.results button .n{display:inline-block;min-width:22px;margin-right:6px;border-radius:11px;background:#e8455a;color:#fff;font-size:12px;text-align:center}
+.results button .d{float:right;color:var(--acc);font-size:13px;font-weight:800;margin-left:8px}
 .pin{width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5)}
 .me{width:16px;height:16px;border-radius:50%;background:#3b8cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,140,255,.25)}
 .ver{color:var(--soft);font-size:11px;text-align:center;margin:14px 0 0}
@@ -97,7 +102,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
   <div class="row">
     <a class="chip" id="exit" href="../home/" hidden>‹ 나가기</a>
     <form class="search" id="sf" role="search">
-      <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="지역·주소·건물 이름" aria-label="지역이나 주소 찾기">
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="지역·건물, 또는 미금역 근처 카페" aria-label="지역이나 주소 찾기, 또는 근처 장소 묻기">
       <button class="chip acc" type="submit">찾기</button>
     </form>
   </div>
@@ -117,7 +122,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-27-5';
+const BUILD = '2026-12-27-7';
 const ONSITE = /github\.io$/.test(location.hostname);
 const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
 const NOMI = 'https://nominatim.openstreetmap.org';
@@ -495,10 +500,18 @@ async function tapAt(lat, lon, preset) {
   openSheet('<p class="load">건물을 찾는 중</p>');
   let b = null, busy = false, all = null;
   const kk = preset ? Promise.resolve(null) : kakaoAddr(lat, lon); // 카카오맵이면 누른 자리의 지번을 같이 물어봐요
-  if (!(preset && preset.jibun)) { // 지번으로 찾은 곳은 위치가 동 가운데라 건물 모양을 고르지 않아요
-    try { all = toBuildings(await overpass(lat, lon)); } catch (e) { all = null; busy = true; }
-  }
+  const shapes = preset && preset.jibun ? Promise.resolve(null) // 지번으로 찾은 곳은 위치가 동 가운데라 건물 모양을 고르지 않아요
+    : overpass(lat, lon).then(toBuildings).catch(() => { busy = true; return null; });
   const ka = await kk;
+  // 카카오 주소가 있으면 건물 모양 서버를 오래 기다리지 않아요. 늦게 오면 모양만 나중에 그려요.
+  all = ka ? await Promise.race([shapes, new Promise(r => setTimeout(() => r(undefined), 3500))]) : await shapes;
+  if (ka && all === undefined) {
+    all = null;
+    shapes.then(list => {
+      const lb = list && pickBuilding(list, [lat, lon], true);
+      if (lb && my === reqId && !shape) { shape = V.shape(lb.rings); if (pin) { pin.remove(); pin = null; } }
+    });
+  }
   // 카카오 주소가 있으면 누른 자리 안의 건물 모양만 써요. 옆 건물(길 건너 학교 등)을 대신 고르면 정보가 어긋나서요.
   if (all) b = pickBuilding(all, [lat, lon], !!ka);
   if (my !== reqId) return;
@@ -543,11 +556,12 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
   const ctx = pj || ka ? { sgg, dong, jibun, road: '', num: '', name: '' } : { sgg, dong, jibun, road, num, name: tags.name || '' };
   let html = `<h2>${esc(name)}</h2>
     <p class="sub">${b && typeName(tags.building) ? `<span class="badge">${esc(typeName(tags.building))}</span>` : ''}${esc(roadAddr || (place && place.display_name) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`)}${jibun ? ` · ${esc(dong)} ${esc(jibun)}` : ''}</p>`;
+  if (!(preset && preset.jibun) && (cc === 'kr' || ka)) html += `<div class="btns" style="margin:0 0 6px">${routeBtn(name === '건물을 못 찾았어요' ? (ka && ka.jibunAddr) || '도착지' : name, lat, lon)}</div>`;
   if (preset && preset.jibun) html += `<p class="muted">지번으로 찾았어요. 지도 위치는 그 동의 가운데예요.</p>`;
-  else if (ka) html += `<p class="muted">누른 자리의 카카오 주소 <b>${esc(ka.jibunAddr)}</b>로 찾았어요.${b ? '' : ' 건물 모양은 못 받았어요.'}</p>`;
+  else if (ka) html += `<p class="muted">누른 자리의 카카오 주소 <b>${esc(ka.jibunAddr)}</b>로 찾았어요.</p>`;
   else if (!b && busy && !ka) html += `<p class="muted">건물 모양 자료 서버가 지금 바빠요.${addrOnly ? ' 주소로 찾은 정보만 보여 줘요.' : ' 잠시 뒤 건물을 다시 눌러 주세요.'}</p>`;
   else if (!b && !addrOnly && !ka) html += `<p class="muted">누른 자리에서 건물 모양을 찾지 못했어요. 건물 한가운데를 다시 눌러 보세요.</p>`;
-  if (rows.length) html += `<div class="sec"><h3>지도 정보</h3><dl class="grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
+  if (rows.length && !ka) html += `<div class="sec"><h3>지도 정보</h3><dl class="grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
   if (cc === 'kr' || (!cc && (preset || ka))) {
     html += `<div class="sec" id="reg"><h3>건축물대장</h3><p class="load">건축물대장을 불러오는 중${wakeNote()}</p></div>
       <div class="sec" id="near"><h3>이 동네 실거래가</h3><p class="muted">${esc(dong || '이 동네')}의 최근 3개월 아파트·오피스텔·빌라·주택·상가 거래예요.</p><div class="btns"><button class="chip acc" type="button" id="nearBtn">실거래가 보기</button></div></div>`;
@@ -659,6 +673,13 @@ $('sf').onsubmit = async e => {
   box.innerHTML = '<p class="load" style="padding:12px 16px;margin:0">찾는 중</p>';
   box.classList.add('on');
   const jm = q.match(JADDR);
+  const ask = parseAsk(q);
+  if (ask) { // "미금역 근처 카페" 같은 질문
+    try { showAsk(await askNearby(ask), box); } catch (err) { box.innerHTML = '<p class="err" style="padding:12px 16px;margin:0">근처 장소를 찾지 못했어요. 잠시 뒤 다시 해 주세요.</p>'; }
+    S.recent = [q].concat(S.recent.filter(v => v !== q)).slice(0, 6); save(); drawRecent();
+    return;
+  }
+  clearMarks();
   try {
     let r = await kakaoSearch(q); // 카카오맵이면 카카오 검색 먼저 (아파트·상호도 찾아요)
     if (r && r.length) {
@@ -676,6 +697,85 @@ $('sf').onsubmit = async e => {
     box.innerHTML = '<p class="err" style="padding:12px 16px;margin:0">지도 검색 서버에 닿지 못했어요. 잠시 뒤 다시 해 주세요.</p>';
   }
 };
+// ===== 질문 찾기: "미금역 근처 카페 찾아줘" =====
+const CATS = [ // 카카오 장소 분류 코드
+  [/카페|커피|까페|디저트/, 'CE7', '카페'], [/맛집|음식점|식당|밥집|먹을\s*곳|점심|저녁/, 'FD6', '음식점'], [/편의점/, 'CS2', '편의점'],
+  [/주차/, 'PK6', '주차장'], [/병원|의원|치과|한의원/, 'HP8', '병원'], [/약국/, 'PM9', '약국'], [/은행|atm/i, 'BK9', '은행'],
+  [/지하철|전철역/, 'SW8', '지하철역'], [/마트|슈퍼/, 'MT1', '마트'], [/주유소|충전소/, 'OL7', '주유소·충전소'], [/호텔|숙박|모텔/, 'AD5', '숙박'],
+  [/학원/, 'AC5', '학원'], [/학교/, 'SC4', '학교'], [/부동산|중개/, 'AG2', '부동산 중개'], [/관광|명소/, 'AT4', '관광명소'], [/문화|공연|영화관|미술관|박물관/, 'CT1', '문화시설'],
+];
+function parseAsk(q) { // → {place, what} 또는 null
+  const t = q.replace(/[?？!.]+$/, '').replace(/\s*(좀|를|을)?\s*(찾아\s*줘|찾아\s*주세요|알려\s*줘|알려\s*주세요|추천해\s*줘|추천|보여\s*줘|있어|있나요|어디야|어디)\s*$/, '').trim();
+  const m = t.match(/^(.+?)\s*(?:역\s*)?(근처|주변|부근|인근|앞|옆|가까운)(?:에\s*있는|에|의)?\s+(.+)$/);
+  if (!m) return null;
+  let place = m[1].trim(), what = m[3].replace(/\s*(들|곳)$/, '').trim();
+  if (/역\s*(근처|주변|부근|인근|앞|옆|가까운)/.test(t) && !/역$/.test(place)) place += '역';
+  if (!place || !what) return null;
+  return { place, what, here: /^(내|여기|지금|현재)(\s*위치)?$/.test(place) };
+}
+const qMarks = [];
+function clearMarks() { while (qMarks.length) qMarks.pop().remove(); }
+function kplaces(fn) {
+  return withTimeout(new Promise(ok => { try { fn(ok); } catch (e) { ok([]); } }), 8000, '카카오 검색 시간 초과').catch(() => []);
+}
+async function askNearby(a) {
+  if (!K || !K.services) return { err: '근처 찾기는 카카오맵이 열려 있을 때만 돼요.' };
+  const P = new K.services.Places(), OK = K.services.Status.OK;
+  let c, placeName;
+  if (a.here) { const v = V.center(); c = { lat: v.lat, lng: v.lng }; placeName = '지도 가운데'; }
+  else {
+    const hits = await kplaces(ok => P.keywordSearch(a.place, (r, st) => ok(st === OK ? r : [])));
+    if (!hits.length) return { err: `"${a.place}"을(를) 찾지 못했어요.` };
+    const h = hits.find(x => x.category_group_code === 'SW8') && /역$/.test(a.place) ? hits.find(x => x.category_group_code === 'SW8') : hits[0];
+    c = { lat: +h.y, lng: +h.x }; placeName = h.place_name;
+  }
+  const cat = CATS.find(([re]) => re.test(a.what));
+  const loc = new K.LatLng(c.lat, c.lng), opt = { location: loc, radius: 1000, sort: K.services.SortBy ? K.services.SortBy.DISTANCE : 'distance', size: 15 };
+  const list = cat
+    ? await kplaces(ok => P.categorySearch(cat[1], (r, st) => ok(st === OK ? r : []), opt))
+    : await kplaces(ok => P.keywordSearch(a.what, (r, st) => ok(st === OK ? r : []), opt));
+  return { placeName, center: c, label: cat ? cat[2] : a.what, list: list.slice(0, 15) };
+}
+// 카카오맵 길찾기 링크: 지금 위치에서 그곳까지 (카카오맵 앱이 있으면 앱으로 열려요)
+const routeUrl = (name, lat, lon) => `https://map.kakao.com/link/to/${encodeURIComponent(String(name || '도착지').replace(/,/g, ' '))},${(+lat).toFixed(6)},${(+lon).toFixed(6)}`;
+const routeBtn = (name, lat, lon) => `<a class="chip acc" id="routeBtn" href="${esc(routeUrl(name, lat, lon))}" target="_blank" rel="noopener">길찾기</a>`;
+const fmtDist = m => { m = +m; return !m && m !== 0 ? '' : m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`; };
+function showAsk(r, box) {
+  clearMarks();
+  if (r.err || !r.list.length) {
+    box.innerHTML = `<p class="muted" style="padding:12px 16px;margin:0">${esc(r.err || `${r.placeName} 1km 안에서 ${r.label}을(를) 찾지 못했어요.`)}</p>`;
+    return;
+  }
+  box.innerHTML = `<p class="qhead">${esc(r.placeName)} 근처 ${esc(r.label)} ${r.list.length}곳 · 가까운 순</p>` +
+    r.list.map((x, i) => `<button type="button" role="option" data-i="${i}"><span class="d">${esc(fmtDist(x.distance))}</span><span class="n">${i + 1}</span>${esc(x.place_name)}<small>${esc((x.category_name || '').split('>').pop().trim())} · ${esc(x.road_address_name || x.address_name)}</small></button>`).join('');
+  r.list.forEach((x, i) => qMarks.push(V.dot([+x.y, +x.x], `<div class="pnum">${i + 1}</div>`, 26)));
+  const lats = r.list.map(x => +x.y).concat(r.center.lat), lons = r.list.map(x => +x.x).concat(r.center.lng);
+  V.fitBounds([[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]], { maxZoom: 17 });
+  box.querySelectorAll('button').forEach(b => b.onclick = () => placeSheet(r, +b.dataset.i));
+}
+function placeSheet(r, i) {
+  const x = r.list[i];
+  $('res').classList.remove('on');
+  qMarks.forEach((m, j) => { m.remove(); });
+  qMarks.length = 0;
+  r.list.forEach((y, j) => qMarks.push(V.dot([+y.y, +y.x], `<div class="pnum${j === i ? ' on' : ''}">${j + 1}</div>`, 26)));
+  V.setView([+x.y, +x.x], 17);
+  if (shape) { shape.remove(); shape = null; }
+  if (pin) { pin.remove(); pin = null; }
+  reqId++;
+  const tel = x.phone ? `<dt>전화</dt><dd><a href="tel:${esc(x.phone.replace(/[^0-9+]/g, ''))}" style="color:var(--acc)">${esc(x.phone)}</a></dd>` : '';
+  const url = /^https?:\/\/place\.map\.kakao\.com\//.test(x.place_url || '') ? x.place_url : '';
+  openSheet(`<h2>${i + 1}. ${esc(x.place_name)}</h2>
+    <p class="sub">${esc((x.category_name || '').split('>').slice(-2).join(' · '))}</p>
+    <div class="sec"><dl class="grid"><dt>거리</dt><dd>${esc(r.placeName)}에서 ${esc(fmtDist(x.distance))}</dd>
+      <dt>주소</dt><dd>${esc(x.road_address_name || x.address_name)}</dd>${tel}</dl>
+      <div class="btns">${routeBtn(x.place_name, x.y, x.x)}${url ? `<a class="chip" href="${esc(url)}" target="_blank" rel="noopener">카카오맵에서 보기</a>` : ''}
+      <button class="chip" type="button" id="bldBtn">이 건물 정보</button>
+      <button class="chip" type="button" id="listBtn">목록</button></div></div>`);
+  $('bldBtn').onclick = () => tapAt(+x.y, +x.x);
+  $('listBtn').onclick = () => { closeSheet(); $('res').classList.add('on'); };
+}
+
 function kakaoSearch(q) {
   if (!K || !K.services) return Promise.resolve(null);
   const ask = (fn) => withTimeout(new Promise(ok => { try { fn(ok); } catch (e) { ok([]); } }), 8000, '카카오 검색 시간 초과').catch(() => []);
@@ -743,7 +843,7 @@ $('locate').onclick = () => {
 };
 
 // 시험용
-window.__mapapp = { kakaoSearch, fromKakao, glState: () => glWhy, kakaoOn: () => !!K, V, startKakao, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
+window.__mapapp = { routeUrl, parseAsk, askNearby, qMarks, kakaoSearch, fromKakao, glState: () => glWhy, kakaoOn: () => !!K, V, startKakao, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
 }
 </script>
 </body>
