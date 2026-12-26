@@ -129,7 +129,7 @@ class Building(Base):
 
     def test_road_scan_pages_through_many_buildings(self):
         many = [bld(f"{i:04d}", "0000", f"강남대로 {i}", f"건물{i}") for i in range(1, 251)]
-        with mock.patch("tests.test_map_api.HUB_ROWS", HUB_ROWS + many):
+        with mock.patch.object(sys.modules[__name__], "HUB_ROWS", HUB_ROWS + many):
             out = rs.building_info("서울특별시 강남구", "역삼1동", road="강남대로", num="250")
         self.assertTrue(out["찾음"])
         self.assertEqual(out["건물"][0]["건물명"], "건물250")
