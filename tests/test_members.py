@@ -1,11 +1,9 @@
-"""회원 기능(members.py) 테스트. 인터넷 없이 가짜 공시와 가짜 패스키로 돈다.
+"""회원 기능(members.py) 테스트. 인터넷 없이 가짜 공시로 돈다.
 저장소가 필요한 시험은 TEST_DATABASE_URL(시험용 빈 Postgres)이 있을 때만 돈다. 그 저장소의 표는 모두 지운다.
 실행: TEST_DATABASE_URL=postgresql://... python -m unittest tests.test_members -v
 """
-import hashlib
 import json
 import os
-import struct
 import sys
 import unittest
 from datetime import datetime, timedelta
@@ -16,7 +14,7 @@ TEST_DB = os.environ.get("TEST_DATABASE_URL")
 import members as m  # noqa: E402
 
 try:
-    from cryptography.hazmat.primitives import hashes, serialization as ser
+    from cryptography.hazmat.primitives import serialization as ser
     from cryptography.hazmat.primitives.asymmetric import ec
     HAVE = True
 except ImportError:
@@ -74,37 +72,6 @@ class Pure(unittest.TestCase):
                                      "Dll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")
 
 
-class Phone:
-    """가짜 아이폰: 패스키를 만들고 서명한다."""
-
-    def __init__(self):
-        self.key = ec.generate_private_key(ec.SECP256R1())
-        self.id = os.urandom(20)
-
-    def client(self, typ, challenge, origin):
-        return json.dumps({"type": typ, "challenge": challenge, "origin": origin, "crossOrigin": False}).encode()
-
-    def auth(self, flags, extra=b"", rp="garius0849.github.io"):
-        return hashlib.sha256(rp.encode()).digest() + struct.pack("!BI", flags, 0) + extra
-
-    def create(self, opt, origin=m.ORIGIN, flags=0x5D):
-        import cbor2
-        n = self.key.public_key().public_numbers()
-        cose = cbor2.dumps({1: 2, 3: -7, -1: 1, -2: n.x.to_bytes(32, "big"), -3: n.y.to_bytes(32, "big")})
-        data = self.auth(flags, bytes(16) + struct.pack("!H", len(self.id)) + self.id + cose)
-        obj = cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": data})
-        i = m.b64(self.id)
-        return {"id": i, "rawId": i, "type": "public-key", "clientExtensionResults": {}, "response": {
-            "clientDataJSON": m.b64(self.client("webauthn.create", opt["challenge"], origin)), "attestationObject": m.b64(obj), "transports": ["internal"]}}
-
-    def get(self, opt, origin=m.ORIGIN, key=None):
-        c, a = self.client("webauthn.get", opt["challenge"], origin), self.auth(0x1D)
-        sig = (key or self.key).sign(a + hashlib.sha256(c).digest(), ec.ECDSA(hashes.SHA256()))
-        i = m.b64(self.id)
-        return {"id": i, "rawId": i, "type": "public-key", "clientExtensionResults": {}, "response": {
-            "clientDataJSON": m.b64(c), "authenticatorData": m.b64(a), "signature": m.b64(sig)}}
-
-
 CORPS = {"016670": ("디모아", "3", "016670"), "078860": ("아이오케이이엔엠", "4", "078860")}
 
 
@@ -116,6 +83,7 @@ class WithDB(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, {"DATABASE_URL": TEST_DB})
         self.env.start()
         m._schema_done = False
+        m._SIGN.clear()
         import psycopg
         with psycopg.connect(TEST_DB) as con:
             con.execute("drop table if exists member,credential,session,watch,push,alert,filing_seen,cb_snap,meta cascade")
@@ -159,10 +127,9 @@ class WithDB(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
-    def join(self, phone=None):
-        phone = phone or Phone()
-        b = self.call("/api/member/begin", {"mode": "signup"})
-        return phone, self.call("/api/member/finish", {"cid": b["cid"], "credential": phone.create(b["options"])})["token"]
+    def join(self):
+        d = self.call("/api/member/signup", {})
+        return d["code"], d["token"]
 
     def sql(self, q, *a):
         with m.connect() as con:
@@ -181,65 +148,54 @@ class WithDB(unittest.TestCase):
     # ---- 로그인
     def test_signup_login_logout_delete(self):
         self.assertTrue(self.call("/api/member/config")["ready"])
-        phone, t = self.join()
+        code, t = self.join()
+        self.assertRegex(code, r"^([2-9A-HJ-NP-Z]{4}-){3}[2-9A-HJ-NP-Z]{4}$")
         self.assertEqual(self.call("/api/member/me", token=t)["watch"], [])
-        b = self.call("/api/member/begin", {"mode": "login"})
-        t2 = self.call("/api/member/finish", {"cid": b["cid"], "credential": phone.get(b["options"])})["token"]
+        t2 = self.call("/api/member/login", {"code": " " + code.lower().replace("-", " ")})["token"]  # 소문자·띄어쓰기도 된다
         self.call("/api/member/watch", {"code": "016670", "on": True}, t2)
         self.assertEqual(len(self.call("/api/member/me", token=t)["watch"]), 1)  # 같은 회원
+        self.assertNotIn(code.replace("-", "").encode(), bytes(self.sql("select uid from member")[0][0]))
         self.call("/api/member/logout", {}, t)
         self.call("/api/member/me", token=t, status=401)
         self.call("/api/member/delete", {}, t2)
         self.call("/api/member/me", token=t2, status=401)
-        for tb in ("member", "credential", "session", "watch", "push", "alert"):
+        self.call("/api/member/login", {"code": code}, status=404)
+        for tb in ("member", "session", "watch", "push", "alert"):
             self.assertEqual(self.sql(f"select count(*) from {tb}")[0][0], 0, tb)
 
     def test_rejects(self):
-        phone, _ = self.join()
-        # 남의 열쇠로 서명
-        b = self.call("/api/member/begin", {"mode": "login"})
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": phone.get(b["options"], key=Phone().key)}, status=401)
-        # 같은 요청을 두 번 쓰기
-        b = self.call("/api/member/begin", {"mode": "login"})
-        c = phone.get(b["options"])
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": c})
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": c}, status=400)
-        # 다른 사이트에서 만든 서명
-        b = self.call("/api/member/begin", {"mode": "login"})
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": phone.get(b["options"], origin="https://evil.com")}, status=401)
-        b = self.call("/api/member/begin", {"mode": "signup"})
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": Phone().create(b["options"], origin="https://evil.com")}, status=401)
-        # 본인 확인 없이 만든 패스키
-        b = self.call("/api/member/begin", {"mode": "signup"})
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": Phone().create(b["options"], flags=0x59)}, status=401)
-        # 가입용 요청으로 로그인
-        b = self.call("/api/member/begin", {"mode": "signup"})
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": phone.get(b["options"])}, status=401)
-        # 모르는 패스키, 깨진 값
-        b = self.call("/api/member/begin", {"mode": "login"})
-        self.call("/api/member/finish", {"cid": b["cid"], "credential": Phone().get(b["options"])}, status=404)
-        for junk in ({}, {"id": "x"}, "x", {"id": 3, "response": None}):
-            b = self.call("/api/member/begin", {"mode": "login"})
-            r = self.http.post("/api/member/finish", json={"cid": b["cid"], "credential": junk})
-            self.assertIn(r.status_code, (400, 401, 404))
-        self.assertEqual(self.sql("select count(*) from member")[0][0], 1)
+        self.join()
+        self.call("/api/member/login", {"code": "ABCD-EFGH-JKMN-PQRS"}, status=404)
+        for bad in (None, "", "ABCD", 3, {"a": 1}, "가나다라"):
+            self.call("/api/member/login", {"code": bad}, status=400)
         for p in ("watch", "settings", "push", "test", "delete"):
             self.call(f"/api/member/{p}", {}, status=401)
         self.call("/api/member/me", token="nope", status=401)
 
+    def test_signup_flood(self):
+        for _ in range(5):
+            self.join()
+        self.call("/api/member/signup", {}, status=429)
+        # 일주일 넘게 빈 자리만 비우고, 종목을 담은 회원은 남긴다
+        self.sql("update member set seen=now()-interval '8 days'")
+        self.sql("insert into watch(member_id,code,corp,name) select min(id),'016670','3','디모아' from member")
+        m._SIGN.clear()
+        self.join()
+        self.assertEqual(self.sql("select count(*) from member")[0][0], 2)
+
     def test_limits(self):
         with mock.patch.object(m, "MEMBER_MAX", 1):
             _, t = self.join()
-            self.call("/api/member/begin", {"mode": "signup"}, status=403)
+            self.call("/api/member/signup", {}, status=403)
         with mock.patch.object(m, "WATCH_MAX", 1):
             self.call("/api/member/watch", {"code": "016670", "on": True}, t)
             self.call("/api/member/watch", {"code": "016670", "on": True}, t)
             self.call("/api/member/watch", {"code": "078860", "on": True}, t, 400)
         self.call("/api/member/watch", {"code": "999999", "on": True}, t, 404)
         self.call("/api/member/watch", {"code": "';--", "on": True}, t, 400)
-        self.assertEqual(self.http.post("/api/member/begin", content=b"x" * 30000).status_code, 413)
+        self.assertEqual(self.http.post("/api/member/login", content=b"x" * 30000).status_code, 413)
         self.busy = True
-        self.call("/api/member/begin", {"mode": "signup"}, status=429)
+        self.call("/api/member/login", {"code": "x"}, status=429)
 
     # ---- 알림
     def test_alerts(self):
@@ -336,7 +292,7 @@ class WithDB(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DATABASE_URL": ""}):
             self.assertEqual(self.call("/api/member/config"), {"ready": False})
             self.assertIn("skipped", self.call("/api/alerts/run", {}))
-            self.call("/api/member/begin", {"mode": "signup"}, status=503)
+            self.call("/api/member/signup", {}, status=503)
         with mock.patch.dict(os.environ, {"DATABASE_URL": "postgresql://u:secretpw@127.0.0.1:1/x"}):
             r = self.http.get("/api/member/config")
             self.assertEqual(r.status_code, 500)

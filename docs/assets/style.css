@@ -801,3 +801,5 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .mb-out{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:22px}
 .mb-out button{all:unset;cursor:pointer;min-height:44px;line-height:44px;font-size:14px;color:var(--mut);text-decoration:underline}
 #mb button:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.mb-code{font-size:20px;font-weight:700;letter-spacing:.04em;margin:10px 0 12px;user-select:all;-webkit-user-select:all}
+.mb-add[hidden]{display:none}
