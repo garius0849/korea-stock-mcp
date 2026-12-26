@@ -128,7 +128,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-27-8';
+const BUILD = '2026-12-27-9';
 const ONSITE = /github\.io$/.test(location.hostname);
 const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
 const NOMI = 'https://nominatim.openstreetmap.org';
@@ -558,7 +558,7 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
   const cc = ka ? 'kr' : (a.country_code || '').toLowerCase() || ccByBox(lat, lon);
   // 건물 모양을 못 받아도 주소 서버가 건물 주소를 주면 그걸로 이어 가요
   const addrOnly = !b && !(preset && preset.jibun) && !!(a.house_number || (place && (place.category === 'building' || place.addresstype === 'building')));
-  const name = (preset && preset.title) || (ka && ka.bname) || tags.name || tags['name:ko'] || a.building || (place && place.name) || (b || addrOnly ? '이름 없는 건물' : '건물을 못 찾았어요');
+  const name = (preset && preset.title) || (ka && ka.bname) || tags.name || tags['name:ko'] || a.building || (place && place.name) || (ka && ka.jibunAddr) || (b || addrOnly ? '이름 없는 건물' : '건물을 못 찾았어요');
   const road = tags['addr:street'] || a.road || '';
   const num = (tags['addr:street'] && tags['addr:housenumber']) || a.house_number || '';
   const pj = !!(preset && preset.jibun);
