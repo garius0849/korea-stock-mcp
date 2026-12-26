@@ -23,6 +23,7 @@ import os
 import re
 import json
 import statistics as st
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -495,7 +496,7 @@ def _cached(key, ttl, fn):
     now = _time.time()
     with _CLOCK:
         hit = _CACHE.get(key)
-        if hit and now - hit[0] < ttl:
+        if hit and now - hit[0] < (hit[2] if len(hit) > 2 else ttl):
             return hit[1]
     val = fn()
     with _CLOCK:
@@ -542,13 +543,30 @@ def _dongs(lawd5, sgg_name):
     return _cached(("dongs", lawd5), 86400, work)
 
 
+def _hub_raw(q, tries=4):
+    """건축HUB는 같은 요청에도 가끔 빈 응답이나 503을 줘서(실서버에서 확인) 잠깐 쉬고 다시 받음"""
+    last = None
+    for i in range(tries):
+        try:
+            raw = _get(HUB, q)
+            if raw.strip():
+                return raw
+            last = RuntimeError(f"건축물대장 서버가 빈 응답을 줬어요(한 번에 {q['numOfRows']}줄).")
+        except urllib.error.HTTPError as e:
+            if e.code < 500:
+                raise RuntimeError(f"건축물대장 서버 오류 {e.code}") from e
+            last = RuntimeError(f"건축물대장 서버가 잠시 응답하지 않아요({e.code}).")
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last = RuntimeError(f"건축물대장 서버에 닿지 못했어요({type(e).__name__}).")
+        _time.sleep(0.6 * (i + 1))
+    raise last
+
+
 def _hub_items(params):
     q = {"serviceKey": _key(), "_type": "json", "numOfRows": 100, "pageNo": 1}
     q.update(params)
-    raw = _get(HUB, q)
+    raw = _hub_raw(q)
     txt = raw.decode("utf-8", "ignore").strip()
-    if not txt:
-        raise RuntimeError(f"건축물대장 서버가 빈 응답을 줬어요(한 번에 {q['numOfRows']}줄).")
     if not txt.startswith("{"):
         _check_error(raw)
         raise RuntimeError(f"건축물대장 응답을 읽지 못했습니다: {txt[:120]}")
@@ -567,26 +585,35 @@ def _hub_items(params):
 
 def _hub_all(sgg5, bj5):
     """한 법정동의 표제부 전체(도로명으로 찾을 때). 하루 동안 기억."""
-    # 건축HUB는 한 번에 100줄까지만 제대로 줘요(1000줄을 달라면 빈 응답). 첫 장으로 전체 수를 알고 나머지는 5개씩 같이 받음.
-    # 한 번에 받는 줄 수가 크면 빈 응답이 올 때가 있어서 100 → 30 → 10 순서로 줄여 봄
-    def work():
-        last_err = None
-        for size in (100, 30, 10):
-            def page(n, size=size):
-                it, total = _hub_items({"sigunguCd": sgg5, "bjdongCd": bj5, "platGbCd": "0", "numOfRows": size, "pageNo": n})
-                return [{k: r.get(k) for k in _BLD_KEYS} for r in it], total
-            try:
-                rows, total = page(1)
-            except RuntimeError as e:
-                last_err = e
-                continue
-            last = min((total + size - 1) // size, 8000 // size)
-            if last > 1:
-                with _Pool(max_workers=4) as pool:
-                    for more, _ in pool.map(page, range(2, last + 1)):
-                        rows += more
-            return rows
-        raise last_err or RuntimeError("건축물대장 목록을 받지 못했어요.")
+    # 100줄씩, 동시에 두 쪽까지만(많이 동시에 부르면 503이 잦음). 쪽마다 다시 받기는 _hub_raw가 함.
+    # 몇 쪽이 끝내 안 오면 받은 만큼으로 찾고, 그때는 10분만 기억(다음에 다시 받게).
+    hit = _CACHE.get(("hub", sgg5, bj5))
+    if hit and _time.time() - hit[0] < hit[2]:
+        return hit[1]
+
+    def page(n):
+        it, total = _hub_items({"sigunguCd": sgg5, "bjdongCd": bj5, "numOfRows": 100, "pageNo": n})
+        return [{k: r.get(k) for k in _BLD_KEYS} for r in it], total
+
+    rows, total = page(1)
+    last = min((total + 99) // 100, 80)
+    complete = True
+
+    def safe(n):
+        try:
+            return page(n)[0]
+        except Exception:
+            return None
+    if last > 1:
+        with _Pool(max_workers=2) as pool:
+            for more in pool.map(safe, range(2, last + 1)):
+                if more is None:
+                    complete = False
+                else:
+                    rows += more
+    with _CLOCK:
+        _CACHE[("hub", sgg5, bj5)] = (_time.time(), rows, 86400 if complete else 600)
+    return rows
     return _cached(("hub", sgg5, bj5), 86400, work)
 
 
@@ -686,7 +713,7 @@ def building_info(sgg, dong="", jibun="", road="", num="", name=""):
         for dn in picks:
             try:
                 rows = _hub_all(sgg5, dongs[dn])
-            except RuntimeError as e:  # 동 전체 목록을 못 받으면 번지 입력으로 넘김
+            except Exception as e:  # 동 전체 목록을 못 받으면 번지 입력으로 넘김
                 scan_err = str(e)
                 continue
             hit = [r for r in rows if re.search(re.escape(want) + r"(?!\d|-\d)", _sp(r.get("newPlatPlc")))]

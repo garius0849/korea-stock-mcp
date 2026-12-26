@@ -6,6 +6,7 @@ import os
 import sys
 import types
 import unittest
+import urllib.error
 import urllib.parse
 from unittest import mock
 
@@ -64,6 +65,8 @@ class FakePortal:
         self.hub_mode = hub_mode
         self.apt_denied = apt_denied
         self.max_rows = 100
+        self.flaky = 0      # 쪽마다 처음 몇 번은 빈 응답/503
+        self.seen = {}
 
     def __call__(self, url, params, timeout=25):
         self.calls.append((url, dict(params)))
@@ -80,6 +83,12 @@ class FakePortal:
             n, p = int(params["numOfRows"]), int(params["pageNo"])
             if n > self.max_rows:  # 실제 서버처럼 많이 달라면 빈 응답
                 return b""
+            k = (params["bjdongCd"], p, params.get("bun"))
+            self.seen[k] = self.seen.get(k, 0) + 1
+            if self.seen[k] <= self.flaky:
+                if self.seen[k] % 2:
+                    return b""
+                raise urllib.error.HTTPError(url, 503, "Service Unavailable", {}, None)
             page = rows[(p - 1) * n:p * n]
             items = {"item": page[0]} if len(page) == 1 else ({"item": page} if page else "")
             return json.dumps({"response": {"header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE."},
@@ -97,6 +106,9 @@ class FakePortal:
 
 class Base(unittest.TestCase):
     def setUp(self):
+        sp = mock.patch.object(rs._time, "sleep", lambda s: None)
+        sp.start()
+        self.addCleanup(sp.stop)
         rs._CACHE.clear()
         rs._HITS.clear()
         self.fake = FakePortal()
@@ -137,16 +149,18 @@ class Building(Base):
         pages = sorted(c["pageNo"] for u, c in self.fake.calls if "BldRgst" in u)
         self.assertEqual(pages, [1, 2, 3])
 
-    def test_road_scan_shrinks_page_size(self):
-        self.fake.max_rows = 10
+    def test_flaky_portal_is_retried(self):
+        self.fake.flaky = 2  # 빈 응답 한 번, 503 한 번 뒤에 정상
         out = rs.building_info("서울특별시 강남구", "역삼1동", road="테헤란로", num="152")
+        self.assertTrue(out["찾음"])
+        out = rs.building_info("서울특별시 강남구", "역삼동", "737-1")
         self.assertTrue(out["찾음"])
 
     def test_road_scan_failure_falls_back_to_form(self):
-        self.fake.max_rows = 5
+        self.fake.flaky = 99
         out = rs.building_info("서울특별시 강남구", "역삼1동", road="테헤란로", num="152")
         self.assertFalse(out["찾음"])
-        self.assertIn("빈 응답", out["사유"])
+        self.assertIn("건축물대장 서버", out["사유"])
         self.assertIn("역삼동", out["동목록"])
 
     def test_road_scan_is_cached(self):
