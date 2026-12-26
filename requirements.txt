@@ -2,3 +2,6 @@ mcp<2
 httpx
 starlette
 uvicorn
+webauthn>=3,<4
+psycopg[binary]>=3.2,<4
+cryptography

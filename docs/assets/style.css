@@ -764,3 +764,40 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .gauge i.gl span{left:-2px;transform:none}
 .gauge i.gr span{left:auto;right:-2px;transform:none}
 .cb-n{margin-top:40px}
+
+/* ---------- 내 종목(회원) ---------- */
+.mb-wrap{max-width:720px}
+.mb-star{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.mb-star[aria-pressed=true]{background:var(--hl);border-color:var(--hl);color:#161b22}
+.mb-star:disabled{opacity:.55}
+.mb-starw{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:16px}
+.mb-starm{font-size:14px;color:var(--mut);margin-left:12px}
+.mb-wait .ok{margin-top:14px}
+.mb-login p{margin:10px 0 0}
+.mb-login .ctl{gap:10px}
+.mb-msg,.mb-pm{font-size:14.5px;color:var(--mut);margin:10px 0 0}
+.mb-msg:empty,.mb-pm:empty{display:none}
+.mb-msg.neg,.mb-pm.neg{color:var(--warn);font-weight:600}
+#mb .btn{cursor:pointer;font-family:var(--sans)}
+#mb .btn:disabled{opacity:.5}
+#mb h3 small{font-family:var(--sans);font-size:13px;font-weight:500;color:var(--mut)}
+#mb-push .ctl{margin:12px 0 0;gap:10px}
+.mb-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:12px 0}
+.mb-add input{font:inherit;font-size:16px;min-height:46px;padding:0 12px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
+.mb-list,.mb-news{list-style:none;margin:10px 0 0;padding:0}
+.mb-list li:not(.fd-none){display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:10px;border-top:1px solid var(--line);min-height:62px}
+.mb-list a{text-decoration:none;padding:9px 0}
+.mb-list a b,.mb-list small,.mb-px b{display:block}
+.mb-list a b{font-size:16px}
+.mb-list a small{font-size:13px;color:var(--mut);line-height:1.45}
+.mb-px{text-align:end;white-space:nowrap}
+.mb-px b{font-size:15.5px}
+.mb-px small{font-size:13px;font-weight:600}
+.mb-list button{all:unset;box-sizing:border-box;width:44px;height:44px;text-align:center;line-height:44px;color:var(--mut);cursor:pointer;font-size:15px}
+.mb-news li:not(.fd-none){border-top:1px solid var(--line)}
+.mb-news a{display:block;text-decoration:none;padding:12px 0;font-size:15.5px;line-height:1.5}
+.mb-news em{display:block;font-style:normal;font-size:14px;color:var(--warn);font-weight:600}
+.mb-news small{display:block;font-size:12.5px;color:var(--mut)}
+.mb-out{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:22px}
+.mb-out button{all:unset;cursor:pointer;min-height:44px;line-height:44px;font-size:14px;color:var(--mut);text-decoration:underline}
+#mb button:focus-visible{outline:3px solid var(--em);outline-offset:2px}

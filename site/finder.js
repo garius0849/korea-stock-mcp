@@ -304,10 +304,12 @@
     var kp = function (v, u, l, dec) { return '<div><b class="num cu">' + (v == null ? '–' : fmt(v, dec)) + (v == null ? '' : u) + '</b><span>' + l + '</span></div>'; };
     box.innerHTML = '<h1>' + esc(d.name) + '</h1>' +
       '<div class="tags"><span class="tag num">' + esc(d.code) + '</span>' + (d.market ? '<span class="tag">' + mk(d.market) + '</span>' : '') + (d.ind ? '<span class="tag">' + esc(d.ind) + '</span>' : '') + (d.fs ? '<span class="tag">' + esc(d.fs) + '재무제표</span>' : '') + '</div>' +
+      '<div class="mb-starw" data-star="' + esc(d.code) + '"></div>' +
       '<p class="fd-price"><b class="num cu">' + fmt(d.price) + '원</b>' + (up != null ? '<span class="' + (up > 0 ? 'up' : up < 0 ? 'dn' : '') + '">' + (up > 0 ? '▲ ' : up < 0 ? '▼ ' : '') + fmt(Math.abs(up), 2) + '%</span>' : '') + '</p>' +
       '<div class="kpis">' + kp(d.cap, '억', '시가총액') + kp(d.por, '배', 'POR', 2) + kp(d.pbr, '배', 'PBR', 2) + kp(d.roe, '%', '영업ROE', 1) + kp(d.debt_ratio, '%', '부채비율', 1) + '</div>' +
       (d.flags && d.flags.length ? '<div class="tags">' + d.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') + '</div>' : '') +
       '<p class="fd-src">' + esc(d.fiscal || '') + ' · 시세 ' + esc((d.traded_at || '').slice(0, 16).replace('T', ' ')) + '</p>';
+    if (window.KSMember) window.KSMember.scan(box); // 관심 종목 담기(member.js)
     countUp(box);
   }
 
