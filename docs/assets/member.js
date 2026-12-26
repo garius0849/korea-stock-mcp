@@ -1,4 +1,4 @@
-// 내 종목: 패스키 로그인(지문·Face ID·아이폰 암호), 관심 종목, 공시·CB 알림. 서버는 web_api.py에 붙은 members.py.
+// 내 종목: 회원 코드 로그인, 관심 종목, 공시·CB 알림. 서버는 web_api.py에 붙은 members.py.
 // 모든 화면에 실린다: 종목 화면의 [data-star] 자리에 '관심 종목 담기' 버튼을 만들고, member.html에서는 내 종목 화면을 그린다.
 (function () {
   'use strict';
@@ -29,7 +29,7 @@
         if (onWait) onWait();
         return new Promise(function (ok) { setTimeout(ok, 8000); }).then(function () { return call(path, body, onWait, (tries || 0) + 1); });
       }
-      if (e.status === 401 && path.indexOf('/api/member/finish') !== 0) { store.set('token', null); store.set('codes', null); }
+      if (e.status === 401 && path !== '/api/member/login') { store.set('token', null); store.set('codes', null); }
       throw e;
     });
   }
@@ -68,14 +68,12 @@
   // ==================== 내 종목 화면 ====================
   var root = document.getElementById('mb');
   if (!root) return;
-  var conf = null, ready = {}, my = null;
+  var conf = null, my = null;
   var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var installed = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   var hasPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
-  // 패스키 자료는 글자(base64url)로 오가고, 브라우저는 바이트를 원한다
   function toB(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
-  function toS(b) { var s = ''; new Uint8Array(b).forEach(function (x) { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
   function wait(t) { root.innerHTML = '<div class="mb-wait" role="status"><div class="skel"><i></i><i></i></div><p class="ok">' + (t || '불러오는 중이에요…') + '</p></div>'; }
   function waking() { var p = $('.mb-wait p', root); if (p) p.textContent = '잠든 서버를 깨우는 중이에요. 처음엔 1분쯤 걸릴 수 있어요…'; }
@@ -96,65 +94,35 @@
     root.innerHTML = '<div class="fd-card"><h3>회원 기능을 준비하고 있어요</h3><p class="sub">곧 관심 종목을 담고 공시·CB 알림을 받을 수 있어요.</p></div>';
   }
 
-  // ---------- 로그인 ----------
+  // ---------- 가입·로그인 ----------
   function login(note) {
-    if (!window.PublicKeyCredential || !navigator.credentials) {
-      root.innerHTML = '<div class="fd-card"><h3>이 브라우저에서는 로그인할 수 없어요</h3><p class="sub">아이폰이라면 사파리나 홈 화면 아이콘으로 열어 주세요.</p></div>';
-      return;
-    }
-    root.innerHTML = '<div class="fd-card mb-login"><h3>아이폰 잠금 풀듯이 시작해요</h3>' +
-      '<p>지문이나 아이폰 암호면 돼요(Face ID가 있으면 Face ID). 비밀번호도, 이메일도 필요 없어요. 관심 종목을 담아 두면 새 공시와 CB 변동을 알려 드려요.</p>' +
-      '<div class="ctl"><button class="btn big-btn" type="button" data-m="signup" disabled>새로 시작하기</button>' +
-      '<button class="btn ghost big-btn" type="button" data-m="login" disabled>이미 회원이에요</button></div>' +
+    root.innerHTML = '<div class="fd-card mb-login"><h3>버튼 한 번이면 시작돼요</h3>' +
+      '<p>비밀번호도, 이메일도 필요 없어요. 관심 종목을 담아 두면 새 공시와 CB 변동을 알려 드려요.</p>' +
+      '<div class="ctl"><button class="btn big-btn" type="button" id="mb-new">새로 시작하기</button>' +
+      '<button class="btn ghost big-btn" type="button" id="mb-old">이미 회원이에요</button></div>' +
+      '<form class="mb-add" id="mb-code" hidden autocomplete="off"><input type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="30" aria-label="회원 코드" placeholder="회원 코드 16자리"><button class="btn" type="submit">로그인</button></form>' +
       '<p class="mb-msg" role="status">' + esc(note || '') + '</p>' +
-      '<p class="ok">아이폰이 "패스키를 저장할까요?"라고 물으면 계속을 누르세요. 이름·이메일·전화번호는 받지 않고, 관심 종목과 알림 설정만 저장해요. 탈퇴하면 바로 모두 지워요.</p></div>';
-    ['signup', 'login'].forEach(function (m) {
-      var b = $('[data-m=' + m + ']', root);
-      b.onclick = function () { go(m); };
-      prepare(m);
-    });
-  }
-  // 아이폰은 누른 바로 그 순간에만 본인 확인 창을 띄워 준다 → 서버 요청은 버튼을 켜기 전에 미리 받아 둔다
-  function prepare(m) {
-    ready[m] = null;
-    var b = $('[data-m=' + m + ']', root);
-    if (b) b.disabled = true;
-    return call('/api/member/begin', { mode: m }).then(function (d) {
-      d.at = Date.now(); ready[m] = d;
-      var x = $('[data-m=' + m + ']', root); if (x) x.disabled = false;
-    }, function (e) { say(e.message, true); });
+      '<p class="ok">이름·이메일·전화번호는 받지 않고, 관심 종목과 알림 설정만 저장해요. 탈퇴하면 바로 모두 지워요.</p></div>';
+    var f = $('#mb-code'), a = $('#mb-new');
+    a.onclick = function () { enter('/api/member/signup', {}, a); };
+    $('#mb-old').onclick = function () { f.hidden = false; $('input', f).focus(); };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var c = $('input', f).value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+      if (c.length !== 16) { say('회원 코드 16자리를 모두 넣어 주세요.', true); return; }
+      enter('/api/member/login', { code: c }, $('button', f), c.match(/.{4}/g).join('-'));
+    };
   }
   function say(t, bad) { var p = $('.mb-msg', root); if (p) { p.textContent = t || ''; p.classList.toggle('neg', !!bad); } }
-  function go(m) {
-    var r = ready[m];
-    if (!r || Date.now() - r.at > 9 * 60e3) { say('준비하는 중이에요. 잠시 뒤 한 번 더 눌러 주세요.'); prepare(m); return; }
-    ready[m] = null; say('');
-    var o = r.options, job;
-    o.challenge = toB(o.challenge);
-    if (m === 'signup') {
-      o.user.id = toB(o.user.id);
-      o.excludeCredentials = (o.excludeCredentials || []).map(function (c) { c.id = toB(c.id); return c; });
-      job = navigator.credentials.create({ publicKey: o });
-    } else {
-      o.allowCredentials = (o.allowCredentials || []).map(function (c) { c.id = toB(c.id); return c; });
-      job = navigator.credentials.get({ publicKey: o });
-    }
-    job.then(function (c) {
-      var a = c.response, res = { clientDataJSON: toS(a.clientDataJSON) };
-      if (m === 'signup') { res.attestationObject = toS(a.attestationObject); res.transports = a.getTransports ? a.getTransports() : []; }
-      else { res.authenticatorData = toS(a.authenticatorData); res.signature = toS(a.signature); if (a.userHandle) res.userHandle = toS(a.userHandle); }
-      say('확인하는 중이에요…');
-      return call('/api/member/finish', { cid: r.cid, credential: { id: c.id, rawId: toS(c.rawId), type: c.type, response: res, clientExtensionResults: {} } });
-    }).then(function (d) {
-      store.set('token', d.token);
+  function enter(path, body, b, code) {
+    b.disabled = true; say('시작하는 중이에요…');
+    call(path, body, function () { say('서버를 깨우는 중이에요…'); }).then(function (d) {
+      store.set('token', d.token); store.set('code', d.code || code);
       var p = store.get('pending');
       store.set('pending', null);
       wait();
       return (p ? call('/api/member/watch', { code: p, on: true }).catch(function () { }) : Promise.resolve()).then(home);
-    }, function (e) {
-      say(e.name === 'NotAllowedError' ? (m === 'login' ? '취소됐거나 저장된 패스키가 없어요. 처음이면 새로 시작하기를 눌러 주세요.' : '취소됐어요. 다시 눌러 주세요.') : e.status ? e.message : '본인 확인 창을 열지 못했어요. 아이폰 설정에서 화면 잠금 암호와 iCloud 키체인이 켜져 있는지 봐 주세요.', true);
-      prepare(m);
-    });
+    }, function (e) { b.disabled = false; say(e.raw && e.status === 404 ? '서버를 업데이트하는 중이에요. 잠시 뒤 다시 눌러 주세요.' : e.message, true); });
   }
 
   // ---------- 내 종목 ----------
@@ -175,6 +143,7 @@
       '<section class="fd-card"><h3>알림 소식</h3><p class="sub">' + (my.checked ? '마지막 확인 ' + esc(my.checked) + '. ' : '') + '평일 오전 7시부터 저녁 8시까지 30분쯤마다 새 공시를 확인해요.</p>' +
       '<div class="seg sm" role="group" aria-label="알림 종류"><button type="button" data-w="all">모든 공시</button><button type="button" data-w="cb">CB·증자만</button></div>' +
       '<p class="mb-msg" role="status"></p><ul class="mb-news" id="mb-news"></ul></section>' +
+      (store.get('code') ? '<section class="fd-card"><h3>내 회원 코드</h3><p class="sub">다른 기기에서 로그인하거나 앱을 지웠다가 다시 쓸 때 필요해요. 메모 앱에 적어 두고 남에게 보여 주지 마세요.</p><p class="mb-code num">' + esc(store.get('code')) + '</p><button class="btn ghost" type="button" id="mb-copy">코드 복사</button></section>' : '') +
       '<section class="mb-out"><button type="button" id="mb-exit">로그아웃</button><button type="button" id="mb-del">회원 탈퇴</button></section>';
     drawPush(); drawList(); drawNews(); wire();
     if (/^#news/.test(location.hash)) $('#mb-news').scrollIntoView();
@@ -286,18 +255,25 @@
         call('/api/member/settings', { want: b.dataset.w }).then(function (d) { my.want = d.want; drawNews(); say(d.want === 'cb' ? '전환사채와 증자·감자 공시만 알려 드려요.' : '새 공시를 모두 알려 드려요.'); }, function (x) { say(x.message, true); });
       };
     });
-    $('#mb-exit').onclick = function () {
+    var cp = $('#mb-copy');
+    if (cp) cp.onclick = function () {
+      Promise.resolve().then(function () { return navigator.clipboard.writeText(store.get('code')); })
+        .then(function () { cp.textContent = '복사했어요'; }, function () { cp.textContent = '코드를 길게 눌러 복사해 주세요'; });
+    };
+    var ex = $('#mb-exit');
+    ex.onclick = function () {
+      if (!ex.dataset.sure) { ex.dataset.sure = '1'; ex.textContent = '회원 코드를 적어 두셨나요? 한 번 더 누르면 로그아웃해요'; return; }
       // 로그아웃한 기기에는 알림도 보내지 않는다
       var off = hasPush ? navigator.serviceWorker.getRegistration(BASE).then(function (r) { return r && r.pushManager.getSubscription(); }).then(function (s) {
         return s && call('/api/member/push', { off: s.endpoint }).then(function () { return s.unsubscribe(); });
       }).catch(function () { }) : Promise.resolve();
       wait('로그아웃하는 중이에요…');
-      off.then(function () { return call('/api/member/logout', {}); }).catch(function () { }).then(function () { store.set('token', null); store.set('codes', null); login('로그아웃했어요.'); });
+      off.then(function () { return call('/api/member/logout', {}); }).catch(function () { }).then(function () { store.set('token', null); store.set('codes', null); store.set('code', null); login('로그아웃했어요.'); });
     };
     var del = $('#mb-del');
     del.onclick = function () {
       if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = '정말 탈퇴할까요? 한 번 더 누르면 모두 지워져요'; return; }
-      call('/api/member/delete', {}).then(function () { store.set('token', null); store.set('codes', null); login('탈퇴했어요. 저장된 내용을 모두 지웠어요. 아이폰의 암호 앱에 남은 패스키는 직접 지울 수 있어요.'); }, function (e) { del.textContent = e.message; });
+      call('/api/member/delete', {}).then(function () { store.set('token', null); store.set('codes', null); store.set('code', null); login('탈퇴했어요. 저장된 내용을 모두 지웠어요.'); }, function (e) { del.textContent = e.message; });
     };
   }
   start();

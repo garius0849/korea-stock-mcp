@@ -1,7 +1,8 @@
-"""저평가레이더 회원 기능: 패스키 로그인(지문·Face ID·아이폰 암호), 관심 종목 저장, 공시·CB 변동 알림
+"""저평가레이더 회원 기능: 회원 코드 로그인, 관심 종목 저장, 공시·CB 변동 알림
 
-web_api.py가 불러서 주소를 붙인다. 이름·이메일·전화번호는 받지 않는다. 저장하는 것은
-패스키 공개키, 관심 종목, 알림 받을 기기 주소, 보낸 알림 기록뿐이고 탈퇴하면 모두 지운다.
+web_api.py가 불러서 주소를 붙인다. 이름·이메일·전화번호는 받지 않는다.
+버튼 한 번으로 가입하면 16자리 회원 코드를 주고, 다른 기기에서는 그 코드로 로그인한다. 저장하는 것은
+회원 코드의 해시(되돌릴 수 없는 값), 관심 종목, 알림 받을 기기 주소, 보낸 알림 기록뿐이고 탈퇴하면 모두 지운다.
 
 환경변수
   DATABASE_URL   Postgres 연결 주소(필수). 없으면 회원 기능만 '준비 중'이 되고 나머지 서버는 그대로 돈다.
@@ -10,8 +11,8 @@ web_api.py가 불러서 주소를 붙인다. 이름·이메일·전화번호는 
 
 주소
   GET  /api/member/config        준비 여부와 알림 공개키
-  POST /api/member/begin         {"mode": "signup"|"login"} → 패스키 요청
-  POST /api/member/finish        {"cid", "credential"} → 로그인 토큰
+  POST /api/member/signup        → 로그인 토큰과 회원 코드
+  POST /api/member/login         {"code"} → 로그인 토큰
   GET  /api/member/me            내 관심 종목·알림 기록·설정
   POST /api/member/watch         {"code", "on"}
   POST /api/member/settings      {"want": "all"|"cb"}
@@ -36,7 +37,6 @@ from urllib.parse import urlsplit
 
 KST = timezone(timedelta(hours=9))
 ORIGIN = os.environ.get("SITE_ORIGIN", "https://garius0849.github.io").rstrip("/")
-RP_ID = urlsplit(ORIGIN).hostname
 SITE = ORIGIN + "/korea-stock-mcp/"
 MEMBER_MAX = int(os.environ.get("MEMBER_MAX") or 300)
 WATCH_MAX = 30
@@ -69,13 +69,11 @@ def unb64(s):
 
 # ------------------------------------------------------------ 저장소
 
+# member.uid = 회원 코드의 해시
 SCHEMA = """
 create table if not exists member(
   id bigserial primary key, uid bytea unique not null, want text not null default 'all',
   created timestamptz not null default now(), seen timestamptz not null default now());
-create table if not exists credential(
-  id bytea primary key, member_id bigint not null references member on delete cascade,
-  public_key bytea not null, sign_count bigint not null default 0, created timestamptz not null default now());
 create table if not exists session(
   hash bytea primary key, member_id bigint not null references member on delete cascade, expires timestamptz not null);
 create table if not exists watch(
@@ -213,78 +211,54 @@ def send_push(con, member_id, title, body, url="member.html", tag=None):
     return sent
 
 
-# ------------------------------------------------------------ 로그인(패스키)
+# ------------------------------------------------------------ 가입·로그인(회원 코드)
 
-_CH, _ch_lock = {}, threading.Lock()  # 요청 번호 → (종류, 챌린지, 회원 번호표, 만료). 서버 한 대라 메모리에 둔다
-
-
-def begin(mode):
-    import webauthn
-    from webauthn.helpers import structs as S
-    if mode not in ("signup", "login"):
-        raise Bad("잘못된 요청입니다.")
-    uid = None
-    with connect() as con:  # 저장소가 안 되면 본인 확인 창을 띄우기 전에 알린다
-        if mode == "signup" and con.execute("select count(*) from member").fetchone()[0] >= MEMBER_MAX:
-            raise Bad("지금은 새 회원을 더 받지 않아요.", 403)
-    if mode == "signup":
-        uid = secrets.token_bytes(16)
-        label = datetime.now(KST).strftime("저평가레이더 회원 (%Y.%m.%d)")
-        opt = webauthn.generate_registration_options(
-            rp_id=RP_ID, rp_name="소형주 저평가 레이더", user_id=uid, user_name=label, user_display_name=label,
-            authenticator_selection=S.AuthenticatorSelectionCriteria(
-                resident_key=S.ResidentKeyRequirement.REQUIRED, user_verification=S.UserVerificationRequirement.REQUIRED))
-    else:
-        opt = webauthn.generate_authentication_options(rp_id=RP_ID, user_verification=S.UserVerificationRequirement.REQUIRED)
-    cid, now = secrets.token_urlsafe(16), time.time()
-    with _ch_lock:
-        for k in [k for k, v in _CH.items() if v[3] < now]:
-            _CH.pop(k)
-        while len(_CH) >= 3000:
-            _CH.pop(next(iter(_CH)))
-        _CH[cid] = (mode, opt.challenge, uid, now + 600)
-    return {"cid": cid, "options": json.loads(webauthn.options_to_json(opt))}
+LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # 헷갈리는 0·O·1·I·L은 뺀다
+_SIGN, _sign_lock = {}, threading.Lock()  # 접속 주소 해시 → 가입한 시각들 (메모리에만 둔다)
 
 
-def finish(cid, cred):
-    import webauthn
-    from webauthn.helpers.exceptions import WebAuthnException
-    with _ch_lock:
-        ch = _CH.pop(str(cid), None)  # 한 번만 쓴다
-    if not ch or ch[3] < time.time():
-        raise Bad("시간이 지났어요. 한 번 더 눌러 주세요.")
-    mode, challenge, uid, _ = ch
-    if not isinstance(cred, dict) or not cred.get("id"):
-        raise Bad("잘못된 요청입니다.")
-    common = dict(credential=cred, expected_challenge=challenge, expected_rp_id=RP_ID, expected_origin=ORIGIN,
-                  require_user_verification=True)
+def clean_code(v):
+    return re.sub(r"[^0-9A-Z]", "", str(v or "").upper())
+
+
+def _login(con, mid):
+    token = secrets.token_urlsafe(32)
+    con.execute("insert into session(hash,member_id,expires) values(%s,%s,now()+make_interval(days=>%s))",
+                (_hash(token), mid, SESSION_DAYS))
+    con.execute("delete from session where expires<now()")
+    con.commit()
+    return token
+
+
+def signup(who_ip=""):
+    k, now = _hash("ip" + who_ip), time.time()
+    with _sign_lock:  # 한 곳에서 장난으로 자리를 다 채우지 못하게 한 시간에 5번까지
+        for x in [x for x, v in _SIGN.items() if v[-1] < now - 3600]:
+            _SIGN.pop(x)
+        times = [t for t in _SIGN.get(k, []) if t > now - 3600]
+        if len(times) >= 5:
+            raise Bad("잠시 뒤에 다시 시작해 주세요.", 429)
+        _SIGN[k] = times + [now]
+    code = "".join(secrets.choice(LETTERS) for _ in range(16))
     with connect() as con:
-        try:
-            if mode == "signup":
-                v = webauthn.verify_registration_response(**common)
-                mid = con.execute("insert into member(uid) values(%s) returning id", (uid,)).fetchone()[0]
-                con.execute("insert into credential(id,member_id,public_key,sign_count) values(%s,%s,%s,%s)",
-                            (v.credential_id, mid, v.credential_public_key, v.sign_count))
-            else:
-                row = con.execute("select id,member_id,public_key,sign_count from credential where id=%s",
-                                  (unb64(cred["id"]),)).fetchone()
-                if not row:
-                    raise Bad("이 패스키로 가입한 회원이 없어요. 처음이면 '새로 시작하기'를 눌러 주세요.", 404)
-                v = webauthn.verify_authentication_response(
-                    **common, credential_public_key=bytes(row[2]), credential_current_sign_count=row[3])
-                mid = row[1]
-                con.execute("update credential set sign_count=%s where id=%s", (v.new_sign_count, row[0]))
-        except Bad:
-            raise
-        except (WebAuthnException, ValueError, KeyError, TypeError) as ex:
-            print("webauthn rejected:", type(ex).__name__, ex)
-            raise Bad("본인 확인을 마치지 못했어요. 한 번 더 해 주세요.", 401)
-        token = secrets.token_urlsafe(32)
-        con.execute("insert into session(hash,member_id,expires) values(%s,%s,now()+make_interval(days=>%s))",
-                    (_hash(token), mid, SESSION_DAYS))
-        con.execute("delete from session where expires<now()")
-        con.commit()
-    return {"token": token}
+        # 가입만 하고 아무것도 담지 않은 채 일주일 넘게 안 온 빈 자리는 비운다
+        con.execute("""delete from member m where seen<now()-interval '7 days' and not exists(select 1 from watch where member_id=m.id)
+                       and not exists(select 1 from push where member_id=m.id)""")
+        if con.execute("select count(*) from member").fetchone()[0] >= MEMBER_MAX:
+            raise Bad("지금은 새 회원을 더 받지 않아요.", 403)
+        mid = con.execute("insert into member(uid) values(%s) returning id", (_hash(code),)).fetchone()[0]
+        return {"token": _login(con, mid), "code": "-".join(code[i:i + 4] for i in range(0, 16, 4))}
+
+
+def login(code):
+    code = clean_code(code)
+    if len(code) != 16:
+        raise Bad("회원 코드 16자리를 모두 넣어 주세요.")
+    with connect() as con:
+        r = con.execute("select id from member where uid=%s", (_hash(code),)).fetchone()
+        if not r:
+            raise Bad("그 코드로 가입한 회원이 없어요. 글자를 다시 확인해 주세요.", 404)
+        return {"token": _login(con, r[0])}
 
 
 def _hash(token):
@@ -565,6 +539,7 @@ def routes(limited, find, cb_status, dart, quotes):
                 if not isinstance(body, dict):
                     return answer({"error": "잘못된 요청입니다."}, 400)
             token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+            body["_ip"] = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
 
             def work():
                 if not auth:
@@ -646,8 +621,8 @@ def routes(limited, find, cb_status, dart, quotes):
     P, G = ["POST"], ["GET"]
     return [
         Route("/api/member/config", handler(config), methods=G),
-        Route("/api/member/begin", handler(lambda b: begin(b.get("mode")), 4), methods=P),
-        Route("/api/member/finish", handler(lambda b: finish(b.get("cid"), b.get("credential")), 4), methods=P),
+        Route("/api/member/signup", handler(lambda b: signup(b["_ip"]), 4), methods=P),
+        Route("/api/member/login", handler(lambda b: login(b.get("code")), 10), methods=P),
         Route("/api/member/me", handler(lambda c, m, b: me(c, m), auth=True), methods=G),
         Route("/api/member/watch", handler(watch, 2, True), methods=P),
         Route("/api/member/settings", handler(settings, 1, True), methods=P),
