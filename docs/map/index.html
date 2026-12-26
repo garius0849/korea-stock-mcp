@@ -20,6 +20,8 @@
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden;overscroll-behavior:none}
 #map{position:fixed;inset:0;background:#dfe6ea;touch-action:none}
+#kmap{position:fixed;inset:0;z-index:0;background:#dfe6ea}
+#kmap[hidden]{display:none}
 .leaflet-container{font:inherit}
 .leaflet-control-attribution{font-size:10px;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top{position:fixed;left:0;right:0;top:0;z-index:1000;padding:calc(env(safe-area-inset-top) + 8px) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:linear-gradient(var(--bg) 60%,rgba(18,38,58,0));pointer-events:none}
@@ -90,6 +92,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 </head>
 <body>
 <div id="map" role="application" aria-label="지도"></div>
+<div id="kmap" role="application" aria-label="카카오 지도" hidden></div>
 <div class="top">
   <div class="row">
     <a class="chip" id="exit" href="../home/" hidden>‹ 나가기</a>
@@ -114,13 +117,15 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-27-3';
+const BUILD = '2026-12-27-4';
 const ONSITE = /github\.io$/.test(location.hostname);
 const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
 const NOMI = 'https://nominatim.openstreetmap.org';
 const PHOTON = 'https://photon.komoot.io'; // 노미나팀이 안 될 때 쓰는 예비 검색
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const KEY = 'buildingmap.v1';
+// 카카오맵 JavaScript 키. https://garius0849.github.io 에서만 쓰이도록 카카오에 도메인을 등록해 둔 키라 공개돼도 괜찮아요.
+const KAKAO_KEY = '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -161,13 +166,19 @@ const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Wo
 map.createPane('glPane');
 map.getPane('glPane').style.zIndex = 250; // 위성사진(200) 위, 건물 모양(400) 아래
 S.base = S.base === 'sat' ? 'sat' : 'map';
+let K = null, kmap = null; // 카카오맵 (아래에서 불러와요)
 let gl = null, glOn = false, glStyle = null, glAttr = false, glWhy = '시작 전';
 const DEBUG = /[?&]debug/.test(location.search);
 const glNote = w => { glWhy = w; if (DEBUG) { hint.textContent = '바탕: ' + w; hint.classList.remove('off'); } };
 function applyBase() {
   const satOn = S.base === 'sat';
-  if (satOn) sat.addTo(map); else sat.remove();
-  if (!satOn && !glOn) osm.addTo(map); else osm.remove();
+  if (K) { // 카카오맵: 위성은 위성사진+이름표(스카이뷰)
+    sat.remove(); osm.remove();
+    kmap.setMapTypeId(satOn ? K.MapTypeId.HYBRID : K.MapTypeId.ROADMAP);
+  } else {
+    if (satOn) sat.addTo(map); else sat.remove();
+    if (!satOn && !glOn) osm.addTo(map); else osm.remove();
+  }
   if (glOn) {
     const gm = gl.getMaplibreMap();
     for (const ly of glStyle.layers) if (ly.type !== 'symbol') { try { gm.setLayoutProperty(ly.id, 'visibility', satOn ? 'none' : 'visible'); } catch (e) {} }
@@ -219,22 +230,108 @@ async function startGL() {
     gm.on('webglcontextlost', () => dropGL('그림판 꺼짐')); // 아이폰 메모리가 모자라 그림판이 꺼지면 예전 지도로
   } catch (e) { dropGL(e); }
 }
+
+// ===== 카카오맵 =====
+// 키가 있으면 카카오맵을 먼저 써요. 못 불러오면(키·도메인 문제, 인터넷) 위의 지도가 그대로 나와요.
+const zToLevel = z => Math.min(14, Math.max(1, Math.round(20 - z))); // 카카오 1단계 ≈ 확대 19
+const withTimeout = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(why)), ms))]);
+async function startKakao() {
+  if (!KAKAO_KEY || window.__noKakao) return false;
+  glNote('카카오맵 불러오는 중');
+  try {
+    if (!(window.kakao && window.kakao.maps)) await withTimeout(loadScript(`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(KAKAO_KEY)}&autoload=false`), 10000, '카카오 스크립트 시간 초과');
+    if (!(window.kakao && window.kakao.maps && window.kakao.maps.load)) throw new Error('카카오 스크립트 없음');
+    await withTimeout(new Promise(r => window.kakao.maps.load(r)), 10000, '카카오 준비 시간 초과');
+    const k = window.kakao.maps, c = map.getCenter();
+    $('kmap').hidden = false;
+    const km = new k.Map($('kmap'), { center: new k.LatLng(c.lat, c.lng), level: zToLevel(map.getZoom()) });
+    K = k; kmap = km;
+    $('map').style.visibility = 'hidden';
+    if (gl) { try { gl.remove(); } catch (e) {} gl = null; glOn = false; }
+    K.event.addListener(kmap, 'click', e => emit('click', e.latLng.getLat(), e.latLng.getLng()));
+    K.event.addListener(kmap, 'idle', () => emit('moveend'));
+    K.event.addListener(kmap, 'zoom_changed', () => emit('zoomend'));
+    K.event.addListener(kmap, 'dragstart', () => emit('movestart'));
+    map.attributionControl.remove();
+    live.forEach(o => { o.undo(); draw(o); }); // 이미 그려 둔 표시를 카카오맵으로 옮겨요
+    applyBase(); updHint();
+    glNote('카카오맵');
+    return true;
+  } catch (e) {
+    K = null; kmap = null; $('kmap').hidden = true; $('map').style.visibility = '';
+    glNote('카카오맵 못 씀 (' + (e && e.message || e) + ')');
+    return false;
+  }
+}
+
+// ===== 지도 다루기 (레플릿·카카오 둘 다) =====
+const H = { click: [], moveend: [], zoomend: [], movestart: [] };
+let lastClick = { t: 0, lat: 0, lon: 0 };
+function emit(k, ...a) {
+  if (k === 'click') { // 도형과 지도가 같은 누름을 둘 다 알려도 한 번만
+    const t = Date.now(), L0 = lastClick;
+    if (t - L0.t < 30 && Math.abs(a[0] - L0.lat) < 1e-7 && Math.abs(a[1] - L0.lon) < 1e-7) return;
+    lastClick = { t, lat: a[0], lon: a[1] };
+  }
+  H[k].forEach(f => f(...a));
+}
+map.on('click', e => { if (!K) emit('click', e.latlng.lat, e.latlng.lng); });
+map.on('moveend', () => { if (!K) emit('moveend'); });
+map.on('zoomend', () => { if (!K) emit('zoomend'); });
+map.on('movestart', () => { if (!K) emit('movestart'); });
+const live = new Set(); // 지도에 그려 둔 점·건물 모양
+function draw(o) {
+  if (K) {
+    if (o.kind === 'dot') {
+      const el = document.createElement('div'); el.innerHTML = o.html;
+      const ov = new K.CustomOverlay({ position: new K.LatLng(o.ll[0], o.ll[1]), content: el.firstChild, xAnchor: 0.5, yAnchor: 0.5, clickable: false, zIndex: 3 });
+      ov.setMap(kmap); o.undo = () => ov.setMap(null);
+    } else {
+      const pgs = o.rings.map(r => {
+        const pg = new K.Polygon({ map: kmap, path: r.map(p => new K.LatLng(p[0], p[1])), strokeWeight: 3, strokeColor: '#ffb547', strokeOpacity: 1, fillColor: '#ffb547', fillOpacity: 0.25 });
+        K.event.addListener(pg, 'click', e => emit('click', e.latLng.getLat(), e.latLng.getLng()));
+        return pg;
+      });
+      o.undo = () => pgs.forEach(pg => pg.setMap(null));
+    }
+  } else {
+    const ly = o.kind === 'dot'
+      ? L.marker(o.ll, { icon: L.divIcon({ className: '', html: o.html, iconSize: [o.size, o.size], iconAnchor: [o.size / 2, o.size / 2] }), interactive: false })
+      : L.polygon(o.rings, { color: '#ffb547', weight: 3, fillOpacity: .25 });
+    ly.addTo(map); o.undo = () => ly.remove();
+  }
+}
+function mark(o) { o.remove = () => { live.delete(o); o.undo(); }; draw(o); live.add(o); return o; }
+const V = {
+  on: (k, f) => H[k].push(f),
+  zoom: () => K ? 20 - kmap.getLevel() : map.getZoom(),
+  center: () => { if (!K) return map.getCenter(); const c = kmap.getCenter(); return { lat: c.getLat(), lng: c.getLng() }; },
+  setView(ll, z) { if (!K) return map.setView(ll, z); kmap.setLevel(zToLevel(z)); kmap.setCenter(new K.LatLng(ll[0], ll[1])); },
+  fitBounds(b, o) {
+    if (!K) return map.fitBounds(b, o);
+    kmap.setBounds(new K.LatLngBounds(new K.LatLng(b[0][0], b[0][1]), new K.LatLng(b[1][0], b[1][1])));
+    if (o && o.maxZoom && kmap.getLevel() < zToLevel(o.maxZoom)) kmap.setLevel(zToLevel(o.maxZoom));
+  },
+  dot: (ll, html, size) => mark({ kind: 'dot', ll, html, size }),
+  shape: rings => mark({ kind: 'shape', rings }),
+};
+
 let shape = null, pin = null, meDot = null, reqId = 0;
 
 const hint = $('hint');
 function updHint() {
-  const z = map.getZoom();
+  const z = V.zoom();
   hint.textContent = z < 16 ? '건물을 보려면 더 확대해 주세요' : '건물을 누르면 정보가 나와요';
   hint.classList.toggle('off', $('sheet').classList.contains('on'));
 }
-map.on('moveend', () => { const c = map.getCenter(); S.lat = +c.lat.toFixed(5); S.lon = +c.lng.toFixed(5); S.z = map.getZoom(); save(); updHint(); });
-map.on('zoomend', updHint);
+V.on('moveend', () => { const c = V.center(); S.lat = +c.lat.toFixed(5); S.lon = +c.lng.toFixed(5); S.z = V.zoom(); save(); updHint(); });
+V.on('zoomend', updHint);
 updHint();
 
 // ===== 시트 =====
 const sheet = $('sheet'), body = $('body');
 function openSheet(html) {
-  body.innerHTML = html + `<p class="ver">지도 © OpenStreetMap 기여자${glOn ? ' · OpenFreeMap' : ''}${S.base === 'sat' ? ' · 위성 © Esri' : ''} · 버전 ${BUILD}</p>`;
+  body.innerHTML = html + `<p class="ver">${K ? '지도 © Kakao · 건물 모양 © OpenStreetMap 기여자' : `지도 © OpenStreetMap 기여자${glOn ? ' · OpenFreeMap' : ''}${S.base === 'sat' ? ' · 위성 © Esri' : ''}`} · 버전 ${BUILD}</p>`;
   body.scrollTop = 0;
   sheet.classList.add('on');
   $('fab').style.bottom = 'calc(env(safe-area-inset-bottom) + 24px + ' + Math.min(sheet.offsetHeight, innerHeight * 0.62) + 'px)';
@@ -349,7 +446,7 @@ const nomi = (path, params) => getJSON(`${NOMI}/${path}?` + new URLSearchParams(
 let woke = false;
 const api = (path, params, ms = 90000) => getJSON(`${API}/api/${path}?` + new URLSearchParams(params), {}, ms).then(j => { woke = true; return j; });
 api('ping', {}).catch(() => {}); // 무료 서버를 미리 깨워 둬요
-startGL();
+startKakao().then(ok => { if (!ok) startGL(); });
 
 function apiErr(e) {
   const m = (e && e.message) || '';
@@ -361,15 +458,15 @@ function apiErr(e) {
 const wakeNote = () => woke ? '' : ' (무료 서버라 처음엔 1분쯤 걸릴 수 있어요)';
 
 // ===== 건물 누르기 =====
-map.on('click', e => tapAt(e.latlng.lat, e.latlng.lng));
+V.on('click', (lat, lon) => tapAt(lat, lon));
 async function tapAt(lat, lon, preset) {
   document.activeElement && document.activeElement.blur();
   $('res').classList.remove('on');
-  if (!preset && map.getZoom() < 16) { map.setView([lat, lon], 17); return; }
+  if (!preset && V.zoom() < 16) { V.setView([lat, lon], 17); return; }
   const my = ++reqId;
   if (shape) { shape.remove(); shape = null; }
   if (pin) pin.remove();
-  pin = L.marker([lat, lon], { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
+  pin = V.dot([lat, lon], '<div class="pin"></div>', 18);
   openSheet('<p class="load">건물을 찾는 중</p>');
   let b = null, busy = false;
   if (!(preset && preset.jibun)) { // 지번으로 찾은 곳은 위치가 동 가운데라 건물 모양을 고르지 않아요
@@ -377,7 +474,7 @@ async function tapAt(lat, lon, preset) {
   }
   if (my !== reqId) return;
   if (b) {
-    shape = L.polygon(b.rings, { color: '#ffb547', weight: 3, fillOpacity: .25 }).addTo(map);
+    shape = V.shape(b.rings);
     pin.remove(); pin = null;
   }
   let addr = null;
@@ -544,7 +641,7 @@ $('sf').onsubmit = async e => {
   }
 };
 async function photon(q) { // 예비 검색 결과를 노미나팀 모양으로 바꿔요
-  const j = await getJSON(`${PHOTON}/api/?` + new URLSearchParams({ q, limit: 8, lat: map.getCenter().lat, lon: map.getCenter().lng }), {}, 15000);
+  const j = await getJSON(`${PHOTON}/api/?` + new URLSearchParams({ q, limit: 8, lat: V.center().lat, lon: V.center().lng }), {}, 15000);
   return ((j && j.features) || []).filter(f => /^(KR|JP)$/i.test((f.properties || {}).countrycode || '')).slice(0, 6).map(f => {
     const p = f.properties || {}, [lon, lat] = f.geometry.coordinates, ex = p.extent;
     const parts = [p.name, p.street && [p.street, p.housenumber].filter(Boolean).join(' '), p.district || p.locality, p.city || p.county, p.state, p.country].filter(Boolean);
@@ -563,12 +660,12 @@ function go(x, q, jm) {
   if (isPoint) {
     const a = x.address || {};
     const pre = jm && (a.country_code || '') === 'kr' ? { sgg: sggOf(a), dong: jm[2], jibun: (jm[3] ? '산 ' : '') + jm[4], title: `${jm[2]} ${jm[3] ? '산 ' : ''}${jm[4]}` } : null;
-    map.setView([lat, lon], pre ? 16 : 18);
+    V.setView([lat, lon], pre ? 16 : 18);
     tapAt(lat, lon, pre);
   } else if (bb) {
-    map.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { maxZoom: 17 });
+    V.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { maxZoom: 17 });
     closeSheet();
-  } else map.setView([lat, lon], 16);
+  } else V.setView([lat, lon], 16);
 }
 function drawRecent() {
   $('recent').innerHTML = S.recent.map((v, i) => `<button type="button" data-i="${i}">${esc(v)}</button>`).join('');
@@ -576,7 +673,7 @@ function drawRecent() {
 }
 drawRecent();
 $('q').addEventListener('focus', () => { if ($('res').innerHTML) $('res').classList.add('on'); });
-map.on('movestart', () => $('res').classList.remove('on'));
+V.on('movestart', () => $('res').classList.remove('on'));
 
 // ===== 내 위치 =====
 $('locate').onclick = () => {
@@ -585,13 +682,13 @@ $('locate').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => {
     const ll = [p.coords.latitude, p.coords.longitude];
     if (meDot) meDot.remove();
-    meDot = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false }).addTo(map);
-    map.setView(ll, 17);
+    meDot = V.dot(ll, '<div class="me"></div>', 16);
+    V.setView(ll, 17);
   }, () => { hint.textContent = '위치를 못 가져왔어요. 설정에서 사파리 위치 허용을 확인해 주세요.'; hint.classList.remove('off'); }, { enableHighAccuracy: true, timeout: 12000 });
 };
 
 // 시험용
-window.__mapapp = { glState: () => glWhy, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
+window.__mapapp = { glState: () => glWhy, kakaoOn: () => !!K, V, startKakao, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
 }
 </script>
 </body>
