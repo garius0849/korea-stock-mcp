@@ -547,6 +547,8 @@ def _hub_items(params):
     q.update(params)
     raw = _get(HUB, q)
     txt = raw.decode("utf-8", "ignore").strip()
+    if not txt:
+        raise RuntimeError(f"건축물대장 서버가 빈 응답을 줬어요(한 번에 {q['numOfRows']}줄).")
     if not txt.startswith("{"):
         _check_error(raw)
         raise RuntimeError(f"건축물대장 응답을 읽지 못했습니다: {txt[:120]}")
@@ -566,18 +568,25 @@ def _hub_items(params):
 def _hub_all(sgg5, bj5):
     """한 법정동의 표제부 전체(도로명으로 찾을 때). 하루 동안 기억."""
     # 건축HUB는 한 번에 100줄까지만 제대로 줘요(1000줄을 달라면 빈 응답). 첫 장으로 전체 수를 알고 나머지는 5개씩 같이 받음.
-    def page(n):
-        it, total = _hub_items({"sigunguCd": sgg5, "bjdongCd": bj5, "numOfRows": 100, "pageNo": n})
-        return [{k: r.get(k) for k in _BLD_KEYS} for r in it], total
-
+    # 한 번에 받는 줄 수가 크면 빈 응답이 올 때가 있어서 100 → 30 → 10 순서로 줄여 봄
     def work():
-        rows, total = page(1)
-        last = min((total + 99) // 100, 80)
-        if last > 1:
-            with _Pool(max_workers=5) as pool:
-                for more, _ in pool.map(page, range(2, last + 1)):
-                    rows += more
-        return rows
+        last_err = None
+        for size in (100, 30, 10):
+            def page(n, size=size):
+                it, total = _hub_items({"sigunguCd": sgg5, "bjdongCd": bj5, "platGbCd": "0", "numOfRows": size, "pageNo": n})
+                return [{k: r.get(k) for k in _BLD_KEYS} for r in it], total
+            try:
+                rows, total = page(1)
+            except RuntimeError as e:
+                last_err = e
+                continue
+            last = min((total + size - 1) // size, 8000 // size)
+            if last > 1:
+                with _Pool(max_workers=4) as pool:
+                    for more, _ in pool.map(page, range(2, last + 1)):
+                        rows += more
+            return rows
+        raise last_err or RuntimeError("건축물대장 목록을 받지 못했어요.")
     return _cached(("hub", sgg5, bj5), 86400, work)
 
 
@@ -671,10 +680,15 @@ def building_info(sgg, dong="", jibun="", road="", num="", name=""):
         it, _ = _hub_items({"sigunguCd": sgg5, "bjdongCd": dongs[picks[0]], "platGbCd": pj[0], "bun": pj[1], "ji": pj[2]})
         return {"찾음": bool(it), "방법": "지번", "지역": f"{sname} {picks[0]} {jibun}", "법정동": picks[0],
                 "건물": _sort_blds(it), "동목록": sorted(dongs)}
+    scan_err = None
     if road and num:
         want = _sp(road) + _sp(num)
         for dn in picks:
-            rows = _hub_all(sgg5, dongs[dn])
+            try:
+                rows = _hub_all(sgg5, dongs[dn])
+            except RuntimeError as e:  # 동 전체 목록을 못 받으면 번지 입력으로 넘김
+                scan_err = str(e)
+                continue
             hit = [r for r in rows if re.search(re.escape(want) + r"(?!\d|-\d)", _sp(r.get("newPlatPlc")))]
             if not hit and name:
                 hit = [r for r in rows if _sp(name) and _sp(name) in _sp(r.get("bldNm"))]
@@ -683,7 +697,7 @@ def building_info(sgg, dong="", jibun="", road="", num="", name=""):
                 return {"찾음": True, "방법": "도로명", "지역": f"{sname} {dn}", "법정동": dn, "지번": jb,
                         "건물": _sort_blds(hit), "동목록": sorted(dongs)}
     return {"찾음": False, "지역": sname, "법정동": picks[0] if picks else "", "동목록": sorted(dongs),
-            "안내": "이 건물의 지번을 찾지 못했어요. 법정동을 고르고 번지를 넣어 주세요."}
+            "안내": "이 건물의 지번을 찾지 못했어요. 법정동을 고르고 번지를 넣어 주세요.", "사유": scan_err}
 
 
 def _same_dong(umd, d):
@@ -765,6 +779,26 @@ def _web(fn_name):
         try:
             if fn_name == "ping":
                 data = {"ok": True, "키": bool(os.environ.get("DATA_GO_KR_KEY", "").strip())}
+            elif fn_name == "hubtest":  # 건축HUB가 동 전체 목록을 주는지 점검(키는 안 보여 줌)
+                def probe():
+                    sgg5, sname = _sgg(q.get("sgg", ""))
+                    dongs = _dongs(sgg5, sname)
+                    pk = _pick_dongs(dongs, q.get("dong", ""))
+                    out = {"동": pk[:1], "결과": []}
+                    for size in (100, 10):
+                        for extra in ({}, {"platGbCd": "0"}):
+                            prm = {"serviceKey": _key(), "_type": "json", "numOfRows": size, "pageNo": 1,
+                                   "sigunguCd": sgg5, "bjdongCd": dongs[pk[0]] if pk else ""}
+                            prm.update(extra)
+                            try:
+                                raw = _get(HUB, prm)
+                                txt = raw.decode("utf-8", "ignore")
+                                out["결과"].append({"줄": size, "추가": extra, "길이": len(raw),
+                                                  "앞": re.sub(r"serviceKey=[^&\s\"]+", "serviceKey=***", txt[:160])})
+                            except Exception as e:
+                                out["결과"].append({"줄": size, "추가": extra, "오류": f"{type(e).__name__}: {str(e)[:120]}"})
+                    return out
+                data = await run_in_threadpool(probe)
             elif fn_name == "building":
                 data = await run_in_threadpool(building_info, q.get("sgg", ""), q.get("dong", ""), q.get("jibun", ""),
                                                q.get("road", ""), q.get("num", ""), q.get("name", ""))
@@ -780,7 +814,7 @@ def _web(fn_name):
 
 
 if hasattr(mcp, "custom_route"):
-    for _p, _f in (("/api/ping", "ping"), ("/api/building", "building"), ("/api/nearby", "nearby")):
+    for _p, _f in (("/api/ping", "ping"), ("/api/building", "building"), ("/api/nearby", "nearby"), ("/api/hubtest", "hubtest")):
         mcp.custom_route(_p, methods=["GET"])(_web(_f))
 
 

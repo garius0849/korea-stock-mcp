@@ -63,6 +63,7 @@ class FakePortal:
         self.calls = []
         self.hub_mode = hub_mode
         self.apt_denied = apt_denied
+        self.max_rows = 100
 
     def __call__(self, url, params, timeout=25):
         self.calls.append((url, dict(params)))
@@ -77,7 +78,7 @@ class FakePortal:
             if params.get("bun"):
                 rows = [r for r in rows if r["bun"] == params["bun"] and r["ji"] == params["ji"]]
             n, p = int(params["numOfRows"]), int(params["pageNo"])
-            if n > 100:  # 실제 서버처럼 100줄 넘게 달라면 빈 응답
+            if n > self.max_rows:  # 실제 서버처럼 많이 달라면 빈 응답
                 return b""
             page = rows[(p - 1) * n:p * n]
             items = {"item": page[0]} if len(page) == 1 else ({"item": page} if page else "")
@@ -135,6 +136,18 @@ class Building(Base):
         self.assertEqual(out["건물"][0]["건물명"], "건물250")
         pages = sorted(c["pageNo"] for u, c in self.fake.calls if "BldRgst" in u)
         self.assertEqual(pages, [1, 2, 3])
+
+    def test_road_scan_shrinks_page_size(self):
+        self.fake.max_rows = 10
+        out = rs.building_info("서울특별시 강남구", "역삼1동", road="테헤란로", num="152")
+        self.assertTrue(out["찾음"])
+
+    def test_road_scan_failure_falls_back_to_form(self):
+        self.fake.max_rows = 5
+        out = rs.building_info("서울특별시 강남구", "역삼1동", road="테헤란로", num="152")
+        self.assertFalse(out["찾음"])
+        self.assertIn("빈 응답", out["사유"])
+        self.assertIn("역삼동", out["동목록"])
 
     def test_road_scan_is_cached(self):
         rs.building_info("서울특별시 강남구", "역삼1동", road="테헤란로", num="152")
@@ -199,6 +212,12 @@ class Routes(Base):
         self.assertEqual(r.status_code, 400)
         self.assertIn("동", r.json()["error"])
         self.assertEqual(self.c.get("/api/ping").json()["ok"], True)
+
+    def test_hubtest_hides_key(self):
+        r = self.c.get("/api/hubtest?" + urllib.parse.urlencode({"sgg": "서울특별시 강남구", "dong": "역삼동"}))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()["결과"]), 4)
+        self.assertNotIn("test", json.dumps(r.json()["결과"]))
 
     def test_rate_limit(self):
         codes = [self.c.get("/api/ping").status_code for _ in range(45)]
