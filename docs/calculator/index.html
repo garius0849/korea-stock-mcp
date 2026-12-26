@@ -107,6 +107,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .fl{font-size:13px;color:var(--soft);font-weight:700}
 .fi{display:flex;align-items:center;background:var(--numd);border:1px solid var(--line);border-radius:12px;padding:0 10px}
 .fi:focus-within{border-color:var(--op)}
+.fi input,input,textarea{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default}
 .fi input{flex:1 1 auto;width:100%;min-height:44px;border:0;background:transparent;color:var(--ink);font:700 17px "Figtree","Apple SD Gothic Neo",system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:right;outline:none;padding:0;-webkit-user-select:text;user-select:text}
 .fi em{font-style:normal;color:var(--soft);font-size:13px;margin-left:6px;white-space:nowrap}
 .res{background:rgba(65,211,160,.07);border-color:rgba(65,211,160,.25)}
@@ -123,14 +124,14 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .pick{margin-bottom:10px}
 .prow{display:flex;gap:8px;align-items:center}
 .pq{flex:1 1 auto}
-.pq input{text-align:left}
+.pq input{text-align:left;-webkit-appearance:none;appearance:none}
 .plist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .pitem{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border:0;border-radius:12px;padding:10px 12px;background:var(--num);color:var(--ink);font:700 16px "Figtree","Apple SD Gothic Neo",system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:0 3px 0 var(--numd)}
 .pitem small{color:var(--soft);font-size:13px;white-space:nowrap}
 .pnote{margin:6px 0 0;color:var(--soft);font-size:13px}
 .pbusy{color:var(--gold)}
 .stk{margin-top:10px;padding:12px;border-radius:16px;background:rgba(255,210,77,.07);border:1px solid rgba(255,210,77,.3)}
-.sth{display:flex;align-items:baseline;gap:8px}.sth b{font-size:19px}.sth small{color:var(--soft);font-size:13px}
+.sth{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sbtn{margin-left:auto;display:flex;gap:6px}.sth b{font-size:19px}.sth small{color:var(--soft);font-size:13px}
 .stp{margin:2px 0 8px;display:flex;align-items:baseline;gap:10px}.stp b{font-size:24px;font-variant-numeric:tabular-nums}
 .stp .up{color:var(--up)}.stp .down{color:var(--down)}
 .kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -708,9 +709,13 @@ const Pick = (() => {
 // ---- 화면 ----
 let pickSeq = 0, findT = 0, sumWait = 0, sumTimer = 0;
 const P = { q: '', list: null, busy: '', err: '' };
+// 입력칸은 주식 화면을 그릴 때 한 번만 만들어요. 글자를 치는 동안 다시 그리면 키보드가 닫히고 한글 조합이 끊겨요
 function stkHtml() {
+  return `<div class="pick"><div class="prow"><span class="fi pq"><input id="sq" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="종목 이름이나 코드 6자리" value="${esc(P.q)}"></span></div><div id="pbody">${pickBody()}</div></div>`;
+}
+function pickBody() {
   const m = S.stk && S.stk.m;
-  let h = `<div class="pick"><div class="prow"><span class="fi pq"><input id="sq" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="종목 이름이나 코드 6자리" value="${esc(P.q)}"></span>${m ? '<button class="chipb sm" data-sa="reload">새로</button><button class="chipb sm" data-sa="unpick">빼기</button>' : ''}</div>`;
+  let h = '';
   if (P.list) h += `<div class="plist">${P.list.length ? P.list.map(r => `<button class="pitem" data-code="${esc(r.code)}" data-name="${esc(r.name)}"><b>${esc(r.name)}</b><small>${esc(r.code)}${r.market ? ' · ' + (r.market === 'KOSPI' ? '코스피' : r.market === 'KOSDAQ' ? '코스닥' : esc(r.market)) : ''}</small></button>`).join('') : '<p class="pnote">찾는 종목이 없어요. 이름을 조금 다르게 넣거나 종목코드 6자리를 넣어 보세요.</p>'}</div>`;
   if (P.busy) h += `<p class="pnote pbusy" id="pbusy">${esc(P.busy)}</p>`;
   if (P.err) h += `<p class="rerr">${esc(P.err)}</p>`;
@@ -718,7 +723,7 @@ function stkHtml() {
     const f2 = v => v == null ? '–' : v.toFixed(2) + '배', f1 = v => v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
     const wn = v => v == null ? '–' : won(v);
     const chg = m.chg == null ? '' : `<span class="${m.chg > 0 ? 'up' : m.chg < 0 ? 'down' : ''}">${m.chg > 0 ? '▲' : m.chg < 0 ? '▼' : ''} ${Math.abs(m.chg).toFixed(2)}%</span>`;
-    h += `<div class="stk"><div class="sth"><b>${esc(m.name)}</b><small>${esc(m.code)} · ${esc(m.market)}</small></div>
+    h += `<div class="stk"><div class="sth"><b>${esc(m.name)}</b><small>${esc(m.code)} · ${esc(m.market)}</small><span class="sbtn"><button class="chipb sm" data-sa="reload">새로</button><button class="chipb sm" data-sa="unpick">빼기</button></span></div>
       <p class="stp"><b>${wn(m.price)}</b>${chg}</p>
       <div class="kp">${[['PER', m.per == null ? (m.ni != null && m.ni <= 0 ? '적자' : '–') : f2(m.per)], ['PBR', m.pbr == null ? (m.eq != null && m.eq <= 0 ? '자본잠식' : '–') : f2(m.pbr)], ['ROE', f1(m.roe)], ['영업ROE', f1(m.oroe)], ['EPS', wn(m.eps)], ['BPS', wn(m.bps)], ['시가총액', m.cap == null ? '–' : m.cap.toLocaleString('en-US') + '억'], ['부채비율', f1(m.debt)]].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>
       ${m.cbLoaded && m.sharesExact ? `<div class="kp kp2">${[['발행주식 총수', ju(m.shares)], ['CB가 모두 전환되면 생길 주식', ju(m.cbShares || 0)], ['전환 뒤 총 주식 수', ju(m.shares + (m.cbShares || 0))], ['늘어나는 비율', m.cbShares ? '+' + (m.cbShares / m.shares * 100).toFixed(2) + '%' : '0%']].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>` : ''}
@@ -726,9 +731,9 @@ function stkHtml() {
       ${m.cbLoaded ? (m.cbErr ? `<p class="pnote">${m.cbErr}</p>` : m.cbs.length ? `<p class="pnote">CB 계산에 넣을 회차</p><div class="cbs"><button class="tchip sm${S.stk.cb === 'all' ? ' on' : ''}" data-cb="all">전체 ${m.cbs.length}개 회차</button>${m.cbs.map(c => `<button class="tchip sm${String(S.stk.cb) === String(c.no) ? ' on' : ''}" data-cb="${esc(String(c.no))}">${esc(String(c.no))}회차 ${(c.remain / 1e8).toFixed(1)}억</button>`).join('')}</div>` : '<p class="pnote">남은 CB가 없어요.</p>') : '<p class="pnote pbusy">발행주식 총수·CB 불러오는 중… (1분쯤 걸릴 수 있어요)</p>'}
       <p class="pnote">불러온 값은 아래 칸에 들어가요. 칸에서 고쳐 써도 돼요.</p></div>`;
   }
-  return h + '</div>';
+  return h;
 }
-function drawPick() { const el = $('pickbox'); if (el) el.innerHTML = stkHtml(); }
+function drawPick() { const el = $('pbody'); if (el) el.innerHTML = pickBody(); }
 function applyFills(m) {
   const f = Pick.fills(m, S.stk.cb || 'all');
   for (const [tool, vals] of Object.entries(f)) S.sv[tool] = Object.assign(S.sv[tool] || {}, vals);
@@ -746,6 +751,7 @@ function findStocks(q) {
 function loadStock(code, name) {
   const my = ++pickSeq;
   P.list = null; P.err = ''; P.q = name && !/^종목코드/.test(name) ? name : code;
+  const sq = $('sq'); if (sq) { sq.value = P.q; sq.blur(); }
   sumWait = 0; clearInterval(sumTimer);
   const msg = () => '불러오는 중… ' + (sumWait < 5 ? '' : sumWait + '초 (무료 서버라 처음엔 1분쯤 걸릴 수 있어요)');
   P.busy = msg(); drawPick();
@@ -774,12 +780,16 @@ function pickInput(e) {
   if (e.target.id !== 'sq') return false;
   P.q = e.target.value; clearTimeout(findT);
   const q = P.q.trim();
-  if (!q) { P.list = null; drawPickKeep(); return true; }
-  findT = setTimeout(() => findStocks(q), 350);
+  if (!q) { ++pickSeq; P.list = null; P.busy = ''; P.err = ''; drawPick(); return true; }
+  // 한글을 조합하는 중이어도 기다렸다가 찾아요 (입력칸은 건드리지 않아요)
+  findT = setTimeout(() => { const v = ($('sq') || {}).value; if (v != null && v.trim()) findStocks(v.trim()); }, 400);
   return true;
 }
-// 입력 중에는 입력칸을 다시 그리지 않아요 (글자가 끊기지 않게)
-function drawPickKeep() { const el = $('pickbox'); if (!el) return; const inp = $('sq'); const pos = inp ? inp.selectionStart : null; el.innerHTML = stkHtml(); const n2 = $('sq'); if (n2 && pos != null) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (x) {} } }
+function pickKey(e) { // 키보드의 검색 버튼
+  if (e.target.id !== 'sq' || e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault(); clearTimeout(findT);
+  const q = e.target.value.trim(); if (q) findStocks(q);
+}
 function pickClick(e) {
   const it = e.target.closest('[data-code]'), cb = e.target.closest('[data-cb]'), sa = e.target.closest('[data-sa]');
   if (it) { loadStock(it.dataset.code, it.dataset.name); return true; }
@@ -789,7 +799,7 @@ function pickClick(e) {
   return false;
 }
 // ===== 화면 =====
-const BUILD = '2026-12-26-3';
+const BUILD = '2026-12-26-4';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요 (처음 열 때, 다시 돌아올 때 모두)
 function checkVersion() {
@@ -1177,6 +1187,8 @@ if (S.view === 'stock') drawStock();
 $('stock').addEventListener('input', stockInput);
 $('stock').addEventListener('focusout', stockBlur);
 $('stock').addEventListener('click', stockClick);
+$('stock').addEventListener('keydown', pickKey);
+$('stock').addEventListener('compositionend', e => { if (e.target.id === 'sq') pickInput(e); });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-k]');
   if (!b || b.closest('#sheet')) return;
