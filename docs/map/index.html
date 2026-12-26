@@ -42,6 +42,9 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 "Apple SD Gothic Neo",
 .recent button{flex:0 0 auto;border:0;border-radius:999px;padding:6px 12px;background:rgba(23,47,71,.92);color:var(--ink);font:700 13px system-ui,sans-serif;cursor:pointer}
 .fab{position:fixed;right:max(12px,env(safe-area-inset-right));z-index:900;display:flex;flex-direction:column;gap:8px;bottom:calc(env(safe-area-inset-bottom) + 24px);transition:bottom .2s}
 .fab button{width:48px;height:48px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);font:800 20px system-ui;box-shadow:0 3px 10px rgba(0,0,0,.4);cursor:pointer}
+.fab button.base{font:800 13px system-ui,sans-serif;letter-spacing:-.3px}
+.fab button.base[aria-pressed="true"]{background:var(--acc);color:#2a1a00}
+.leaflet-gl-layer,.leaflet-gl-layer canvas{pointer-events:none}
 .hint{position:fixed;left:50%;transform:translateX(-50%);z-index:900;bottom:calc(env(safe-area-inset-bottom) + 28px);background:rgba(18,38,58,.92);color:var(--ink);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;transition:opacity .2s;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
 .hint.off{opacity:0}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:1100;max-width:640px;margin:0 auto;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.45);transform:translateY(110%);transition:transform .22s ease;max-height:62vh;display:flex;flex-direction:column}
@@ -99,6 +102,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
   <div class="recent" id="recent"></div>
 </div>
 <div class="fab" id="fab">
+  <button type="button" class="base" id="base" aria-pressed="false" aria-label="위성사진으로 보기">위성</button>
   <button type="button" id="locate" aria-label="내 위치로">◎</button>
 </div>
 <div class="hint" id="hint">건물을 누르면 정보가 나와요</div>
@@ -110,7 +114,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-27-2';
+const BUILD = '2026-12-27-3';
 const ONSITE = /github\.io$/.test(location.hostname);
 const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
 const NOMI = 'https://nominatim.openstreetmap.org';
@@ -141,10 +145,75 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 
 // ===== 지도 =====
 const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 19 }).setView([S.lat, S.lon], S.z);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(map);
 map.attributionControl.setPrefix(false);
+
+// ===== 바탕 지도: 지도(깔끔한 지도) / 위성 =====
+// 깔끔한 지도는 OpenFreeMap(키 없음)을 MapLibre로 그려요. 못 그리면 예전 OSM 지도가 그대로 나와요.
+// 위성은 Esri 위성사진(키 없음) 위에 한글 이름표만 얹어요.
+const OFM_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const ATTR_OFM = '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+});
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, maxNativeZoom: 18, attribution: '위성사진 © Esri, Maxar, Earthstar Geographics, GIS User Community'
+});
+map.createPane('glPane');
+map.getPane('glPane').style.zIndex = 250; // 위성사진(200) 위, 건물 모양(400) 아래
+S.base = S.base === 'sat' ? 'sat' : 'map';
+let gl = null, glOn = false, glStyle = null, glAttr = false;
+function applyBase() {
+  const satOn = S.base === 'sat';
+  if (satOn) sat.addTo(map); else sat.remove();
+  if (!satOn && !glOn) osm.addTo(map); else osm.remove();
+  if (glOn) {
+    const gm = gl.getMaplibreMap();
+    for (const ly of glStyle.layers) if (ly.type !== 'symbol') { try { gm.setLayoutProperty(ly.id, 'visibility', satOn ? 'none' : 'visible'); } catch (e) {} }
+  }
+  if (glOn !== glAttr) { glOn ? map.attributionControl.addAttribution(ATTR_OFM) : map.attributionControl.removeAttribution(ATTR_OFM); glAttr = glOn; }
+  const b = $('base');
+  b.textContent = satOn ? '지도' : '위성';
+  b.setAttribute('aria-pressed', String(satOn));
+  b.setAttribute('aria-label', satOn ? '일반 지도로 보기' : '위성사진으로 보기');
+}
+$('base').onclick = () => { S.base = S.base === 'sat' ? 'map' : 'sat'; save(); applyBase(); };
+applyBase();
+
+function koLabels(style) { // 이름표를 "Gangnam-gu 강남구" 대신 "강남구"로
+  for (const ly of style.layers || []) {
+    const t = ly.layout && ly.layout['text-field'];
+    if (t && JSON.stringify(t).includes('name')) ly.layout['text-field'] = ['coalesce', ['get', 'name:ko'], ['get', 'name:nonlatin'], ['get', 'name']];
+  }
+  return style;
+}
+function hasWebGL() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+}
+function dropGL() {
+  if (gl) { try { gl.remove(); } catch (e) {} }
+  gl = null; glOn = false; applyBase();
+}
+async function startGL() {
+  if (!hasWebGL()) return;
+  try {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'maplibre-gl.css?v=5.24.2'; document.head.appendChild(css);
+    const [style] = await Promise.all([
+      getJSON(OFM_STYLE, {}, 15000),
+      loadScript('maplibre-gl.js?v=5.24.2').then(() => loadScript('leaflet-maplibre-gl.js?v=0.1.4')),
+    ]);
+    if (!window.maplibregl || !L.maplibreGL) return;
+    glStyle = koLabels(style);
+    gl = L.maplibreGL({ style: glStyle, pane: 'glPane', interactive: false, attributionControl: false,
+      localIdeographFontFamily: '"Apple SD Gothic Neo","Noto Sans KR",sans-serif' }).addTo(map);
+    const gm = gl.getMaplibreMap();
+    const late = setTimeout(() => { if (!glOn) dropGL(); }, 15000); // 15초 안에 못 그리면 예전 지도로
+    gm.once('load', () => { clearTimeout(late); if (gl) { glOn = true; applyBase(); } });
+    gm.on('webglcontextlost', dropGL); // 아이폰 메모리가 모자라 그림판이 꺼지면 예전 지도로
+  } catch (e) { dropGL(); }
+}
 let shape = null, pin = null, meDot = null, reqId = 0;
 
 const hint = $('hint');
@@ -160,7 +229,7 @@ updHint();
 // ===== 시트 =====
 const sheet = $('sheet'), body = $('body');
 function openSheet(html) {
-  body.innerHTML = html + `<p class="ver">지도 © OpenStreetMap 기여자 · 버전 ${BUILD}</p>`;
+  body.innerHTML = html + `<p class="ver">지도 © OpenStreetMap 기여자${glOn ? ' · OpenFreeMap' : ''}${S.base === 'sat' ? ' · 위성 © Esri' : ''} · 버전 ${BUILD}</p>`;
   body.scrollTop = 0;
   sheet.classList.add('on');
   $('fab').style.bottom = 'calc(env(safe-area-inset-bottom) + 24px + ' + Math.min(sheet.offsetHeight, innerHeight * 0.62) + 'px)';
@@ -275,6 +344,7 @@ const nomi = (path, params) => getJSON(`${NOMI}/${path}?` + new URLSearchParams(
 let woke = false;
 const api = (path, params, ms = 90000) => getJSON(`${API}/api/${path}?` + new URLSearchParams(params), {}, ms).then(j => { woke = true; return j; });
 api('ping', {}).catch(() => {}); // 무료 서버를 미리 깨워 둬요
+startGL();
 
 function apiErr(e) {
   const m = (e && e.message) || '';
@@ -516,7 +586,7 @@ $('locate').onclick = () => {
 };
 
 // 시험용
-window.__mapapp = { toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
+window.__mapapp = { koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
 }
 </script>
 </body>
