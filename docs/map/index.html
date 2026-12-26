@@ -117,7 +117,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-27-5';
+const BUILD = '2026-12-27-6';
 const ONSITE = /github\.io$/.test(location.hostname);
 const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
 const NOMI = 'https://nominatim.openstreetmap.org';
@@ -495,10 +495,18 @@ async function tapAt(lat, lon, preset) {
   openSheet('<p class="load">건물을 찾는 중</p>');
   let b = null, busy = false, all = null;
   const kk = preset ? Promise.resolve(null) : kakaoAddr(lat, lon); // 카카오맵이면 누른 자리의 지번을 같이 물어봐요
-  if (!(preset && preset.jibun)) { // 지번으로 찾은 곳은 위치가 동 가운데라 건물 모양을 고르지 않아요
-    try { all = toBuildings(await overpass(lat, lon)); } catch (e) { all = null; busy = true; }
-  }
+  const shapes = preset && preset.jibun ? Promise.resolve(null) // 지번으로 찾은 곳은 위치가 동 가운데라 건물 모양을 고르지 않아요
+    : overpass(lat, lon).then(toBuildings).catch(() => { busy = true; return null; });
   const ka = await kk;
+  // 카카오 주소가 있으면 건물 모양 서버를 오래 기다리지 않아요. 늦게 오면 모양만 나중에 그려요.
+  all = ka ? await Promise.race([shapes, new Promise(r => setTimeout(() => r(undefined), 3500))]) : await shapes;
+  if (ka && all === undefined) {
+    all = null;
+    shapes.then(list => {
+      const lb = list && pickBuilding(list, [lat, lon], true);
+      if (lb && my === reqId && !shape) { shape = V.shape(lb.rings); if (pin) { pin.remove(); pin = null; } }
+    });
+  }
   // 카카오 주소가 있으면 누른 자리 안의 건물 모양만 써요. 옆 건물(길 건너 학교 등)을 대신 고르면 정보가 어긋나서요.
   if (all) b = pickBuilding(all, [lat, lon], !!ka);
   if (my !== reqId) return;
@@ -544,10 +552,10 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
   let html = `<h2>${esc(name)}</h2>
     <p class="sub">${b && typeName(tags.building) ? `<span class="badge">${esc(typeName(tags.building))}</span>` : ''}${esc(roadAddr || (place && place.display_name) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`)}${jibun ? ` · ${esc(dong)} ${esc(jibun)}` : ''}</p>`;
   if (preset && preset.jibun) html += `<p class="muted">지번으로 찾았어요. 지도 위치는 그 동의 가운데예요.</p>`;
-  else if (ka) html += `<p class="muted">누른 자리의 카카오 주소 <b>${esc(ka.jibunAddr)}</b>로 찾았어요.${b ? '' : ' 건물 모양은 못 받았어요.'}</p>`;
+  else if (ka) html += `<p class="muted">누른 자리의 카카오 주소 <b>${esc(ka.jibunAddr)}</b>로 찾았어요.</p>`;
   else if (!b && busy && !ka) html += `<p class="muted">건물 모양 자료 서버가 지금 바빠요.${addrOnly ? ' 주소로 찾은 정보만 보여 줘요.' : ' 잠시 뒤 건물을 다시 눌러 주세요.'}</p>`;
   else if (!b && !addrOnly && !ka) html += `<p class="muted">누른 자리에서 건물 모양을 찾지 못했어요. 건물 한가운데를 다시 눌러 보세요.</p>`;
-  if (rows.length) html += `<div class="sec"><h3>지도 정보</h3><dl class="grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
+  if (rows.length && !ka) html += `<div class="sec"><h3>지도 정보</h3><dl class="grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
   if (cc === 'kr' || (!cc && (preset || ka))) {
     html += `<div class="sec" id="reg"><h3>건축물대장</h3><p class="load">건축물대장을 불러오는 중${wakeNote()}</p></div>
       <div class="sec" id="near"><h3>이 동네 실거래가</h3><p class="muted">${esc(dong || '이 동네')}의 최근 3개월 아파트·오피스텔·빌라·주택·상가 거래예요.</p><div class="btns"><button class="chip acc" type="button" id="nearBtn">실거래가 보기</button></div></div>`;
