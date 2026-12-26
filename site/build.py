@@ -53,7 +53,7 @@ def f1(n): return f"{n:,.1f}"
 def f2(n): return f"{n:,.2f}"
 def mk(m): return "코스피" if m == "KOSPI" else "코스닥"
 
-FONT = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">'
+FONT = '<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">'
 
 def head(title, desc, path, depth=0):
     pre = "../" * depth
@@ -76,7 +76,7 @@ def head(title, desc, path, depth=0):
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{BASE}{path}">
 <meta property="og:site_name" content="{E(SITE)}">
-<meta name="theme-color" content="#eef2e8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111813" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141716" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="{BASE}manifest.webmanifest">
 <link rel="apple-touch-icon" href="{BASE}apple-touch-icon.png">
@@ -85,7 +85,7 @@ def head(title, desc, path, depth=0):
 <meta name="apple-mobile-web-app-title" content="저평가레이더">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 {ver}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f3d2c'/%3E%3Cpath d='M3 6h10M3 9.5h10M3 13h6' stroke='%23eef2e8' stroke-width='1.4'/%3E%3Cpath d='M5.5 2.5v11' stroke='%23c0321e' stroke-width='1.2'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.6' fill='%23fff' stroke='%2300805a' stroke-width='2.4'/%3E%3Ccircle cx='8' cy='8' r='2.7' fill='%2300805a'/%3E%3C/svg%3E">
 {FONT}
 <meta name="site-build" content="{BUILD}">
 <link rel="stylesheet" href="{pre}assets/style.css?v={BUILD}">
@@ -300,7 +300,7 @@ def home():
 <section class="hero"><div class="wrap grid">
 <div>
 {stamp([("기준일", f"{_y}. {_m}. {_d}."), ("실적", E(FISCAL))])}
-<h1>영업이익 {math.ceil(max(x["por"] for x in S))}년치도 안 되는 값에 거래되는 시총 500억 미만 {len(S)}곳</h1>
+<h1>영업이익 {math.ceil(max(x["por"] for x in S))}년치도 안&nbsp;되는 값에 거래되는 시총 500억 미만 {len(S)}곳</h1>
 <p class="lead">시가총액 500억 원 미만인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤습니다.</p>
 <div class="figs">
 <div><b class="num">{f2(med_por)}배</b><span>POR 중앙값(시가총액 ÷ 영업이익)</span></div>
@@ -470,7 +470,7 @@ def stock(i, s):
 
 <section class="band alt"><div class="wrap">
 <h2>30곳 사이에서 어디쯤인가</h2>
-<p class="lead">흐린 점이 순위에 오른 30개 종목, 노란 점이 {E(s["name"])}입니다.</p>
+<p class="lead">흐린 점이 순위에 오른 30개 종목, 초록 점이 {E(s["name"])}입니다.</p>
 <div class="strips">
 {strip("POR", "por", s, f2, "배")}
 {strip("PBR", "pbr", s, f2, "배")}
@@ -792,7 +792,7 @@ shutil.copy(os.path.join(HERE, "app.js"), f"{OUT}/assets/app.js")
 for _ic in ("apple-touch-icon.png", "icon-192.png", "icon-512.png"):
     shutil.copy(os.path.join(HERE, "icons", _ic), f"{OUT}/{_ic}")
 json.dump({"name": SITE, "short_name": "저평가레이더", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone",
-           "background_color": "#eef2e8", "theme_color": "#eef2e8",
+           "background_color": "#ffffff", "theme_color": "#ffffff",
            "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
                      {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
                      {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]},
