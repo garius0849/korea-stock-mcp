@@ -84,6 +84,12 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 .kind:first-child{margin-top:0}
 .kind h4{margin:0 0 2px;font-size:15px}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.qpin{position:relative;width:30px;height:36px;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));-webkit-tap-highlight-color:transparent}
+.qpin::before{content:"";position:absolute;left:2px;top:1px;width:26px;height:26px;box-sizing:border-box;border-radius:50% 50% 50% 0;background:#e8455a;border:2px solid #fff;transform:rotate(-45deg)}
+.qpin span{position:absolute;left:0;top:5px;width:30px;text-align:center;color:#fff;font:800 13px/18px system-ui,sans-serif}
+.qpin.on::before{background:var(--acc)}
+.qpin.on span{color:#2a1a00}
+.qpin.on{z-index:2;transform:scale(1.15);transform-origin:50% 100%}
 .pnum{min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#e8455a;color:#fff;border:2px solid #fff;font:800 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
 .pnum.on{background:var(--acc);color:#2a1a00;transform:scale(1.2)}
 .qhead{padding:10px 16px 4px;color:var(--soft);font-size:13px;font-weight:700}
@@ -122,7 +128,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-27-7';
+const BUILD = '2026-12-27-8';
 const ONSITE = /github\.io$/.test(location.hostname);
 const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
 const NOMI = 'https://nominatim.openstreetmap.org';
@@ -287,6 +293,20 @@ map.on('zoomend', () => { if (!K) emit('zoomend'); });
 map.on('movestart', () => { if (!K) emit('movestart'); });
 const live = new Set(); // 지도에 그려 둔 점·건물 모양
 function draw(o) {
+  if (o.kind === 'pin') { // 번호 핀: 누르면 그 곳 정보
+    const html = `<div class="qpin${o.on ? ' on' : ''}" role="button" aria-label="${esc(o.title || o.label)}"><span>${esc(o.label)}</span></div>`;
+    if (K) {
+      const box = document.createElement('div'); box.innerHTML = html; const el = box.firstChild;
+      el.addEventListener('click', e => { e.stopPropagation(); o.onTap && o.onTap(); });
+      const ov = new K.CustomOverlay({ position: new K.LatLng(o.ll[0], o.ll[1]), content: el, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: o.on ? 6 : 4 });
+      ov.setMap(kmap); o.undo = () => ov.setMap(null);
+    } else {
+      const m = L.marker(o.ll, { icon: L.divIcon({ className: '', html, iconSize: [30, 36], iconAnchor: [15, 36] }), interactive: true, zIndexOffset: o.on ? 1000 : 500 });
+      m.on('click', e => { L.DomEvent.stop(e); o.onTap && o.onTap(); });
+      m.addTo(map); o.undo = () => m.remove();
+    }
+    return;
+  }
   if (K) {
     if (o.kind === 'dot') {
       const el = document.createElement('div'); el.innerHTML = o.html;
@@ -319,6 +339,7 @@ const V = {
     if (o && o.maxZoom && kmap.getLevel() < zToLevel(o.maxZoom)) kmap.setLevel(zToLevel(o.maxZoom));
   },
   dot: (ll, html, size) => mark({ kind: 'dot', ll, html, size }),
+  pin: (ll, label, onTap, on, title) => mark({ kind: 'pin', ll, label: String(label), onTap, on: !!on, title }),
   shape: rings => mark({ kind: 'shape', rings }),
 };
 
@@ -667,7 +688,7 @@ const JADDR = /^(.*?)([가-힣0-9]+(?:동|리|가))\s+(산\s*)?(\d{1,4}(?:-\d{1,
 $('sf').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim();
-  if (!q) return;
+  if (!q) { clearMarks(); $('res').classList.remove('on'); return; } // 빈칸으로 찾기를 누르면 핀을 지워요
   $('q').blur();
   const box = $('res');
   box.innerHTML = '<p class="load" style="padding:12px 16px;margin:0">찾는 중</p>';
@@ -683,16 +704,22 @@ $('sf').onsubmit = async e => {
   try {
     let r = await kakaoSearch(q); // 카카오맵이면 카카오 검색 먼저 (아파트·상호도 찾아요)
     if (r && r.length) {
-      box.innerHTML = r.map((x, i) => `<button type="button" role="option" data-i="${i}">${esc(x.name)}<small>${esc(x.display_name)}</small></button>`).join('');
-      box.querySelectorAll('button').forEach(b => b.onclick = () => go(r[+b.dataset.i], q, null));
+      box.innerHTML = r.map((x, i) => `<button type="button" role="option" data-i="${i}"><span class="n">${i + 1}</span>${esc(x.name)}<small>${esc(x.display_name)}</small></button>`).join('');
+      const pick = i => { dropPins(r.map(x => ({ lat: x.lat, lon: x.lon, title: x.name })), pick, i); go(r[i], q, null); };
+      box.querySelectorAll('button').forEach(b => b.onclick = () => pick(+b.dataset.i));
+      dropPins(r.map(x => ({ lat: x.lat, lon: x.lon, title: x.name })), pick);
+      if (r.length === 1) pick(0); // 하나만 나오면 바로 그 곳으로
       return;
     }
     try { r = await nomi('search', { q, countrycodes: 'kr,jp', limit: 6 }); }
     catch (e1) { r = await photon(q); }
     if ((!r || !r.length) && jm) r = await nomi('search', { q: (jm[1] + ' ' + jm[2]).trim(), countrycodes: 'kr', limit: 6 });
     if (!r || !r.length) { box.innerHTML = '<p class="muted" style="padding:12px 16px;margin:0">찾지 못했어요. "강남구 역삼동"처럼 써 보세요.</p>'; return; }
-    box.innerHTML = r.map((x, i) => `<button type="button" role="option" data-i="${i}">${esc(x.name || x.display_name.split(',')[0])}<small>${esc(x.display_name)}</small></button>`).join('');
-    box.querySelectorAll('button').forEach(b => b.onclick = () => go(r[+b.dataset.i], q, jm));
+    box.innerHTML = r.map((x, i) => `<button type="button" role="option" data-i="${i}"><span class="n">${i + 1}</span>${esc(x.name || x.display_name.split(',')[0])}<small>${esc(x.display_name)}</small></button>`).join('');
+    const pts = r.map(x => ({ lat: +x.lat, lon: +x.lon, title: x.name || x.display_name.split(',')[0] }));
+    const pick = i => { dropPins(pts, pick, i); go(r[i], q, jm); };
+    box.querySelectorAll('button').forEach(b => b.onclick = () => pick(+b.dataset.i));
+    dropPins(pts, pick);
   } catch (err) {
     box.innerHTML = '<p class="err" style="padding:12px 16px;margin:0">지도 검색 서버에 닿지 못했어요. 잠시 뒤 다시 해 주세요.</p>';
   }
@@ -715,6 +742,15 @@ function parseAsk(q) { // → {place, what} 또는 null
 }
 const qMarks = [];
 function clearMarks() { while (qMarks.length) qMarks.pop().remove(); }
+// 찾은 곳마다 번호 핀을 꽂고, 핀이 다 보이게 지도를 맞춰요
+function dropPins(items, onTap, sel, extra) { // items: [{lat, lon, title}]
+  clearMarks();
+  items.forEach((x, i) => qMarks.push(V.pin([x.lat, x.lon], i + 1, () => onTap(i), i === sel, x.title)));
+  if (sel != null) return;
+  const pts = items.map(x => [x.lat, x.lon]).concat(extra ? [extra] : []);
+  if (pts.length === 1) V.setView(pts[0], 16);
+  else if (pts.length) V.fitBounds([[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]], { maxZoom: 17 });
+}
 function kplaces(fn) {
   return withTimeout(new Promise(ok => { try { fn(ok); } catch (e) { ok([]); } }), 8000, '카카오 검색 시간 초과').catch(() => []);
 }
@@ -748,17 +784,13 @@ function showAsk(r, box) {
   }
   box.innerHTML = `<p class="qhead">${esc(r.placeName)} 근처 ${esc(r.label)} ${r.list.length}곳 · 가까운 순</p>` +
     r.list.map((x, i) => `<button type="button" role="option" data-i="${i}"><span class="d">${esc(fmtDist(x.distance))}</span><span class="n">${i + 1}</span>${esc(x.place_name)}<small>${esc((x.category_name || '').split('>').pop().trim())} · ${esc(x.road_address_name || x.address_name)}</small></button>`).join('');
-  r.list.forEach((x, i) => qMarks.push(V.dot([+x.y, +x.x], `<div class="pnum">${i + 1}</div>`, 26)));
-  const lats = r.list.map(x => +x.y).concat(r.center.lat), lons = r.list.map(x => +x.x).concat(r.center.lng);
-  V.fitBounds([[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]], { maxZoom: 17 });
+  dropPins(r.list.map(x => ({ lat: +x.y, lon: +x.x, title: x.place_name })), i => placeSheet(r, i), null, [r.center.lat, r.center.lng]);
   box.querySelectorAll('button').forEach(b => b.onclick = () => placeSheet(r, +b.dataset.i));
 }
 function placeSheet(r, i) {
   const x = r.list[i];
   $('res').classList.remove('on');
-  qMarks.forEach((m, j) => { m.remove(); });
-  qMarks.length = 0;
-  r.list.forEach((y, j) => qMarks.push(V.dot([+y.y, +y.x], `<div class="pnum${j === i ? ' on' : ''}">${j + 1}</div>`, 26)));
+  dropPins(r.list.map(y => ({ lat: +y.y, lon: +y.x, title: y.place_name })), j => placeSheet(r, j), i);
   V.setView([+x.y, +x.x], 17);
   if (shape) { shape.remove(); shape = null; }
   if (pin) { pin.remove(); pin = null; }
