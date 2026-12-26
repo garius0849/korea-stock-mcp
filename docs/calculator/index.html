@@ -120,6 +120,26 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .rnote{margin:0;color:var(--soft)}
 .rerr{margin:0 0 6px;color:var(--bad);font-weight:700}
 .res .sh{margin-top:12px}
+.pick{margin-bottom:10px}
+.prow{display:flex;gap:8px;align-items:center}
+.pq{flex:1 1 auto}
+.pq input{text-align:left}
+.plist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.pitem{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border:0;border-radius:12px;padding:10px 12px;background:var(--num);color:var(--ink);font:700 16px "Figtree","Apple SD Gothic Neo",system-ui,sans-serif;text-align:left;cursor:pointer;box-shadow:0 3px 0 var(--numd)}
+.pitem small{color:var(--soft);font-size:13px;white-space:nowrap}
+.pnote{margin:6px 0 0;color:var(--soft);font-size:13px}
+.pbusy{color:var(--gold)}
+.stk{margin-top:10px;padding:12px;border-radius:16px;background:rgba(255,210,77,.07);border:1px solid rgba(255,210,77,.3)}
+.sth{display:flex;align-items:baseline;gap:8px}.sth b{font-size:19px}.sth small{color:var(--soft);font-size:13px}
+.stp{margin:2px 0 8px;display:flex;align-items:baseline;gap:10px}.stp b{font-size:24px;font-variant-numeric:tabular-nums}
+.stp .up{color:var(--up)}.stp .down{color:var(--down)}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.kp div{background:rgba(0,0,0,.18);border-radius:10px;padding:6px 8px}
+.kp span{display:block;color:var(--soft);font-size:11px}
+.kp b{display:block;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px}
+.cbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tchip.sm{min-height:34px;font-size:13px;padding:0 12px}
 @media (orientation:landscape) and (max-height:600px){
   #app{max-width:none;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .bar{min-height:32px}.bar h1{font-size:18px}.chipb{min-height:30px;font-size:13px}
@@ -619,8 +639,157 @@ const TOOLS = [
     },
   },
 ];
+// ===== 종목 불러오기: 종목 리뷰와 같은 서버(Render)에서 가져와 주식 계산 칸을 채워요 =====
+const API = 'https://korea-stock-web-api.onrender.com';
+const Pick = (() => {
+  // 서버 한 번 부르기 (무료 서버가 잠에서 깨는 동안 끊기면 8초 뒤 다시, 최대 6번)
+  function get(path, tries = 0) {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const kill = setTimeout(() => ctl && ctl.abort(), 150000);
+    return fetch(API + path, ctl ? { signal: ctl.signal } : {}).then(r => r.json().catch(() => ({ error: '응답을 읽지 못했어요 (' + r.status + ')' })).then(d => {
+      if (!r.ok || (d && d.error)) { const e = new Error((d && d.error) || ('오류 ' + r.status)); e.status = r.status; throw e; }
+      return d;
+    }), e => { const x = new Error(e && e.name === 'AbortError' ? '서버 응답이 너무 늦어요. 잠시 뒤 다시 해 주세요.' : '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); x.net = true; throw x; })
+      .finally(() => clearTimeout(kill))
+      .catch(e => {
+        if (tries < 6 && (e.net || e.status === 502 || e.status === 503 || e.status === 504)) return new Promise(ok => setTimeout(ok, 8000)).then(() => get(path, tries + 1));
+        throw e;
+      });
+  }
+  const n = v => (v == null || v === '' || typeof v === 'boolean') ? null : (typeof v === 'number' ? v : (isNaN(parseFloat(String(v).replace(/[,%\s]/g, ''))) ? null : parseFloat(String(v).replace(/[,%\s]/g, ''))));
+
+  // 요약(summary)과 CB 자료(capital)로 투자 지표 계산. 재무는 억 원 단위예요.
+  function metrics(sum, cap) {
+    const price = n(sum.price), mcap = n(sum.cap), ni = n(sum.ni), eq = n(sum.eq), op = n(sum.op), chg = n(sum.chg);
+    const dil = cap && cap.dilution && !cap.dilution.error ? cap.dilution : null;
+    const issued = dil ? n(dil['현재 발행주식']) : null;
+    const shares = issued || (price && mcap ? Math.round(mcap * 1e8 / price) : null);
+    const m = {
+      code: sum.code, name: sum.name, market: sum.market === 'KOSPI' ? '코스피' : sum.market === 'KOSDAQ' ? '코스닥' : (sum.market || ''),
+      price, chg, cap: mcap, ni, eq, op, debt: n(sum.debt_ratio), fiscal: sum.fiscal || '', at: sum.traded_at || '',
+      shares, sharesExact: !!issued,
+      eps: shares && ni != null ? ni * 1e8 / shares : null,
+      bps: shares && eq != null ? eq * 1e8 / shares : null,
+      per: mcap && ni > 0 ? mcap / ni : null,
+      pbr: mcap && eq > 0 ? mcap / eq : null,
+      roe: eq > 0 && ni != null ? ni / eq * 100 : null,
+      oroe: eq > 0 && op != null ? op / eq * 100 : null,
+    };
+    // 전날 종가 = 현재가 ÷ (1 + 등락률), 호가 단위에 맞춰요
+    if (price && chg != null) { const p = price / (1 + chg / 100), t = Stock.tick(p); m.prev = Math.round(p / t) * t; }
+    // CB: 회차별 잔액·전환가
+    const cb = cap && cap.cb && !cap.cb.error ? cap.cb : null;
+    m.cbLoaded = !!cap;
+    m.cbShares = dil ? Object.values(dil['CB 전환 주식(회차별)'] || {}).reduce((a, v) => a + (n(v) || 0), 0) : null;
+    m.cbErr = cap && cap.cb && cap.cb.error ? 'CB 자료를 가져오지 못했어요' : '';
+    m.cbs = cb && Array.isArray(cb['회차별']) ? cb['회차별'].filter(r => n(r['미전환 잔액(원)']) > 0 && n(r['현재 전환가(원)']) > 0).map(r => ({
+      no: r['회차'], remain: n(r['미전환 잔액(원)']), conv: n(r['현재 전환가(원)']), shares: n(r['전환 가능 주식 수']) || Math.floor(n(r['미전환 잔액(원)']) / n(r['현재 전환가(원)'])), now: r['지금 전환 가능'] === true,
+    })) : [];
+    return m;
+  }
+
+  // 계산 칸에 넣을 값 (cb는 고른 회차, 'all'이면 모두 합친 값)
+  function fills(m, cbPick = 'all') {
+    const r = (v, d = 0) => v == null ? undefined : String(Number(v.toFixed(d)));
+    const f = { avg: { P: r(m.price) }, pnl: { sell: r(m.price) }, lim: { base: r(m.prev) }, val: { eps: r(m.eps), bps: r(m.bps), price: r(m.price) }, cb: { price: r(m.price), shares: r(m.shares) } };
+    const list = cbPick === 'all' ? m.cbs : m.cbs.filter(c => String(c.no) === String(cbPick));
+    if (list.length) {
+      const remain = list.reduce((s, c) => s + c.remain, 0), sh = list.reduce((s, c) => s + c.shares, 0);
+      f.cb.remain = r(remain / 1e8, 8); // 원 단위까지 그대로
+      // 여러 회차를 합치면 전환가가 달라서, 늘어날 주식 수가 같아지는 평균 전환가를 넣어요
+      f.cb.conv = list.length === 1 ? r(list[0].conv) : String(Math.floor(remain / sh * 1e6) / 1e6); // 내려서 넣어야 주식 수가 1주도 안 모자라요
+    }
+    for (const k of Object.keys(f)) for (const j of Object.keys(f[k])) if (f[k][j] === undefined || f[k][j] === 'NaN') delete f[k][j];
+    return f;
+  }
+  return { get, metrics, fills };
+})();
+
+// ---- 화면 ----
+let pickSeq = 0, findT = 0, sumWait = 0, sumTimer = 0;
+const P = { q: '', list: null, busy: '', err: '' };
+function stkHtml() {
+  const m = S.stk && S.stk.m;
+  let h = `<div class="pick"><div class="prow"><span class="fi pq"><input id="sq" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="종목 이름이나 코드 6자리" value="${esc(P.q)}"></span>${m ? '<button class="chipb sm" data-sa="reload">새로</button><button class="chipb sm" data-sa="unpick">빼기</button>' : ''}</div>`;
+  if (P.list) h += `<div class="plist">${P.list.length ? P.list.map(r => `<button class="pitem" data-code="${esc(r.code)}" data-name="${esc(r.name)}"><b>${esc(r.name)}</b><small>${esc(r.code)}${r.market ? ' · ' + (r.market === 'KOSPI' ? '코스피' : r.market === 'KOSDAQ' ? '코스닥' : esc(r.market)) : ''}</small></button>`).join('') : '<p class="pnote">찾는 종목이 없어요. 이름을 조금 다르게 넣거나 종목코드 6자리를 넣어 보세요.</p>'}</div>`;
+  if (P.busy) h += `<p class="pnote pbusy" id="pbusy">${esc(P.busy)}</p>`;
+  if (P.err) h += `<p class="rerr">${esc(P.err)}</p>`;
+  if (m) {
+    const f2 = v => v == null ? '–' : v.toFixed(2) + '배', f1 = v => v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
+    const wn = v => v == null ? '–' : won(v);
+    const chg = m.chg == null ? '' : `<span class="${m.chg > 0 ? 'up' : m.chg < 0 ? 'down' : ''}">${m.chg > 0 ? '▲' : m.chg < 0 ? '▼' : ''} ${Math.abs(m.chg).toFixed(2)}%</span>`;
+    h += `<div class="stk"><div class="sth"><b>${esc(m.name)}</b><small>${esc(m.code)} · ${esc(m.market)}</small></div>
+      <p class="stp"><b>${wn(m.price)}</b>${chg}</p>
+      <div class="kp">${[['PER', m.per == null ? (m.ni != null && m.ni <= 0 ? '적자' : '–') : f2(m.per)], ['PBR', m.pbr == null ? (m.eq != null && m.eq <= 0 ? '자본잠식' : '–') : f2(m.pbr)], ['ROE', f1(m.roe)], ['영업ROE', f1(m.oroe)], ['EPS', wn(m.eps)], ['BPS', wn(m.bps)], ['시가총액', m.cap == null ? '–' : m.cap.toLocaleString('en-US') + '억'], ['부채비율', f1(m.debt)]].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>
+      ${m.cbLoaded && m.sharesExact ? `<div class="kp kp2">${[['발행주식 총수', ju(m.shares)], ['CB가 모두 전환되면 생길 주식', ju(m.cbShares || 0)], ['전환 뒤 총 주식 수', ju(m.shares + (m.cbShares || 0))], ['늘어나는 비율', m.cbShares ? '+' + (m.cbShares / m.shares * 100).toFixed(2) + '%' : '0%']].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>` : ''}
+      <p class="pnote">${esc(m.fiscal)} 기준. 재무가 억 원 단위라 EPS·BPS는 몇 원 차이 날 수 있어요.${m.sharesExact ? '' : ' 주식 수는 시가총액÷주가로 잡았어요.'}</p>
+      ${m.cbLoaded ? (m.cbErr ? `<p class="pnote">${m.cbErr}</p>` : m.cbs.length ? `<p class="pnote">CB 계산에 넣을 회차</p><div class="cbs"><button class="tchip sm${S.stk.cb === 'all' ? ' on' : ''}" data-cb="all">전체 ${m.cbs.length}개 회차</button>${m.cbs.map(c => `<button class="tchip sm${String(S.stk.cb) === String(c.no) ? ' on' : ''}" data-cb="${esc(String(c.no))}">${esc(String(c.no))}회차 ${(c.remain / 1e8).toFixed(1)}억</button>`).join('')}</div>` : '<p class="pnote">남은 CB가 없어요.</p>') : '<p class="pnote pbusy">발행주식 총수·CB 불러오는 중… (1분쯤 걸릴 수 있어요)</p>'}
+      <p class="pnote">불러온 값은 아래 칸에 들어가요. 칸에서 고쳐 써도 돼요.</p></div>`;
+  }
+  return h + '</div>';
+}
+function drawPick() { const el = $('pickbox'); if (el) el.innerHTML = stkHtml(); }
+function applyFills(m) {
+  const f = Pick.fills(m, S.stk.cb || 'all');
+  for (const [tool, vals] of Object.entries(f)) S.sv[tool] = Object.assign(S.sv[tool] || {}, vals);
+  save();
+}
+function findStocks(q) {
+  const my = ++pickSeq;
+  if (/^\d{6}$/.test(q)) { P.list = [{ code: q, name: '종목코드 ' + q }]; drawPick(); return; }
+  P.busy = '찾는 중…'; P.err = ''; drawPick();
+  Pick.get('/api/search?q=' + encodeURIComponent(q)).then(d => {
+    if (my !== pickSeq) return;
+    P.busy = ''; P.list = d.results || []; drawPick();
+  }, e => { if (my !== pickSeq) return; P.busy = ''; P.err = e.message; drawPick(); });
+}
+function loadStock(code, name) {
+  const my = ++pickSeq;
+  P.list = null; P.err = ''; P.q = name && !/^종목코드/.test(name) ? name : code;
+  sumWait = 0; clearInterval(sumTimer);
+  const msg = () => '불러오는 중… ' + (sumWait < 5 ? '' : sumWait + '초 (무료 서버라 처음엔 1분쯤 걸릴 수 있어요)');
+  P.busy = msg(); drawPick();
+  sumTimer = setInterval(() => { sumWait++; P.busy = msg(); const b = $('pbusy'); if (b) b.textContent = P.busy; }, 1000);
+  Pick.get('/api/stock/' + code + '/summary').then(sum => {
+    if (my !== pickSeq) return;
+    clearInterval(sumTimer); P.busy = '';
+    S.stk = { code, sum, cap: null, cb: 'all', m: Pick.metrics(sum, null), at: Date.now() };
+    applyFills(S.stk.m); drawStock();
+    toast(sum.name + ' 값을 채웠어요');
+    // CB·발행 주식 수는 더 오래 걸려서 따로 불러와요
+    Pick.get('/api/stock/' + code + '/capital').then(cap => {
+      if (!S.stk || S.stk.code !== code) return;
+      const keep = { dilution: cap.dilution, cb: cap.cb && !cap.cb.error ? { '회차별': cap.cb['회차별'] || [] } : (cap.cb || {}) };
+      S.stk.cap = keep; S.stk.m = Pick.metrics(S.stk.sum, keep); applyFills(S.stk.m); if (S.view === 'stock') drawStock();
+    }, () => {
+      if (!S.stk || S.stk.code !== code) return;
+      S.stk.cap = { cb: { error: 'x' } }; S.stk.m = Pick.metrics(S.stk.sum, S.stk.cap); save(); if (S.view === 'stock') drawStock();
+    });
+  }, e => {
+    if (my !== pickSeq) return;
+    clearInterval(sumTimer); P.busy = ''; P.err = e.status === 404 ? '그 종목을 찾지 못했어요.' : e.message; drawPick();
+  });
+}
+function pickInput(e) {
+  if (e.target.id !== 'sq') return false;
+  P.q = e.target.value; clearTimeout(findT);
+  const q = P.q.trim();
+  if (!q) { P.list = null; drawPickKeep(); return true; }
+  findT = setTimeout(() => findStocks(q), 350);
+  return true;
+}
+// 입력 중에는 입력칸을 다시 그리지 않아요 (글자가 끊기지 않게)
+function drawPickKeep() { const el = $('pickbox'); if (!el) return; const inp = $('sq'); const pos = inp ? inp.selectionStart : null; el.innerHTML = stkHtml(); const n2 = $('sq'); if (n2 && pos != null) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (x) {} } }
+function pickClick(e) {
+  const it = e.target.closest('[data-code]'), cb = e.target.closest('[data-cb]'), sa = e.target.closest('[data-sa]');
+  if (it) { loadStock(it.dataset.code, it.dataset.name); return true; }
+  if (cb) { S.stk.cb = cb.dataset.cb; applyFills(S.stk.m); drawStock(); toast('CB 칸을 바꿨어요'); return true; }
+  if (sa && sa.dataset.sa === 'reload' && S.stk) { loadStock(S.stk.code, S.stk.m.name); return true; }
+  if (sa && sa.dataset.sa === 'unpick') { S.stk = null; P.q = ''; P.list = null; save(); drawStock(); return true; }
+  return false;
+}
 // ===== 화면 =====
-const BUILD = '2026-12-26-2';
+const BUILD = '2026-12-26-3';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요 (처음 열 때, 다시 돌아올 때 모두)
 function checkVersion() {
@@ -637,7 +806,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---- 저장 (이 기기에만) ----
 const KEY = 'mycalc.v1';
 const S = (() => {
-  const d = { deg: true, sci: false, mem: null, ans: 0, hist: [], view: 'calc', tool: 'avg', sv: {} };
+  const d = { deg: true, sci: false, mem: null, ans: 0, hist: [], view: 'calc', tool: 'avg', sv: {}, stk: null };
   try { return Object.assign(d, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return d; }
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -954,6 +1123,7 @@ function drawStock() {
     ? `<h3 class="sh">${esc(label)}</h3>`
     : `<label class="fld"><span class="fl">${esc(label)}</span><span class="fi"><input id="f-${id}" data-f="${id}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${esc(String(raw[id]))}"><em>${esc(unit)}</em></span></label>`).join('');
   $('stock').innerHTML = `
+    <div id="pickbox">${stkHtml()}</div>
     <div class="tools" role="tablist">${TOOLS.map(x => `<button class="tchip${x.id === t.id ? ' on' : ''}" data-t="${x.id}" role="tab" aria-selected="${x.id === t.id}">${esc(x.name)}</button>`).join('')}</div>
     <div class="card">
       <div class="ch"><h2>${esc(t.title)}</h2><button class="chipb sm" data-sa="reset">지우기</button></div>
@@ -976,6 +1146,7 @@ function drawResult() {
   $('sres').innerHTML = (r.err ? `<p class="rerr">${esc(r.err)}</p>` : '') + (rows || (r.note ? `<p class="rnote">${esc(r.note)}</p>` : ''));
 }
 function stockInput(e) {
+  if (pickInput(e)) return;
   const inp = e.target.closest('[data-f]'); if (!inp) return;
   const t = curTool();
   (S.sv[t.id] = S.sv[t.id] || {})[inp.dataset.f] = inp.value;
@@ -987,6 +1158,7 @@ function stockBlur(e) { // 다 쓰면 쉼표를 넣어 읽기 쉽게
   if (v !== undefined && Math.abs(v) >= 1000 && !/\./.test(inp.value)) { inp.value = v.toLocaleString('en-US'); stockInput(e); }
 }
 function stockClick(e) {
+  if (pickClick(e)) return;
   const tc = e.target.closest('[data-t]'), sa = e.target.closest('[data-sa]'), cp = e.target.closest('[data-copy]');
   if (tc) { S.tool = tc.dataset.t; save(); drawStock(); }
   else if (sa && sa.dataset.sa === 'reset') { delete S.sv[curTool().id]; save(); drawStock(); toast('입력을 지웠어요'); }
