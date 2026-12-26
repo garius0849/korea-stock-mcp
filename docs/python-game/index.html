@@ -482,6 +482,50 @@ const GEN2 = [
 ];
 GEN.push(...GEN2);
 
+// ===== 8단계: 검색엔진 만들기 (split, enumerate, set, setdefault) =====
+STAGES.splice(STAGES.length - 1, 0, { id: 's8', name: '검색엔진 만들기', sub: 'split, enumerate, set, setdefault', color: '#f28fb0' });
+SH.s8 = 'split()은 빈칸에서 잘라 리스트로, enumerate는 (번호, 값)을 함께 줘요. 번호는 0부터예요. set은 겹치는 것을 없애고, & 는 양쪽에 다 있는 것만 남겨요.';
+const TITLES = ['디모아 전환사채 발행 결정', 'MSDI 유상증자 결정', '디모아 주식 소각 결정', 'IOK 전환사채 전환청구', 'MSDI 전환사채 발행 결정', '스퀘어텍 최대주주 변경', '이렉스 유상증자 결정', 'IOK 주식 소각 결정', '유클리드 전환사채 발행 결정', '이렉스 최대주주 변경'];
+const WORDS = ['디모아', 'MSDI', 'IOK', '전환사채', '유상증자', '발행', '결정', '소각', '주식', '변경', '최대주주', '전환청구'];
+const IDXC = t => ['titles = [' + t.map(x => '"' + x + '"').join(',\n          ') + ']', 'idx = {}', 'for i, t in enumerate(titles):', '    for w in t.split():', '        idx.setdefault(w, []).append(i)'];
+const idxOf = t => { const d = {}; t.forEach((x, i) => x.split(' ').forEach(w => (d[w] = d[w] || []).push(i))); return d; };
+Q.push(
+  { id: 's8a', s: 's8', t: 'out', c: ['s = "디모아 전환사채 발행"', 'words = s.split()', 'print(words)'], o: ["['디모아', '전환사채', '발행']", "['디모아 전환사채 발행']", '디모아 전환사채 발행', '3'], w: 'split()은 빈칸마다 잘라서 낱말들의 리스트를 돌려줘요.', h: '빈칸이 자르는 자리예요. 결과는 리스트예요.' },
+  { id: 's8b', s: 's8', t: 'out', c: ['s = "디모아 전환사채 발행 결정"', 'print(len(s.split()))'], o: ['4', '14', '1', '에러'], w: '낱말 4개로 잘려요. len은 리스트 칸 수를 세요. 글자 수(14)가 아니에요.', h: 'split()을 먼저 하고 나서 개수를 세요.' },
+  { id: 's8c', s: 's8', t: 'out', c: ['s = "2,379,000"', 'print(s.split(","))'], o: ["['2', '379', '000']", '2379000', "['2,379,000']", '[2, 379, 0]'], w: 'split(",")는 쉼표에서 잘라요. 잘린 조각은 글자라 따옴표가 붙어요.', h: '괄호 안 글자에서 잘라요.' },
+  { id: 's8d', s: 's8', t: 'fill', ask: '번호와 이름을 함께 꺼내는 for예요. 빈칸은?', c: ['names = ["디모아", "MSDI"]', 'for i, name ___ enumerate(names):', '    print(i, name)'], o: ['in', 'of', '=', ':'], w: 'for 번호, 값 in enumerate(리스트): 모양이에요.' },
+  { id: 's8e', s: 's8', t: 'out', c: ['for i, n in enumerate(["디모아", "MSDI"]):', '    print(i, n)'], o: ['0 디모아\n1 MSDI', '1 디모아\n2 MSDI', '디모아\nMSDI', '0\n1'], w: 'enumerate의 번호는 0부터 시작해요. print(i, n)은 사이에 빈칸 하나를 넣어 찍어요.', h: '번호는 0부터예요.' },
+  { id: 's8f', s: 's8', t: 'out', c: ['for i, n in enumerate(["디모아", "MSDI"], 1):', '    print(i, n)'], o: ['1 디모아\n2 MSDI', '0 디모아\n1 MSDI', '1\n2', '에러'], w: 'enumerate(리스트, 1)처럼 두 번째 값을 주면 번호가 1부터 시작해요.', h: '뒤에 붙은 1이 시작 번호예요.' },
+  { id: 's8g', s: 's8', t: 'out', c: ['a = {"디모아", "MSDI"}', 'b = {"MSDI", "IOK"}', 'print(a & b)'], o: ["{'MSDI'}", "{'디모아', 'MSDI', 'IOK'}", "{'디모아'}", '에러'], w: '& 는 양쪽 집합에 모두 있는 것만 남겨요. 둘 다 있는 건 MSDI뿐이에요.', h: 'a에도 b에도 있는 이름은?' },
+  { id: 's8h', s: 's8', t: 'out', c: ['codes = ["078860", "016670", "078860"]', 'print(len(set(codes)))'], o: ['2', '3', '1', '에러'], w: 'set은 겹치는 것을 하나로 합쳐요. 서로 다른 코드는 2개예요.', h: '같은 코드가 두 번 있어요.' },
+  { id: 's8i', s: 's8', t: 'line', ask: '에러가 나는 줄은?', c: ['words = ["디모아", "발행"]', 'for i, w in enumerate(words)', '    print(i, w)'], a: 1, w: 'for 줄 끝에는 콜론(:)이 있어야 해요. enumerate를 써도 같아요.' },
+  { id: 's8j', s: 's8', t: 'out', c: ['idx = {}', 'idx.setdefault("디모아", []).append(1)', 'idx.setdefault("디모아", []).append(2)', 'print(idx)'], o: ["{'디모아': [1, 2]}", "{'디모아': [2]}", "{'디모아': [1]}", '에러'], w: 'setdefault는 열쇠가 없으면 빈 리스트를 만들어 주고, 있으면 있는 리스트를 줘요. 그래서 두 번째에는 같은 리스트에 쌓여요.', h: '두 번째 줄에서는 이미 "디모아" 열쇠가 있어요.' },
+  { id: 's8k', s: 's8', t: 'out', ask: '공시 제목으로 만든 검색 색인이에요. 출력은?', c: IDXC(['디모아 전환사채 발행 결정', 'MSDI 유상증자 결정', 'IOK 전환사채 전환청구']).concat(['print(idx["전환사채"])']), o: ['[0, 2]', '[0]', '[1]', '[0, 1, 2]'], w: '"전환사채"는 0번 제목과 2번 제목에 들어 있어요. 색인에는 그 제목 번호가 쌓여요.', h: '"전환사채"가 들어 있는 제목이 몇 번째인지 0부터 세요.' },
+  { id: 's8l', s: 's8', t: 'out', ask: '두 낱말이 모두 들어간 제목 찾기예요. 출력은?', c: IDXC(['디모아 전환사채 발행 결정', 'MSDI 전환사채 발행 결정', '디모아 주식 소각 결정']).concat(['a = set(idx["디모아"])', 'b = set(idx["전환사채"])', 'print(a & b)']), o: ['{0}', '{0, 2}', '{0, 1}', '{2}'], w: '"디모아"는 0, 2번, "전환사채"는 0, 1번 제목에 있어요. 둘 다 있는 건 0번이에요.', h: '먼저 각 낱말이 있는 제목 번호를 적어 보세요.' }
+);
+QT.push(
+  { id: 's8t1', s: 's8', t: 'type', k: 'out', c: ['print("6회차 46억".split()[1])'], ans: ['46억'], w: '잘린 리스트 ["6회차", "46억"]에서 [1]은 두 번째 칸이에요.', h: '잘라서 리스트를 만든 뒤 번호로 꺼내요.' },
+  { id: 's8t2', s: 's8', t: 'type', k: 'out', c: ['words = "디모아 전환사채 발행".split()', 'print(words[-1])'], ans: ['발행'], w: '[-1]은 맨 끝 낱말이에요.' },
+  { id: 's8t3', s: 's8', t: 'type', k: 'code', ask: '문장 s를 빈칸에서 잘라 낱말 리스트로 만드는 코드를 쓰세요.', c: ['s = "디모아 전환사채 발행"'], ans: ['s.split()', 'words = s.split()', 'print(s.split())'], w: 's.split()이에요. 괄호 안을 비우면 빈칸에서 잘라요.', h: '글자.split() 모양이에요.' },
+  { id: 's8t4', s: 's8', t: 'type', k: 'out', c: ['for i, w in enumerate(["가", "나", "다"]):', '    if w == "나":', '        print(i)'], ans: ['1'], w: '"나"는 두 번째라 번호 1이에요. 번호는 0부터예요.' },
+  { id: 's8t5', s: 's8', t: 'type', k: 'out', c: ['a = {1, 2, 3}', 'b = {2, 3, 4}', 'print(len(a & b))'], ans: ['2'], w: '양쪽에 다 있는 건 2와 3, 2개예요.' },
+  { id: 's8t6', s: 's8', t: 'type', k: 'code', ask: '집합 a와 b에 모두 있는 것만 구하는 식을 쓰세요.', c: ['a = {"디모아", "MSDI"}', 'b = {"MSDI", "IOK"}'], ans: ['a & b', 'print(a & b)', 'a.intersection(b)', 'print(a.intersection(b))', 'b & a'], w: 'a & b 예요. a.intersection(b)도 같은 뜻이에요.', h: '"그리고"를 뜻하는 기호 하나예요.' }
+);
+GEN.push(
+  { id: 'g8a', s: 's8', make: r => { const t = r.pick(TITLES); return { t: 'type', k: 'out', c: ['s = "' + t + '"', 'print(len(s.split()))'], ans: ['' + t.split(' ').length], w: '빈칸에서 잘라 낱말이 ' + t.split(' ').length + '개예요.', h: '낱말 수를 세요. 글자 수가 아니에요.' }; } },
+  { id: 'g8b', s: 's8', make: r => { const t = r.pick(TITLES), ws = t.split(' '), i = r.pick([0, 1, -1, ws.length - 2]); return { t: 'type', k: 'out', c: ['words = "' + t + '".split()', 'print(words[' + i + '])'], ans: [ws[(i + ws.length) % ws.length]], w: '잘린 리스트에서 [' + i + '] 칸을 꺼내요.', h: '번호는 0부터, 음수는 뒤에서부터예요.' }; } },
+  { id: 'g8c', s: 's8', make: r => { const p = r.int(1000000, 99999999), parts = comma(p).split(','), i = r.int(0, parts.length - 1); return { t: 'type', k: 'out', c: ['s = "' + comma(p) + '"', 'print(s.split(",")[' + i + '])'], ans: [parts[i]], w: '쉼표에서 자르면 ' + JSON.stringify(parts).replace(/"/g, "'") + '이고, [' + i + ']는 ' + parts[i] + '예요.', h: '쉼표에서 자른 조각을 0번부터 세요.' }; } },
+  { id: 'g8d', s: 's8', make: r => { const ns = r.shuf(NM2).slice(0, 4), k = r.int(0, 3); return { t: 'type', k: 'out', c: ['names = ' + LD(ns), 'for i, n in enumerate(names):', '    if n == "' + ns[k] + '":', '        print(i)'], ans: ['' + k], w: '"' + ns[k] + '"는 ' + (k + 1) + '번째라 번호는 ' + k + '예요. 번호는 0부터예요.', h: '0부터 세요.' }; } },
+  { id: 'g8e', s: 's8', make: r => { const ns = r.shuf(NM2).slice(0, r.int(2, 3)), st = r.pick([0, 1]); const out = b => ns.map((n, i) => (i + b) + '. ' + n).join('\n'); return { t: 'out', c: ['names = ' + LD(ns), 'for i, n in enumerate(names' + (st ? ', 1' : '') + '):', '    print(f"{i}. {n}")'], o: opts4(out(st), [out(1 - st), ns.join('\n'), out(st + 2)]), w: st ? 'enumerate(names, 1)이라 번호가 1부터예요.' : '시작 번호를 안 주면 0부터예요.', h: 'enumerate 괄호 안에 시작 번호가 있나요?' }; } },
+  { id: 'g8f', s: 's8', make: r => { const a = r.shuf([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4), b = r.shuf([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4); return { t: 'type', k: 'out', c: ['a = ' + L(a), 'b = ' + L(b), 'print(len(set(a) & set(b)))'], ans: ['' + a.filter(x => b.includes(x)).length], w: '양쪽에 모두 있는 수는 ' + (a.filter(x => b.includes(x)).join(', ') || '없어요') + '예요.', h: 'a에도 b에도 있는 수를 세요.' }; } },
+  { id: 'g8g', s: 's8', make: r => { const base = r.shuf(NM2).slice(0, r.int(2, 4)); const list = r.shuf(base.concat(r.shuf(base).slice(0, r.int(1, base.length)))); return { t: 'type', k: 'out', c: ['names = ' + LD(list), 'print(len(set(names)))'], ans: ['' + base.length], w: 'set은 겹치는 이름을 하나로 합쳐요. 서로 다른 이름은 ' + base.length + '개예요.', h: '같은 이름은 한 번만 세요.' }; } },
+  { id: 'g8h', s: 's8', make: r => { const s = r.shuf(NM2).slice(0, 3), q = r.pick(NM2); return { t: 'type', k: 'out', c: ['s = {' + s.map(x => '"' + x + '"').join(', ') + '}', 'print("' + q + '" in s)'], ans: [s.includes(q) ? 'True' : 'False'], w: '"' + q + '"는 집합 안에 ' + (s.includes(q) ? '있어요.' : '없어요.'), h: 'in은 "안에 있나요?"를 물어요.' }; } },
+  { id: 'g8i', s: 's8', make: r => { const t = r.shuf(TITLES).slice(0, 3), d = idxOf(t), w = r.pick(Object.keys(d)); return { t: 'type', k: 'out', ask: '공시 제목 검색 색인이에요. 출력은?', c: IDXC(t).concat(['print(idx["' + w + '"])']), ans: [L(d[w])], w: '"' + w + '"가 들어 있는 제목 번호가 차례로 쌓여요: ' + L(d[w]), h: '"' + w + '"가 몇 번째 제목에 있는지 0부터 세요. 대괄호까지 써 주세요.' }; } },
+  { id: 'g8j', s: 's8', make: r => { const t = r.shuf(TITLES).slice(0, 4), d = idxOf(t), ks = Object.keys(d), w1 = r.pick(ks), w2 = r.pick(ks.filter(x => x !== w1)); const both = d[w1].filter(x => d[w2].includes(x)); return { t: 'type', k: 'out', ask: '두 낱말이 모두 들어간 제목은 몇 개일까요?', c: IDXC(t).concat(['a = set(idx["' + w1 + '"])', 'b = set(idx["' + w2 + '"])', 'print(len(a & b))']), ans: ['' + new Set(both).size], w: '"' + w1 + '"는 ' + L(d[w1]) + ', "' + w2 + '"는 ' + L(d[w2]) + '번 제목에 있어요. 겹치는 건 ' + new Set(both).size + '개예요.', h: '각 낱말의 제목 번호를 적고 겹치는 것을 세요.' }; } },
+  { id: 'g8k', s: 's8', make: r => { const ws = Array.from({ length: r.int(4, 6) }, () => r.pick(WORDS.slice(0, 6))), w = r.pick(ws); return { t: 'type', k: 'out', c: ['words = ' + LD(ws), 'idx = {}', 'for i, w in enumerate(words):', '    idx.setdefault(w, []).append(i)', 'print(len(idx["' + w + '"]))'], ans: ['' + ws.filter(x => x === w).length], w: '"' + w + '"가 나온 번호마다 하나씩 쌓여서 ' + ws.filter(x => x === w).length + '개예요.', h: '"' + w + '"가 리스트에 몇 번 나오나요?' }; } },
+  { id: 'g8l', s: 's8', make: r => { const t = r.pick(TITLES), w = r.pick(WORDS); return { t: 'type', k: 'out', c: ['t = "' + t + '"', 'print("' + w + '" in t.split())'], ans: [t.split(' ').includes(w) ? 'True' : 'False'], w: '잘린 낱말 리스트에 "' + w + '"가 ' + (t.split(' ').includes(w) ? '있어요.' : '없어요.'), h: '제목을 낱말로 잘라 놓고 찾아요.' }; } }
+);
+
 const QBY = Object.fromEntries(Q.concat(QT).map(q => [q.id, q]));
 const GBY = Object.fromEntries(GEN.map(g => [g.id, g]));
 const GCACHE = {};
@@ -494,7 +538,7 @@ function getQ(id) {
 }
 
 // ===== 저장 =====
-const BUILD = '2026-12-26-1';
+const BUILD = '2026-12-26-2';
 const ONSITE = typeof location !== 'undefined' && /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요. 앱처럼 위로 쓸어 올려 닫으면 돼요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -704,7 +748,7 @@ function finish() {
 function context(q) {
   const kind = KIND[q.t][0];
   let s = '너는 파이썬을 처음 배우는 어른 학생의 친절한 선생님이야. 반드시 한국어로만, 쉬운 말로 3~6문장 안에 답해. 마크다운 기호(별표, 샵, 표)는 쓰지 말고, 코드를 보여 줄 때만 짧게 한두 줄 써. ' +
-    '학생은 자기가 만든 주식 공시 조회 서버(파이썬) 코드를 읽으려고 공부하고 있어. 배운 것: 변수, 글자와 숫자, 함수, return, if, None, 한 줄 if, for, append, break, continue, 리스트, 자르기, 딕셔너리, .get, replace, strip, startswith, 튜플, try/except, import, lambda, abs.\n\n' +
+    '학생은 자기가 만든 주식 공시 조회 서버(파이썬) 코드를 읽으려고 공부하고 있어. 배운 것: 변수, 글자와 숫자, 함수, return, if, None, 한 줄 if, for, append, break, continue, 리스트, 자르기, 딕셔너리, .get, replace, strip, startswith, 튜플, try/except, import, lambda, abs, split, enumerate, set, &(교집합), setdefault.\n\n' +
     '지금 게임에서 푸는 문제:\n종류: ' + kind + '\n질문: ' + (q.ask || defaultAsk(q)) + '\n';
   if (q.c.length) s += '코드:\n' + q.c.join('\n') + '\n';
   if (q.o) s += '보기: ' + q.o.map(o => o.replace(/\n/g, ' / ')).join(' | ') + '\n';
