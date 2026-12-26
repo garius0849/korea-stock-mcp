@@ -15,6 +15,9 @@
   4. price_trend       단지(또는 지역 전체)의 월별 매매가 중앙값·평당가 추이
   5. jeonse_ratio      단지별·면적별 전세가율(전세 중앙값 ÷ 매매 중앙값)
   6. region_summary    한 달 지역 요약: 거래량·가격 분포·거래 많은 단지·최고가·해제 건수
+
+지도 앱(docs/map)용 웹 주소 /api/building, /api/nearby 도 같이 엽니다(아래 '지도 앱용' 부분).
+  - 건축물대장: 국토교통부_건축HUB_건축물대장정보 서비스 활용신청 필요(자동승인)
 """
 import os
 import re
@@ -471,6 +474,310 @@ def region_summary(region: str, ym: str = "", kind: str = "아파트", jimok: st
                      "계약일": _date(r)} for r in top],
         "참고": NOTE,
     }
+
+
+# ================================================================ 지도 앱용 웹 주소 (/api/...)
+# 지도·건물 정보 웹앱(docs/map)이 부르는 주소. 인증키는 서버에만 있고 웹 페이지에는 안 나갑니다.
+#   GET /api/ping
+#   GET /api/building?sgg=서울특별시 강남구&dong=역삼동&jibun=364        (지번을 알 때, 빠름)
+#   GET /api/building?sgg=서울특별시 강남구&dong=역삼1동&road=테헤란로&num=152&name=…  (도로명만 알 때, 동 전체를 훑어 찾음)
+#   GET /api/nearby?sgg=서울특별시 강남구&dong=역삼동&months=3&jibun=364   (그 동 최근 실거래)
+# 건축물대장은 공공데이터포털 '국토교통부_건축HUB_건축물대장정보 서비스' 활용신청이 필요합니다(같은 인증키, 자동승인).
+import time as _time
+import threading as _threading
+from concurrent.futures import ThreadPoolExecutor as _Pool
+
+HUB = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
+_CACHE, _CLOCK = {}, _threading.Lock()
+
+
+def _cached(key, ttl, fn):
+    now = _time.time()
+    with _CLOCK:
+        hit = _CACHE.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+    val = fn()
+    with _CLOCK:
+        if len(_CACHE) > 400:  # 무료 서버 메모리 아끼기: 오래된 것부터 버림
+            for k, _ in sorted(_CACHE.items(), key=lambda kv: kv[1][0])[:200]:
+                _CACHE.pop(k, None)
+        _CACHE[key] = (now, val)
+    return val
+
+
+def _sp(t):
+    return re.sub(r"\s+", "", str(t or ""))
+
+
+def _dongs(lawd5, sgg_name):
+    """시군구 안의 법정동(읍·면의 리 포함) 이름 → 건축물대장용 5자리 법정동 코드"""
+    def work():
+        out, page = {}, 1
+        while page <= 6:
+            raw = _get("https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList",
+                       {"serviceKey": _key(), "type": "json", "pageNo": page, "numOfRows": 1000, "locatadd_nm": sgg_name})
+            txt = raw.decode("utf-8", "ignore")
+            if not txt.lstrip().startswith("{"):
+                _check_error(raw)
+                raise RuntimeError(txt[:200])
+            data = json.loads(txt)
+            rows, total = [], 0
+            for block in data.get("StanReginCd", []):
+                rows += block.get("row", [])
+                for h in block.get("head", []):
+                    if isinstance(h, dict) and "totalCount" in h:
+                        total = int(h["totalCount"] or 0)
+            for r in rows:
+                cd = str(r.get("region_cd", ""))
+                nm = str(r.get("locatadd_nm", "")).strip()
+                if len(cd) == 10 and cd[:5] == lawd5 and cd[5:8] != "000":
+                    short = nm[len(sgg_name):].strip() if nm.startswith(sgg_name) else " ".join(nm.split()[-2:])
+                    if short:
+                        out[short] = cd[5:]
+            if not rows or page * 1000 >= total:
+                break
+            page += 1
+        return out
+    return _cached(("dongs", lawd5), 86400, work)
+
+
+def _hub_items(params):
+    q = {"serviceKey": _key(), "_type": "json", "numOfRows": 100, "pageNo": 1}
+    q.update(params)
+    raw = _get(HUB, q)
+    txt = raw.decode("utf-8", "ignore").strip()
+    if not txt.startswith("{"):
+        _check_error(raw)
+        raise RuntimeError(f"건축물대장 응답을 읽지 못했습니다: {txt[:120]}")
+    data = json.loads(txt).get("response", {})
+    head = data.get("header", {})
+    if str(head.get("resultCode", "00")) not in ("00", "000"):
+        msg = head.get("resultMsg", "")
+        raise RuntimeError(f"건축물대장 오류 {head.get('resultCode')}: {msg}. {GW_HINT.get(msg, '')}".strip())
+    body = data.get("body") or {}
+    items = (body.get("items") or {}) if isinstance(body.get("items"), dict) else {}
+    it = items.get("item") or []
+    if isinstance(it, dict):
+        it = [it]
+    return it, int(body.get("totalCount") or 0)
+
+
+def _hub_all(sgg5, bj5):
+    """한 법정동의 표제부 전체(도로명으로 찾을 때). 하루 동안 기억."""
+    def work():
+        rows, page = [], 1
+        while page <= 40:
+            it, total = _hub_items({"sigunguCd": sgg5, "bjdongCd": bj5, "numOfRows": 1000, "pageNo": page})
+            rows += [{k: r.get(k) for k in _BLD_KEYS} for r in it]
+            if not it or len(rows) >= total:
+                break
+            page += 1
+        return rows
+    return _cached(("hub", sgg5, bj5), 86400, work)
+
+
+_BLD_KEYS = ("bldNm", "dongNm", "mainAtchGbCdNm", "mainPurpsCdNm", "etcPurps", "strctCdNm", "grndFlrCnt", "ugrndFlrCnt",
+             "heit", "totArea", "platArea", "archArea", "bcRat", "vlRat", "hhldCnt", "fmlyCnt", "hoCnt", "rideUseElvtCnt",
+             "emgenUseElvtCnt", "useAprDay", "platPlc", "newPlatPlc", "regstrKindCdNm", "platGbCd", "bun", "ji")
+
+
+def _n(v):
+    x = _num(v)
+    return None if x is None else (int(x) if x == int(x) else round(x, 2))
+
+
+def _bld_out(r):
+    d = str(r.get("useAprDay") or "").strip()
+    elev = (_num(r.get("rideUseElvtCnt")) or 0) + (_num(r.get("emgenUseElvtCnt")) or 0)
+    return {
+        "건물명": (r.get("bldNm") or "").strip(), "동": (r.get("dongNm") or "").strip(),
+        "주부속": (r.get("mainAtchGbCdNm") or "").strip(), "대장": (r.get("regstrKindCdNm") or "").strip(),
+        "주용도": (r.get("mainPurpsCdNm") or "").strip(), "기타용도": (r.get("etcPurps") or "").strip(),
+        "구조": (r.get("strctCdNm") or "").strip(),
+        "지상층": _n(r.get("grndFlrCnt")), "지하층": _n(r.get("ugrndFlrCnt")), "높이m": _n(r.get("heit")),
+        "연면적": _n(r.get("totArea")), "대지면적": _n(r.get("platArea")), "건축면적": _n(r.get("archArea")),
+        "건폐율": _n(r.get("bcRat")), "용적률": _n(r.get("vlRat")),
+        "세대": _n(r.get("hhldCnt")), "가구": _n(r.get("fmlyCnt")), "호": _n(r.get("hoCnt")), "승강기": int(elev) or None,
+        "사용승인일": f"{d[:4]}-{d[4:6]}-{d[6:8]}" if re.fullmatch(r"\d{8}", d) else (d or None),
+        "지번주소": (r.get("platPlc") or "").strip(), "도로명주소": (r.get("newPlatPlc") or "").strip(),
+    }
+
+
+def _sort_blds(rows):
+    rows = [_bld_out(r) for r in rows]
+    rows.sort(key=lambda b: (b["주부속"] != "주건축물", -(b["연면적"] or 0)))
+    return rows[:40]
+
+
+def _strip_hdong(name):
+    """행정동 이름(역삼1동, 상계3·4동)을 법정동 이름(역삼동, 상계동) 모양으로"""
+    n = _sp(name)
+    n = re.sub(r"제?\d+([·.,]\d+)*동$", "동", n)
+    n = re.sub(r"\d+([·.,]\d+)*가동$", "동", n)
+    return n
+
+
+def _pick_dongs(dongs, dong):
+    d = _sp(dong)
+    if not d:
+        return []
+    exact = [k for k in dongs if _sp(k) == d or _sp(k).endswith(d)]
+    if exact:
+        return exact[:1]
+    base = _strip_hdong(d)
+    stem = base[:-1] if base.endswith(("동", "리", "가")) else base
+    cands = [k for k in dongs if _sp(k) == base]
+    cands += [k for k in dongs if k not in cands and stem and _sp(k).startswith(stem)]
+    return cands[:3]
+
+
+def _parse_jibun(j):
+    m = re.fullmatch(r"(산)?\s*(\d{1,4})(?:\s*-\s*(\d{1,4}))?(?:번지)?", str(j or "").strip())
+    if not m:
+        return None
+    return ("1" if m.group(1) else "0", m.group(2).zfill(4), (m.group(3) or "0").zfill(4))
+
+
+def _jibun_text(r):
+    """표제부의 bun·ji('0364','0001') → '364-1' (산이면 '산 364-1')"""
+    try:
+        b, j = int(str(r.get("bun") or "0")), int(str(r.get("ji") or "0"))
+    except ValueError:
+        return ""
+    if not b:
+        return ""
+    return ("산 " if str(r.get("platGbCd")) == "1" else "") + str(b) + (f"-{j}" if j else "")
+
+
+def _sgg(sgg):
+    """'서울특별시 강남구' → (5자리 코드, 정식 이름). 구로 나뉜 시 전체는 받지 않음."""
+    code, name = _cached(("sgg", _sp(sgg)), 86400, lambda: _resolve(sgg))
+    if "," in code:
+        raise ValueError(f"{name}: 구까지 알려 주세요.")
+    return code, re.sub(r"\s*전체.*$", "", name)
+
+
+def building_info(sgg, dong="", jibun="", road="", num="", name=""):
+    sgg5, sname = _sgg(sgg)
+    dongs = _dongs(sgg5, sname)
+    picks = _pick_dongs(dongs, dong)
+    pj = _parse_jibun(jibun)
+    if pj and picks:
+        it, _ = _hub_items({"sigunguCd": sgg5, "bjdongCd": dongs[picks[0]], "platGbCd": pj[0], "bun": pj[1], "ji": pj[2]})
+        return {"찾음": bool(it), "방법": "지번", "지역": f"{sname} {picks[0]} {jibun}", "법정동": picks[0],
+                "건물": _sort_blds(it), "동목록": sorted(dongs)}
+    if road and num:
+        want = _sp(road) + _sp(num)
+        for dn in picks:
+            rows = _hub_all(sgg5, dongs[dn])
+            hit = [r for r in rows if re.search(re.escape(want) + r"(?!\d|-\d)", _sp(r.get("newPlatPlc")))]
+            if not hit and name:
+                hit = [r for r in rows if _sp(name) and _sp(name) in _sp(r.get("bldNm"))]
+            if hit:
+                jb = _jibun_text(hit[0])
+                return {"찾음": True, "방법": "도로명", "지역": f"{sname} {dn}", "법정동": dn, "지번": jb,
+                        "건물": _sort_blds(hit), "동목록": sorted(dongs)}
+    return {"찾음": False, "지역": sname, "법정동": picks[0] if picks else "", "동목록": sorted(dongs),
+            "안내": "이 건물의 지번을 찾지 못했어요. 법정동을 고르고 번지를 넣어 주세요."}
+
+
+def _same_dong(umd, d):
+    """실거래의 법정동(umdNm)이 찾는 동과 같은지. 행정동(역삼1동)으로 와도 법정동(역삼동)으로 맞춤."""
+    u = _sp(umd)
+    if not u:
+        return False
+    return u == d or u.endswith(d) or d.endswith(u) or u == _strip_hdong(d)
+
+
+NEAR_KINDS = ("아파트", "오피스텔", "연립다세대", "단독다가구", "상업업무용")
+
+
+def nearby_trades(sgg, dong, months=3, jibun=""):
+    sgg5, sname = _sgg(sgg)
+    d = _sp(dong)
+    if not d:
+        raise ValueError("동 이름이 필요해요.")
+    pj = _parse_jibun(jibun)
+    yms = _months("", max(1, min(int(months or 3), 6)))
+
+    def one(kind, ym):
+        return _cached(("tr", kind, sgg5, ym), 21600, lambda: _fetch(KINDS[kind][0], sgg5, ym))
+
+    jobs = [(k, m) for k in NEAR_KINDS for m in yms]
+    res, errs = {}, {}
+    with _Pool(max_workers=5) as pool:
+        futs = {pool.submit(one, k, m): (k, m) for k, m in jobs}
+        for f, (k, m) in futs.items():
+            try:
+                res.setdefault(k, []).extend(f.result())
+            except Exception as e:  # 활용신청 안 한 종류 등
+                errs[k] = str(e)[:160]
+    out = []
+    for k in NEAR_KINDS:
+        rows = [r for r in res.get(k, []) if not r.get("cdealType", "").strip() and _same_dong(r.get("umdNm"), d)]
+        if not rows:
+            continue
+        rows.sort(key=lambda r: _date(r), reverse=True)
+        ps = [_num(r.get("dealAmount")) for r in rows]
+        items = []
+        for r in rows[:12]:
+            jb = str(r.get("jibun") or "").strip()
+            same = False
+            if pj and jb:
+                pr = _parse_jibun(jb)
+                same = bool(pr and pr[1:] == pj[1:])
+            items.append({"이름": _name(r), "면적": _area(r), "층": (r.get("floor") or "").strip() or None,
+                          "가격": _won(_num(r.get("dealAmount"))), "계약일": _date(r), "지번": jb or None, "같은지번": same})
+        out.append({"종류": k, "건수": len(rows), "가격": _stats(ps), "최근": items})
+    return {"지역": f"{sname} {dong}", "기간": f"최근 {len(yms)}개월", "결과": out,
+            "실패": errs or None, "참고": NOTE}
+
+
+_HITS = {}
+
+
+def _web_limited(request, per_min=40):
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+    now = _time.time()
+    with _CLOCK:
+        xs = [t for t in _HITS.get(ip, []) if now - t < 60]
+        xs.append(now)
+        _HITS[ip] = xs
+        if len(_HITS) > 2000:
+            _HITS.clear()
+    return len(xs) > per_min
+
+
+def _web(fn_name):
+    from starlette.concurrency import run_in_threadpool
+    from starlette.responses import JSONResponse
+    hdr = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"}
+
+    async def handler(request):
+        if _web_limited(request):
+            return JSONResponse({"error": "잠시 뒤에 다시 해 주세요(요청이 너무 많아요)."}, status_code=429, headers=hdr)
+        q = request.query_params
+        try:
+            if fn_name == "ping":
+                data = {"ok": True, "키": bool(os.environ.get("DATA_GO_KR_KEY", "").strip())}
+            elif fn_name == "building":
+                data = await run_in_threadpool(building_info, q.get("sgg", ""), q.get("dong", ""), q.get("jibun", ""),
+                                               q.get("road", ""), q.get("num", ""), q.get("name", ""))
+            else:
+                data = await run_in_threadpool(nearby_trades, q.get("sgg", ""), q.get("dong", ""),
+                                               q.get("months", "3"), q.get("jibun", ""))
+            return JSONResponse(data, headers=hdr)
+        except (ValueError, RuntimeError) as e:
+            return JSONResponse({"error": str(e)}, status_code=400, headers=hdr)
+        except Exception as e:
+            return JSONResponse({"error": f"서버 오류: {type(e).__name__}"}, status_code=502, headers=hdr)
+    return handler
+
+
+if hasattr(mcp, "custom_route"):
+    for _p, _f in (("/api/ping", "ping"), ("/api/building", "building"), ("/api/nearby", "nearby")):
+        mcp.custom_route(_p, methods=["GET"])(_web(_f))
 
 
 # ================================================================ 실행
