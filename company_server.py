@@ -12,7 +12,7 @@
   7. get_profitability       매출총이익·판관비·영업현금흐름·FCF 등으로 수익성과 이익의 질 평가
   8. get_working_capital     매출채권·재고·선수금·매입채무 변동과 회수기간, 현금이 묶인 곳 분석
   9. get_ev_ebitda           시가총액+순차입금으로 EV/EBITDA
- 10. check_financial_anomalies  5개년 회계 이상 신호·데이터 정합성 점검, Beneish M-score
+ 10. check_financial_anomalies  5개년 회계 이상 신호·데이터 정합성 점검
  11. compare_peers           동종 업체와 지표별 중앙값·백분위 비교
  12. get_bw_status           신주인수권부사채(BW) 회차별 미행사 잔액·현재 행사가·행사 기간
 """
@@ -2175,18 +2175,9 @@ EXTRA_ACCOUNTS = {
                          "dart_ShortTermTradeReceivable"],
              ["매출채권및기타채권", "매출채권및기타유동채권", "매출채권", "단기매출채권", "매출채권및기타수취채권"]),
     "재고자산": (("BS",), ["ifrs-full_Inventories"], ["재고자산"]),
-    "유동자산": (("BS",), ["ifrs-full_CurrentAssets"], ["유동자산"]),
-    "유형자산": (("BS",), ["ifrs-full_PropertyPlantAndEquipment"], ["유형자산"]),
     "자본금": (("BS",), ["ifrs-full_IssuedCapital"], ["자본금"]),
 }
 _ANN_COLS = ["thstrm_amount", "frmtrm_amount", "bfefrmtrm_amount"]
-# Beneish M-score 8변수 가중치와 '조작 의심' 경계(-1.78)
-BENEISH = {"DSRI": 0.920, "GMI": 0.528, "AQI": 0.404, "SGI": 0.892, "DEPI": 0.115, "SGAI": -0.172,
-           "TATA": 4.679, "LVGI": -0.327}
-BENEISH_NOTE = {"DSRI": "매출채권/매출 증가(1.465↑ 주의)", "GMI": "매출총이익률 하락(1.193↑ 주의)",
-                "AQI": "자산 중 실체 불분명 자산 증가(1.254↑ 주의)", "SGI": "매출 성장(1.607↑ 주의)",
-                "DEPI": "감가상각 속도 둔화(1.077↑ 주의)", "SGAI": "판관비/매출 증가",
-                "TATA": "발생액(순이익−영업현금흐름)/총자산(0.031↑ 주의)", "LVGI": "부채비율 상승"}
 
 
 def annual_values(rows):
@@ -2194,10 +2185,6 @@ def annual_values(rows):
     acc = {**ACCOUNTS, **EXTRA_ACCOUNTS}
     vals = pick_accounts(rows, _ANN_COLS, acc)
     out = [{k: v[i] for k, v in vals.items() if v[i] is not None} for i in range(3)]
-    da, _ = da_from_statements(rows, _ANN_COLS)
-    for i, x in enumerate(da):
-        if x is not None:
-            out[i]["_DA"] = x
     for i, col in enumerate(_ANN_COLS):
         debt, cash, _ = pick_net_debt(rows, col)
         if debt or cash:
@@ -2222,44 +2209,6 @@ def merge_years(reports):
                 if a is not None and b is not None and abs(a - b) > max(abs(a), 1e8) * 0.01:
                     restated.append(f"{y}년 {k}: 처음 보고 {round(b / 1e8, 1)}억 → 나중 보고 {round(a / 1e8, 1)}억")
     return years, restated
-
-
-def beneish(cur, prev):
-    """두 해 값으로 Beneish M-score 변수. 계산 못 한 변수는 빠짐 → (변수 dict, M점수 또는 None)"""
-    g = lambda d, k: d.get(k)
-    S1, S0 = g(cur, "매출액"), g(prev, "매출액")
-    v = {}
-    if S1 and S0:
-        ar1, ar0 = g(cur, "매출채권"), g(prev, "매출채권")
-        if ar1 is not None and ar0:
-            v["DSRI"] = (ar1 / S1) / (ar0 / S0)
-        c1, c0 = g(cur, "매출원가"), g(prev, "매출원가")
-        if c1 is not None and c0 is not None:
-            gm1, gm0 = (S1 - abs(c1)) / S1, (S0 - abs(c0)) / S0
-            if gm1 > 0:
-                v["GMI"] = gm0 / gm1
-        v["SGI"] = S1 / S0
-        sg1, sg0 = g(cur, "판관비"), g(prev, "판관비")
-        if sg1 is not None and sg0:
-            v["SGAI"] = (abs(sg1) / S1) / (abs(sg0) / S0)
-    ta1, ta0 = g(cur, "자산총계"), g(prev, "자산총계")
-    if ta1 and ta0:
-        ca1, ca0, pp1, pp0 = (g(cur, "유동자산"), g(prev, "유동자산"), g(cur, "유형자산"), g(prev, "유형자산"))
-        if None not in (ca1, ca0, pp1, pp0):
-            q0 = 1 - (ca0 + pp0) / ta0
-            if q0 > 0:
-                v["AQI"] = (1 - (ca1 + pp1) / ta1) / q0
-        l1, l0 = g(cur, "부채총계"), g(prev, "부채총계")
-        if l1 is not None and l0:
-            v["LVGI"] = (l1 / ta1) / (l0 / ta0)
-        ni, ocf = g(cur, "당기순이익"), g(cur, "영업현금흐름")
-        if ni is not None and ocf is not None:
-            v["TATA"] = (ni - ocf) / ta1
-    d1, d0, pp1, pp0 = g(cur, "_DA"), g(prev, "_DA"), g(cur, "유형자산"), g(prev, "유형자산")
-    if d1 and d0 and pp1 is not None and pp0 is not None:
-        v["DEPI"] = (d0 / (d0 + pp0)) / (d1 / (d1 + pp1))
-    m = -4.84 + sum(BENEISH[k] * v[k] for k in BENEISH) if len(v) == len(BENEISH) else None
-    return v, m
 
 
 def anomaly_checks(years, restated):
@@ -2357,13 +2306,8 @@ def check_financial_anomalies(company: str, fs: str = "자동") -> dict:
     """최근 5개 사업연도 전체 재무제표로 회계 이상 신호와 데이터 오류를 점검합니다.
     데이터 정합성(자산=부채+자본, 매출총이익 검산), 과거 숫자 재작성, 이익의 현금화(누적 영업현금흐름÷순이익),
     발생액 비율, 흑자인데 현금흐름 마이너스, 매출채권·재고가 매출보다 빨리 느는지, 영업외 이익 의존,
-    자본잠식, 현금·차입금 동시 과다, 과거와 동떨어진 비율(강건 z점수), Beneish M-score(이익 조작 가능성 통계 모형)를 봅니다.
+    자본잠식, 현금·차입금 동시 과다, 과거와 동떨어진 비율(강건 z점수)을 봅니다.
     fs: 자동(연결 우선) | 연결 | 별도. 금액 단위 억 원."""
-    return financial_anomalies(company, fs)
-
-
-def financial_anomalies(company, fs="자동", model=True):
-    """check_financial_anomalies의 계산. model=False면 M-score(이익 조작 가능성 모형)를 빼고 점검 항목만 준다(사이트용)."""
     name, corp, _ = _find(company)
     if not corp:
         return _not_found(company)
@@ -2387,14 +2331,6 @@ def financial_anomalies(company, fs="자동", model=True):
         return {"회사": name, "error": "재무제표에서 필요한 계정을 찾지 못했습니다."}
     ys = sorted(years)
     checks = anomaly_checks(years, restated)
-    bv, m = beneish(years[ys[-1]], years[ys[-2]]) if model and len(ys) > 1 else ({}, None)
-    ben = {"변수": {k: {"값": round(x, 3), "뜻": BENEISH_NOTE[k]} for k, x in bv.items()}}
-    if m is not None:
-        ben["M점수"] = round(m, 2)
-        ben["판정"] = ("주의: -1.78보다 큼(조작 기업과 비슷한 재무 모양)" if m > -1.78 else "-1.78 이하(조작 기업과 다른 모양)")
-    else:
-        ben["판정"] = f"8개 변수 중 {len(bv)}개만 계산돼 M점수를 내지 않았습니다(없는 계정: " + \
-                    ", ".join(k for k in BENEISH if k not in bv) + ")."
     eok = lambda n: None if n is None else round(n / 1e8, 1)
     table = [{"연도": y, **{k: eok(years[y].get(k)) for k in
                           ("매출액", "매출원가", "영업이익", "당기순이익", "영업현금흐름", "매출채권", "재고자산",
@@ -2403,13 +2339,11 @@ def financial_anomalies(company, fs="자동", model=True):
     return {
         "회사": name,
         "기준": f"{ys[0]}~{ys[-1]}년 사업보고서({label}재무제표)",
-        "한줄 요약": (f"점검 {len(checks)}개 중 주의 {len(warn)}개" + (f": {', '.join(c['점검'] for c in warn)}" if warn else "")
-                  + (" / M점수 경계 넘음" if m is not None and m > -1.78 else "")),
+        "한줄 요약": (f"점검 {len(checks)}개 중 주의 {len(warn)}개" + (f": {', '.join(c['점검'] for c in warn)}" if warn else "")),
         "점검 결과": checks,
-        **({"Beneish M-score": ben} if model else {}),
         "연도별 금액(억원)": table,
         "참고": ("'주의'는 확인해 볼 신호일 뿐 분식이나 부실의 증거가 아닙니다. 업종 특성(수주산업의 매출채권, 유통업의 재고 등)과 "
-               "공시·감사의견을 함께 보세요. " + ("M-score는 미국 기업으로 만든 통계 모형이라 참고용이며, 금융업에는 맞지 않습니다. " if model else "") +
+               "공시·감사의견을 함께 보세요. "
                "같은 해 숫자는 최근 보고서(재작성 반영) 값을 씁니다. " + LEGAL),
     }
 
