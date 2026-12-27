@@ -14,6 +14,7 @@
   9. get_ev_ebitda           시가총액+순차입금으로 EV/EBITDA
  10. check_financial_anomalies  5개년 회계 이상 신호·데이터 정합성 점검, Beneish M-score
  11. compare_peers           동종 업체와 지표별 중앙값·백분위 비교
+ 12. get_bw_status           신주인수권부사채(BW) 회차별 미행사 잔액·현재 행사가·행사 기간
 """
 import io
 import json
@@ -327,11 +328,37 @@ def _row_nums(tokens, start, stop_prefix):
     return out
 
 
+def parse_krx_adjustments(text, kind):
+    """코스피 '전환가액ㆍ신주인수권행사가액ㆍ교환가액의 조정(안내공시)' 원문 → [{회차, 조정전, 조정후, 잔액, 적용일}].
+    한 양식에 CB·BW·교환사채가 섞여 올라오므로 증권의 종류가 kind('전환사채' 또는 '신주인수권부사채')일 때만 읽음"""
+    if "미행사증권의 권면" not in text:
+        return []
+    tokens = [t.strip() for t in text.split("|")]
+    i = next((k for k, t in enumerate(tokens) if re.match(r"\d*\.?\s*증권의 종류", t)), None)
+    name = tokens[i + 1] if i is not None and i + 1 < len(tokens) else ""
+    if kind not in name:
+        return []
+    after = next((k for k, t in enumerate(tokens) if t.startswith("조정후 가액")), None)
+    shares = next((k for k, t in enumerate(tokens) if t.startswith("조정후 전환") and "주식수" in t), None)
+    if after is None or shares is None:
+        return []
+    a, b = _row_nums(tokens, after + 1, "4."), _row_nums(tokens, shares + 1, "5.")
+    prices = [a[k:k + 3] for k in range(0, len(a) - 2, 3)]
+    faces = {b[k]: b[k + 1] for k in range(0, len(b) - 3, 4)}
+    named = [int(x) for x in re.findall(r"제\s*(\d+)", name)]
+    m = re.search(r"조정가액\s*적용일\s*\|\s*(\d{4}-\d{2}-\d{2})", text)
+    # 회차 칸에 다른 번호를 적는 회사가 있어, 한 줄뿐이면 증권 이름의 '제N회'를 믿는다
+    return [{"회차": named[0] if len(named) == 1 and len(prices) == 1 else tm, "조정전": before, "조정후": now,
+             "잔액": faces.get(tm), "적용일": m.group(1) if m else None}
+            for tm, before, now in prices if now]
+
+
 def parse_cb_adjustments(text):
     """전환가액의조정 공시 원문 → 회차별 [{회차, 조정전 전환가액, 조정후 전환가액, 미전환 권면총액, 조정후 전환가능주식수, 적용일}].
     한 공시에 여러 회차가 있어도 모두 읽음. 전환우선주 등 사채가 아닌 공시는 빈 목록"""
     if "미전환사채" not in text:
-        return []
+        return [{"회차": r["회차"], "조정전 전환가액": r["조정전"], "조정후 전환가액": r["조정후"], "미전환 권면총액": r["잔액"],
+                 "적용일": r["적용일"]} for r in parse_krx_adjustments(text, "전환사채")]
     tokens = [t.strip() for t in text.split("|")]
     rows = {}
     i = next((k for k, t in enumerate(tokens) if t.startswith("조정후 전환가액")), None)
@@ -360,32 +387,60 @@ def parse_cb_adjustment(text):
     return rows[0] if rows else {}
 
 
-def parse_cb_conversion(text):
+def parse_cb_conversion(text, table="전환사채 잔액", last_col="전환가능 주식수"):
     """전환청구권행사 공시 원문 → {"잔액": [{회차, 발행 권면, 미전환 잔액, 전환가액, 전환가능 주식수}],
-    "청구": [{청구일, 회차, 청구금액, 전환가액, 발행 주식수}]}"""
+    "청구": [{청구일, 회차, 청구금액, 전환가액, 발행 주식수}]}. 신주인수권행사 공시는 표 이름만 달라 parse_bw_exercise가 같이 씀"""
     out = {"잔액": [], "청구": []}
-    for m in re.finditer(r"(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{1,4})\s*\|\s*[^|]*\|\s*([\d,]+)\s*원?\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)", text):
-        out["청구"].append({"청구일": m.group(1), "회차": int(m.group(2)), "청구금액": _num(m.group(3)),
-                          "전환가액": _num(m.group(4)), "발행 주식수": _num(m.group(5))})
+    real = {}  # 회차 칸에 다른 번호를 적는 회사가 있어(예: 칸은 52, 종류는 '제13회') 종류의 '제N회'를 믿는다
+    for m in re.finditer(r"(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{1,4})\s*\|\s*([^|]*)\|\s*([\d,]+)\s*원?\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)", text):
+        tm, named = int(m.group(2)), re.search(r"제\s*(\d+)\s*회", m.group(3))
+        if named:
+            real.setdefault(tm, set()).add(int(named.group(1)))
+        out["청구"].append({"청구일": m.group(1), "회차": int(named.group(1)) if named else tm, "청구금액": _num(m.group(4)),
+                          "전환가액": _num(m.group(5)), "발행 주식수": _num(m.group(6))})
     tokens = [t.strip() for t in text.split("|")]
-    k = next((n for n, t in enumerate(tokens) if "전환사채 잔액" in t), None)
+    k = next((n for n, t in enumerate(tokens) if table in t), None)
     if k is None:
         return out
-    h = next((n for n in range(k, len(tokens)) if tokens[n].startswith("전환가능 주식수")), None)
+    h = next((n for n in range(k, len(tokens)) if tokens[n].startswith(last_col)), None)
     if h is None:
         return out
     nums = []
     for t in tokens[h + 1:]:
-        n = _num(t)
+        n = 0 if t == "-" else _num(t)  # 전부 행사돼 남은 것이 없으면 0 대신 '-'로 적는 회사가 있음
         if n is not None:
             nums.append(n)
         elif t and not re.match(r"^[A-Z]{3}\b", t):  # 통화 표시(KRW : ...)는 건너뛰고 다른 글자가 나오면 표 끝
             break
     for n in range(0, len(nums) - 4, 5):
         tm, face, left, price, sh = nums[n:n + 5]
+        if len(real.get(tm, ())) == 1:
+            tm = next(iter(real[tm]))
         if tm < 1000 and left <= face:
             out["잔액"].append({"회차": tm, "발행 권면": face, "미전환 잔액": left, "전환가액": price, "전환가능 주식수": sh})
     return out
+
+
+def parse_bw_adjustments(text):
+    """신주인수권행사가액의조정 공시 원문(코스닥·코스피 양식) → [{회차, 조정전, 조정후, 잔액, 적용일}]"""
+    if "미행사신주인수권" not in text:
+        return parse_krx_adjustments(text, "신주인수권부사채")
+    tokens = [t.strip() for t in text.split("|")]
+    i = next((k for k, t in enumerate(tokens) if t.startswith("조정후 행사가액")), None)
+    j = next((k for k, t in enumerate(tokens) if t.startswith("조정후 행사가능")), None)
+    if i is None or j is None:
+        return []
+    a, b = _row_nums(tokens, i + 1, "2."), _row_nums(tokens, j + 1, "3.")
+    faces = {b[k]: b[k + 1] for k in range(0, len(b) - 3, 4)}
+    m = re.search(r"조정가액\s*적용일\s*\|\s*(\d{4}-\d{2}-\d{2})", text)
+    return [{"회차": a[k], "조정전": a[k + 1], "조정후": a[k + 2], "잔액": faces.get(a[k]), "적용일": m.group(1) if m else None}
+            for k in range(0, len(a) - 2, 3) if a[k + 2]]
+
+
+def parse_bw_exercise(text):
+    """신주인수권행사 공시 원문의 잔액표 → [{회차, 잔액, 행사가}]"""
+    rows = parse_cb_conversion(text, "신주인수권증권 잔액", "행사가능 주식수")["잔액"]
+    return [{"회차": r["회차"], "잔액": r["미전환 잔액"], "행사가": r["전환가액"]} for r in rows]
 
 
 def _first(patterns, text):
@@ -404,7 +459,7 @@ def parse_cb_buyback(text, title=""):
     day = _first([r"취득\s*결정일\s*\|\s*([\d.\-]+)", r"취득일자\s*\|\s*([\d.\-]+)"], text)
     plan = _first([r"향후\s*처리계획\s*\|\s*([^|]+?)\s*\|", r"향후\s*처리방법\s*:\s*([^\n|]+)"], text) or ""
     after = _first([r"취득\s*후\s*사채의\s*권면[^|]*\|\s*([\d,]+|-)"], text)
-    price = _first([r"보고일\s*현재\s*전환가액[^|]*\|\s*([\d,]+)"], text)
+    price = _first([r"보고일\s*현재\s*전환가액[^|]*\|\s*([\d,]+)", r"주당\s*신주인수권\s*행사가액[^|]*\|\s*([\d,]+)"], text)
     return {
         "회차": int(tm) if tm else None,
         "취득 권면": _num(amt),
@@ -569,20 +624,35 @@ def payment_deadline(first_payment):
 
 # ================================================================ 1. CB 현황
 
-_CB_KEYS = ["전환가액의조정", "전환청구권행사", "만기전사채취득", "만기전취득", "자기전환사채", "사채원리금"]
+# 코스피는 CB·BW·교환사채가 한 제목을 씀: '전환가액ㆍ신주인수권행사가액ㆍ교환가액의조정(안내공시)', '전환청구권ㆍ신주인수권ㆍ교환청구권행사'
+_CB_KEYS = ["전환가액의조정", "전환청구권행사", "교환가액의조정", "교환청구권행사", "만기전사채취득", "만기전취득", "자기전환사채", "사채원리금"]
+_BW_KEYS = ["신주인수권행사", "신주인수권ㆍ", "신주인수권부사채"]
 
 
 def _cb_kind(title):
     """CB 잔액에 영향을 주는 공시 종류. 해당 없으면 None"""
     if "철회" in title:
         return None
-    if "전환가액의조정" in title:
+    if re.search(r"전환가액(ㆍ.+)?의조정", title):
         return "adjust"
-    if "전환청구권행사" in title:
+    if re.search(r"전환청구권(ㆍ.+)?행사", title):
         return "convert"
     if "전환사채" in title and "매도" in title and "자기" in title:
         return "sell"
     if "전환사채" in title and ("만기전사채취득" in title or "만기전취득" in title):
+        return "buy"
+    return None
+
+
+def _bw_kind(title):
+    """신주인수권 잔액·행사가에 영향을 주는 공시 종류. 해당 없으면 None"""
+    if "철회" in title:
+        return None
+    if re.search(r"신주인수권행사가액(ㆍ.+)?의조정", title):
+        return "adjust"
+    if re.search(r"신주인수권(ㆍ.+)?행사(\s|\(|$)", title):
+        return "exercise"
+    if "신주인수권부사채" in title and ("만기전사채취득" in title or "만기전취득" in title):
         return "buy"
     return None
 
@@ -600,14 +670,14 @@ def _safe_doc(rcept_no):
                                    f"잠시 뒤 다시 시도하세요. ({type(ex).__name__})") from ex
 
 
-def _cb_issues(corp):
-    """회차별 최신 발행 결정 공시(cvbdIsDecsn) {회차: row}"""
+def _cb_issues(corp, path="cvbdIsDecsn.json"):
+    """회차별 최신 발행 결정 공시 {회차: row}. CB는 cvbdIsDecsn, BW는 bdwtIsDecsn"""
     end = date.today()
     issues = {}
     for back in (0, 1825):  # 최근 5년 + 그 전 5년
         e = end - timedelta(days=back)
         s = e - timedelta(days=1825)
-        data = _dart("cvbdIsDecsn.json", corp_code=corp, bgn_de=s.strftime("%Y%m%d"), end_de=e.strftime("%Y%m%d"))
+        data = _dart(path, corp_code=corp, bgn_de=s.strftime("%Y%m%d"), end_de=e.strftime("%Y%m%d"))
         for r in (data or {}).get("list", []):
             tm = _num(r.get("bd_tm"))
             if tm is None:
@@ -735,6 +805,7 @@ def _cb_report(corp, with_history=False):
             "전환청구기간": f"{b} ~ {e2}" if b and e2 else None,
             "지금 전환 가능": bool(b and e2 and b <= today <= e2),
             "만기": str(maturity) if maturity else r.get("bd_mtd"),
+            "납입일": str(_date(r.get("pymd"))) if _date(r.get("pymd")) else None,
             "표면/만기 이자율(%)": f"{r.get('bd_intr_ex')} / {r.get('bd_intr_sf')}",
             "리픽싱 하한(원)": _num(r.get("act_mktprcfl_cvprc_lwtrsprc")),
             "잔액 기준": (snap["기준"] if snap else "발행 결정 공시(이후 잔액 공시를 찾지 못함)")
@@ -796,6 +867,99 @@ def get_cb_status(company: str) -> dict:
         "미전환 잔액에 포함됩니다(나중에 재매각되면 시장에 나옵니다). 소각 예정 매입분이 실제로 소각됐는지는 공시로 확인되지 않아 "
         "결정 공시 기준으로 셉니다. 전환 가능 주식 수 = 잔액 ÷ 현재 전환가(소수점 버림)이라 공시 숫자와 1주 차이 날 수 있습니다.")
     return out
+
+
+def _bw_report(corp):
+    """행사 기간이 남은 신주인수권부사채(BW)의 회차별 현황. 발행 공시에서 시작해 가장 최근 잔액 공시(행사가 조정·신주인수권 행사·
+    만기 전 취득)의 값으로 바꿈. 읽지 못한 공시가 있으면 옛 값을 쓰지 않고 행사가를 비워 둠"""
+    today = date.today()
+    issues = {tm: r for tm, r in _cb_issues(corp, "bdwtIsDecsn.json").items()
+              if (_date(r.get("expd_edd")) or _date(r.get("bd_mtd")) or today) >= today}
+    if not issues:
+        return []
+    first = min((_date(r.get("rcept_no", "")[:8]) or today) for r in issues.values())
+    docs = _list_disclosures(corp, min(max(365, (today - first).days + 31), 3650), _BW_KEYS, max_pages=10)
+    snaps, broken = {}, {}
+    for n, d in enumerate(x for x in docs if _bw_kind(x["제목"])):  # 최신순
+        if n >= 40 or all(tm in snaps or tm in broken for tm in issues):
+            break
+        kind, day = _bw_kind(d["제목"]), _date(d["날짜"])
+        text = _safe_doc(d["rcept_no"])
+        if "신주인수권부사채" not in text and "신주인수권증권" not in text:
+            continue
+        if kind == "adjust":
+            rows = [{"회차": r["회차"], "잔액": r["잔액"], "행사가": r["조정후"], "적용일": r["적용일"]} for r in parse_bw_adjustments(text)]
+            other = "미행사증권의 권면" in text and not re.search(r"증권의 종류\s*\|[^|]*신주인수권부사채", text)
+        elif kind == "exercise":
+            rows = parse_bw_exercise(text)
+            other = "전환사채 잔액" in text or "교환사채 잔액" in text
+        else:
+            p = parse_cb_buyback(text, d["제목"])
+            div = str((issues.get(p["회차"]) or {}).get("bdwt_div_atn") or "")
+            if p["회차"] not in issues or div.strip() == "분리":
+                continue  # 분리형은 사채만 갚고 신주인수권은 그대로 남음
+            rows = [{"회차": p["회차"], "잔액": p["취득후 잔액"], "행사가": p["보고일 전환가액"]}]
+            other = False
+        if not rows and not other:  # 신주인수권 공시가 맞는데 표를 못 읽음
+            for tm in issues:
+                if tm not in snaps:
+                    broken.setdefault(tm, d)
+        what = {"adjust": "행사가액 조정 공시", "exercise": "신주인수권행사 공시의 잔액표", "buy": "만기 전 사채취득 공시"}[kind]
+        for r in rows:
+            tm = r["회차"]
+            if tm in issues and tm not in snaps and tm not in broken:
+                if r["잔액"] is None or not r["행사가"]:
+                    broken[tm] = d
+                else:
+                    snaps[tm] = {**r, "기준": f"{d['날짜']} {what}", "날짜": day, "rcept_no": d["rcept_no"]}
+    out = []
+    for tm in sorted(issues):
+        r, s, bad = issues[tm], snaps.get(tm), broken.get(tm)
+        left = None if bad else s["잔액"] if s else _num(r.get("bd_fta"))
+        price = None if bad else s["행사가"] if s else _num(r.get("ex_prc"))
+        if left == 0:
+            continue
+        src = (f"{bad['날짜']} 공시를 읽지 못해 지금 값을 알 수 없음" if bad else s["기준"] if s
+               else "발행 결정 공시(이후 조정·행사 공시를 찾지 못함)")
+        b, e = _date(r.get("expd_bgd")), _date(r.get("expd_edd"))
+        out.append({
+            "회차": tm,
+            "종류": re.sub(r"\s+", " ", r.get("bd_knd") or "").strip() or None,
+            "분리 여부": r.get("bdwt_div_atn"),
+            "미행사 잔액(원)": left,
+            "현재 행사가(원)": price,
+            "행사 가능 주식 수": left // price if left and price else None,
+            "발행액(원)": _num(r.get("bd_fta")),
+            "행사 기간": f"{b} ~ {e}" if b and e else None,
+            "지금 행사 가능": bool(b and e and b <= today <= e),
+            "만기": str(_date(r.get("bd_mtd"))) if _date(r.get("bd_mtd")) else r.get("bd_mtd"),
+            "납입일": str(_date(r.get("pymd"))) if _date(r.get("pymd")) else None,
+            "표면/만기 이자율(%)": f"{r.get('bd_intr_ex')} / {r.get('bd_intr_sf')}",
+            "리픽싱 하한(원)": _num(r.get("act_mktprcfl_cvprc_lwtrsprc")),
+            "기준": src,
+            "행사가 적용일": (s or {}).get("적용일"),
+            "rcept_no": (bad or s or {}).get("rcept_no") or r.get("rcept_no"),
+        })
+    return out
+
+
+@mcp.tool()
+def get_bw_status(company: str) -> dict:
+    """행사 기간이 남은 신주인수권부사채(BW)의 신주인수권을 회차별로 정리합니다: 미행사 잔액, 현재 행사가, 행사 가능 주식 수,
+    행사 기간, 분리형 여부, 리픽싱 하한. 행사가액 조정·신주인수권 행사·만기 전 취득 공시를 반영합니다.
+    유상증자 때 주주에게 주는 신주인수권증서는 다루지 않습니다."""
+    name, corp, _ = _find(company)
+    if not corp:
+        return _not_found(company)
+    rows = _bw_report(corp)
+    if not rows:
+        return {"회사": name, "info": "행사 기간이 남은 신주인수권부사채(BW)를 찾지 못했습니다(최근 10년 발행 공시 기준)."}
+    return {
+        "회사": name,
+        "회차별": rows,
+        "참고": ("잔액과 행사가는 가장 최근의 행사가액 조정·신주인수권 행사·만기 전 취득 공시 값입니다. "
+               "비분리형은 사채를 갚으면 신주인수권도 없어지고, 분리형은 사채를 갚아도 신주인수권이 남습니다."),
+    }
 
 
 # ================================================================ 2. 유상증자 이력과 납입 기한
