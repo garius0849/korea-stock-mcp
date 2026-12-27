@@ -1,11 +1,9 @@
-"""순위 만들기: 시세 + 최근 1년 실적(data/fin_ttm.json) + 거래소 상태(data/status.json) → site/data/ranking.json
+"""순위 만들기: 시세 + 최근 1년 실적(data/fin_ttm.json) + 거래소 상태(data/status.json) + 남은 CB(data/cb.json) → site/data/ranking.json
 
 쓰는 법 (순서대로. GitHub Actions '순위 갱신'이 평일마다 저절로 한다)
   python fundamentals.py collect         최근 1년 실적
   python site/update_rank.py status      관리종목 목록, 관리종목 지정 우려 공지
-  python site/update_rank.py rank        순위 30곳
-  python site/update_rank.py cb          전환사채가 모두 주식이 되면 몇 배가 되는지 (순위권부터, 하루에 일부씩)
-  python site/update_rank.py rank        CB 결과를 넣어 다시
+  python site/update_rank.py rank        순위 30곳 (남은 전환사채는 data/cb.json, update_cb.py가 따로 모은다)
   python site/update_rank.py fin         새로 오른 종목의 3년 실적
   python site/build.py                   화면
 """
@@ -38,7 +36,7 @@ HOLDING_WORDS = ("홀딩스", "지주", "Holdings", "HOLDINGS")
 
 
 def company_server():
-    """저장소의 분석 함수(calc_dilution, get_profitability)를 그대로 쓴다. 서버로 켜는 데만 필요한 mcp 패키지는
+    """저장소의 분석 함수(get_profitability 등)를 그대로 쓴다. 서버로 켜는 데만 필요한 mcp 패키지는
     설치하지 않아도 되게 빈 껍데기로 대신한다(GitHub Actions에서 따로 설치할 것이 없다)."""
     try:
         import mcp.server.fastmcp  # noqa: F401
@@ -185,7 +183,6 @@ def status():
         raise SystemExit("관리종목 목록이 한 번도 없습니다.")
     else:
         print("관리종목은 지난 목록을 씁니다:", st.get("admin_asof"))
-    st.setdefault("cb", {})
     write_status(st)  # 공지를 못 읽더라도 관리종목 목록은 새것을 쓴다
     st["warn"] = warn_list(st.get("warn") or {}, st["admin"], st.get("warn_asof"))
     st["warn_asof"] = today().isoformat()
@@ -194,7 +191,7 @@ def status():
 
 
 def write_status(st):
-    fu.save(fu.STATUS_PATH, {k: st.get(k) for k in ("admin_asof", "warn_asof", "admin", "warn", "cb")})
+    fu.save(fu.STATUS_PATH, {k: st.get(k) for k in ("admin_asof", "warn_asof", "admin", "warn")})
 
 
 # ------------------------------------------------------------ 순위
@@ -241,6 +238,7 @@ def entry(i, r, st):
 
 def rank():
     rows, fin, st = quotes(), fu.load(fu.PATH), fu.load(fu.STATUS_PATH)
+    st["cb"] = fu.load(fu.CB_PATH).get("codes") or {}
     small = candidates(rows, fin["codes"], st, MAXCAP)
     if len(small) < 60:
         raise SystemExit(f"후보가 너무 적어 저장하지 않습니다: {len(small)}곳")
@@ -257,41 +255,6 @@ def rank():
     print(f"{day} 시세, 후보 {len(small)}곳")
     for x in data["결과"]:
         print(x["순위"], x["종목명"], x["POR"], x["PBR"], x["영업ROE(%)"], x["종합점수"], x["실적"]["기준"], ",".join(x["신호"]))
-
-
-# ------------------------------------------------------------ 전환사채
-
-def cb(limit=60):
-    """후보(500억 미만) 가운데 순위 40위까지는 3일마다, 나머지는 오래된 것부터 하루 limit곳씩 다시 계산."""
-    ca = company_server()
-    d, st = fu.load(RANKING), fu.load(fu.STATUS_PATH)
-    top = [x["코드"] for x in d["결과"]] + d["다음"][:10]
-    rest = d["다음"][10:]
-    old = {c: v for c, v in (st.get("cb") or {}).items() if c in set(top + rest)}
-    age = lambda c: (today() - datetime.strptime(old[c]["d"], "%Y-%m-%d").date()).days if c in old else 999
-    todo = [c for c in top if age(c) >= 3]
-    todo += sorted((c for c in rest if age(c) >= 7), key=lambda c: -age(c))[:max(0, limit - len(todo))]
-    ca._corps()  # 회사 목록을 먼저 한 번만 받는다
-
-    def one(code):
-        try:
-            r = ca.calc_dilution(code)
-            if r.get("현재 대비 배수"):
-                return code, r["현재 대비 배수"], ""
-            return code, None, str(r.get("error"))[:80]
-        except Exception as ex:
-            return code, None, type(ex).__name__
-
-    fail = []
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        for code, x, why in ex.map(one, todo):
-            if x:
-                old[code] = {"x": x, "d": today().isoformat()}
-            else:
-                fail.append(f"{code} {why}")
-    st["cb"] = dict(sorted(old.items()))
-    write_status(st)
-    print(f"CB 계산 {len(todo) - len(fail)}곳, 실패 {len(fail)}곳 {fail[:5]}, 저장 {len(old)}/{len(top + rest)}곳")
 
 
 # ------------------------------------------------------------ 3년 실적
@@ -317,9 +280,7 @@ def fin():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd == "cb":
-        cb(int(sys.argv[2]) if len(sys.argv) > 2 else 60)
-    elif cmd in ("status", "rank", "fin"):
+    if cmd in ("status", "rank", "fin"):
         globals()[cmd]()
     else:
         print(__doc__)

@@ -154,12 +154,19 @@ class Flags(unittest.TestCase):
     def setUp(self):
         self.r = fu.combine({(2025, 4): one(ANN, 4)})
         self.st = {"warn": {"111110": {"d": "2026-12-21", "why": "cap"}, "222220": {"d": "2026-12-21", "why": "price"}},
-                   "admin": {"333330": {}}, "cb": {"111110": {"x": 1.21}, "222220": {"x": 1.03}}}
+                   "admin": {"333330": {}}, "cb": {"111110": {"x": 1.21, "d": ""}, "222220": {"x": 1.03, "d": ""}}}
 
     def test_cap_notice_hidden_when_recovered(self):
         self.assertEqual(fu.flags(self.r, 190, "KOSDAQ", self.st, "111110"), ["관리종목 지정 우려", "CB 물량 21%"])
         self.assertEqual(fu.flags(self.r, 230, "KOSDAQ", self.st, "111110"), ["CB 물량 21%"])
         self.assertEqual(fu.flags(self.r, 900, "KOSDAQ", self.st, "222220"), ["관리종목 지정 우려"])
+
+    def test_cb_line(self):
+        cb = lambda **r: {"cb": {"1": {"d": "", **r}}}
+        self.assertEqual([fu.cb_much(cb(x=x), "1") for x in (1.094, 1.0994, 1.1, 1.5)], [False, False, True, True])
+        self.assertEqual(fu.cb_info(cb(x=1.1897, n=1, h=0.1278), "1"), {"n": 1, "up": 19.0, "held": 12.8, "d": ""})
+        self.assertIsNone(fu.cb_info(cb(x=1.0), "2"))
+        self.assertIsNone(fu.cb_info(None, "2"))
 
     def test_below_line_without_notice(self):
         self.assertEqual(fu.flags(self.r, 299, "KOSPI", self.st, "444440"), ["시총 상장 기준 미달"])
