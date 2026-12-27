@@ -715,7 +715,14 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .rv-head{padding-bottom:clamp(28px,3vw,40px)}
 .rv-head h1{font-size:clamp(28px,5vw,44px)}
 .rv-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(min-width:900px){.rv-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(min-width:900px){.rv-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* 주가 아래 시가총액 */
+.rv-cap{margin:12px 0 0;display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:10px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);max-width:100%}
+.rv-cap:empty{display:none}
+.rv-cap-l{font-weight:600;color:var(--mut)}
+.rv-cap b{font-size:clamp(22px,5vw,28px);font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.rv-cap small{flex-basis:100%;font-size:12px;color:var(--mut)}
+.rv-cap.none b{color:var(--mut)}
 .rv-kpis b{font-size:clamp(20px,5vw,30px)}
 .rv-sum{margin-top:28px;background:var(--card);border-radius:var(--r3);padding:20px}
 .rv-sum h2{font-size:17px;margin:0 0 8px}
