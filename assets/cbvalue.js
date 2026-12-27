@@ -107,7 +107,7 @@
     a = { price: n(a.price), vol: n(a.vol), rf: a.rf == null ? RATE.rf : n(a.rf), credit: a.credit == null ? RATE.credit : n(a.credit), today: a.today };
     return {
       assume: a,
-      cb: (cb['회차별'] || []).map(function (r) { return cbOne(r, a); }), cbError: cb.error || '',
+      cb: (cb['회차별'] || []).map(function (r) { var o = cbOne(r, a); if (!bw && o.why && o.start == null) o.why = '서버 업데이트 뒤에 계산돼요.'; return o; }), cbError: cb.error || '',
       bw: ((bw || {})['회차별'] || []).map(function (r) { return bwOne(r, a); }), bwError: (bw || {}).error || '', bwOld: !bw // bwOld: 신주인수권을 모르는 예전 서버
     };
   }
