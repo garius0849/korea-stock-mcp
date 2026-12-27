@@ -894,3 +894,12 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .fd-card .tln{margin-top:10px}
 .pxc .halt{fill:var(--mut);opacity:.16}
 .rv-px{margin-top:0}.rv-px #px{margin-top:18px}
+
+/* ---------- PDF 리포트 (report.html) ---------- */
+.rp-bar{height:8px;margin-top:18px;border-radius:99px;background:var(--em-t);overflow:hidden}
+.rp-bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--em);transition:width .4s}
+.rp .ctl{margin-top:20px}
+.rp .fd-err{margin-top:16px}
+.rp-pages{display:grid;gap:14px;margin-top:22px}
+.rp-pages canvas{display:block;width:100%;height:auto;border-radius:var(--r1);box-shadow:0 0 0 1px var(--line)}
+@media(min-width:900px){.rp-pages{grid-template-columns:1fr 1fr}}
