@@ -101,6 +101,13 @@ class Same(unittest.TestCase):
         d = w._position("000010")
         self.assertEqual((d["재무기준"], d["영업이익(억)"]), ("최근 1년(2026년 9월까지)", 50))
 
+    def test_limit_cannot_be_dodged(self):
+        """x-forwarded-for를 매번 바꿔 적어도 같은 사람으로 세어야 한다."""
+        req = lambda i: types.SimpleNamespace(headers={"cf-connecting-ip": "1.1.1.1", "x-forwarded-for": f"9.9.9.{i}"}, client=None)
+        w._hits.clear()
+        self.addCleanup(w._hits.clear)
+        self.assertEqual([w._limited(req(i), 1, 3) for i in range(5)], [False, False, False, True, True])
+
     def test_missing_data_is_not_cached(self):
         w.CACHE.data.clear()
         with mock.patch.object(w, "_data_file", lambda p: {}):

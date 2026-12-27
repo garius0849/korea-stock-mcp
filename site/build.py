@@ -188,7 +188,7 @@ def scatter(rows):
         else:
             g.append(f'<rect class="sweet" x="{L}" y="{Y(mv):.1f}" width="{X(mp)-L:.1f}" height="{H-B-Y(mv):.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{H-B-12}">POR과 PBR이 모두 낮은 쪽</text>')
         g.append(f'<line class="med" x1="{L}" x2="{W-R}" y1="{Y(mv):.1f}" y2="{Y(mv):.1f}"/><text class="medt" x="{W-R-4}" y="{Y(mv)-6:.1f}" text-anchor="end">{"영업ROE" if key == "roe" else "PBR"} 중앙값 {fmt(mv)}{unit}</text>')
-        g.append(f'<text class="axt" x="{L}" y="{T-8}">{"영업ROE ↑ 높을수록 잘 범" if key == "roe" else "PBR ↑ 높을수록 비쌈"}</text>')
+        g.append(f'<text class="axt" x="{L}" y="{T-8}">{"영업ROE ↑ 위가 높음" if key == "roe" else "PBR ↑ 위가 높음"}</text>')
         modes[key] = (Y, "".join(g))
     xg = []
     v = 0
@@ -197,7 +197,7 @@ def scatter(rows):
         v += xs
     mp = st.median(r["por"] for r in rows)
     xg.append(f'<line class="med" x1="{X(mp):.1f}" x2="{X(mp):.1f}" y1="{T}" y2="{H-B}"/><text class="medt" x="{X(mp)+6:.1f}" y="{T+12}">POR 중앙값 {f2(mp)}</text>')
-    xg.append(f'<text class="axt" x="{W-R}" y="{H-4}" text-anchor="end">POR(배) → 높을수록 비쌈</text>')
+    xg.append(f'<text class="axt" x="{W-R}" y="{H-4}" text-anchor="end">POR(배) → 오른쪽이 높음</text>')
     # 상위 5곳 이름: 두 축 모드 각각 겹치지 않는 위치
     top = {r["code"] for r in sorted(rows, key=lambda r: r["rank"])[:5]}
     off = {k: {} for k in modes}
@@ -341,7 +341,7 @@ def home():
 
 <section class="band"><div class="wrap">
 <h2>한눈에 보는 30곳</h2>
-<p class="lead">왼쪽으로 갈수록 영업이익에 비해 쌉니다. 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목입니다. 점을 누르면 종목 정보가 뜹니다.</p>
+<p class="lead">왼쪽일수록 영업이익에 비해 시가총액이 작습니다(POR이 낮음). 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목입니다. 점을 누르면 종목 정보가 뜹니다.</p>
 <div class="ctl">
 <div class="seg" role="group" aria-label="세로축"><button id="y-roe" aria-pressed="true">세로축 영업ROE</button><button id="y-pbr" aria-pressed="false">세로축 PBR</button></div>
 <div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span><span>종합점수 상위 5곳 이름 표시</span></div>
@@ -808,6 +808,7 @@ def privacy():
     desc = "회원으로 쓸 때 무엇을 저장하고, 어디에 얼마나 두며, 어떻게 지우는지 안내합니다. 이름, 이메일, 전화번호는 받지 않습니다."
     keep = [
         ("회원 코드", "알아볼 수 없게 바꾼 값(해시)만 저장합니다. 원래 코드는 운영자도 볼 수 없어서, 잃어버리면 찾아 드릴 수 없습니다.", "탈퇴할 때까지"),
+        ("로그인 기록", "로그인한 기기를 알아보는 값을 알아볼 수 없게 바꿔(해시) 저장합니다.", "로그아웃하거나 마지막으로 쓰고 180일이 지날 때까지"),
         ("관심 종목과 알림 설정", "담은 종목, 어떤 공시를 알림으로 받을지.", "탈퇴할 때까지"),
         ("알림 받을 기기 주소", "알림을 켰을 때 아이폰(애플)이나 브라우저가 만들어 준 주소와 암호 열쇠. 기기 이름이나 전화번호는 들어 있지 않습니다.", "알림을 끄거나 탈퇴할 때까지"),
         ("보낸 알림 기록", "어떤 종목의 어떤 공시를 알려 드렸는지.", "180일"),

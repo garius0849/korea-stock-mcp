@@ -105,7 +105,7 @@
         '<span class="q" style="left:25%"></span><span class="q" style="left:50%"></span><span class="q" style="left:75%"></span>' +
         (gb != null ? '<em class="b" style="--x:' + gb + '%" title="비슷한 시총 사이"></em>' : '') +
         (ga != null ? '<em class="a" style="--x:' + ga + '%" title="' + mkt + ' 전체"></em>' : '') + '</div>' +
-        '<div class="pct-l"><span>' + (k[4] ? '낮음' : '비쌈') + '</span><span>' + (k[4] ? '높음' : '쌈') + '</span></div>' +
+        '<div class="pct-l"><span>' + (k[4] ? '낮음' : '높음') + '</span><span>' + (k[4] ? '높음' : '낮음') + '</span></div>' +
         '<p class="pct-n">' + mkt + ' 전체 중앙값 <b class="num">' + fmt(c[d['시장'] + ' 중앙값'], k[3]) + k[2] + '</b> · 비슷한 시총 중앙값 <b class="num">' + fmt(c['비슷한 시총 중앙값'], k[3]) + k[2] + '</b></p></div>';
     }).join('') + '</div>';
     html += '<div class="legend"><span><i class="lg-a"></i>' + mkt + ' 흑자 보통주 ' + fmt(rng[d['시장'] + ' 흑자 보통주']) + '곳 사이</span><span><i class="lg-b"></i>비슷한 시총(' + (rng['비슷한 시총 구간(억)'] ? fmt(rng['비슷한 시총 구간(억)'][0]) + '~' + fmt(rng['비슷한 시총 구간(억)'][1]) + '억' : '') + ') ' + fmt(rng['구간 종목 수']) + '곳 사이</span></div>';
