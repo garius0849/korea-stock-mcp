@@ -82,6 +82,21 @@ class Same(unittest.TestCase):
         r = w.universe()[0][0]
         self.assertEqual(r["calc"], {"year": 2025, "q": 3, "span": "1~9월", "a": 50.0, "p": 0.4, "c": 0.5, "t": 50.0})
 
+    def test_real_data(self):
+        """저장소의 실제 실적 자료 전체로 돌려 본다. 영업이익이 빈 회사(082660 등)가 섞여 있어도 멈추지 않아야 한다."""
+        fin, st = fu.load(fu.PATH), fu.load(fu.STATUS_PATH)
+        q = [{"code": c, "name": "회사" + c, "market": "KOSDAQ", "price": 2000.0, "chg": 0.0, "cap": 300.0, "halt": False, "day": ""}
+             for c in fin["codes"]]
+        w.CACHE.data.clear()
+        with mock.patch.object(w, "_naver_all", lambda: q), mock.patch.object(w, "_data_file", lambda p: fin if p == fu.PATH else st):
+            self.assertEqual(len(w.universe()[0]), len(q))
+            self.assertGreater(self.screen(roe_min=5)["total"], 100)
+            for code in [c for c, f in fin["codes"].items() if f["op"] is None][:5] + ["005930"]:
+                try:
+                    w._position(code)
+                except w.NoData:
+                    pass
+
     def test_position(self):
         d = w._position("000010")
         self.assertEqual((d["재무기준"], d["영업이익(억)"]), ("최근 1년(2026년 9월까지)", 50))
