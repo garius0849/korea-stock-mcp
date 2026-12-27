@@ -306,7 +306,7 @@ _hits, _hit_lock = {}, threading.Lock()
 
 
 def _limited(request, cost=1, per_min=90):
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+    ip = members.client_ip(request)
     now = time.time()
     with _hit_lock:
         q = [t for t in _hits.get(ip, []) if now - t < 60]

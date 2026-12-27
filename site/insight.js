@@ -97,8 +97,10 @@
     html += '<div class="pct-list">' + keys.map(function (k, i) {
       var c = C[k[0]] || {}, pa = num(c[d['시장'] + ' 내 백분위']), pb = num(c['비슷한 시총 내 백분위']);
       var ga = pa == null ? null : (k[4] ? pa : 100 - pa), gb = pb == null ? null : (k[4] ? pb : 100 - pb);
-      var tone = /매력적$/.test(c['판정'] || '') && !/덜/.test(c['판정']) ? 'good' : /덜/.test(c['판정'] || '') ? 'bad' : '';
-      return '<div class="pct" style="--i:' + i + '"><div class="pct-h"><b>' + k[1] + ' <span class="num">' + fmt(c['이 종목'], k[3]) + k[2] + '</span></b><span class="vb ' + tone + '">' + esc(c['판정'] || '') + '</span></div>' +
+      // 서버의 판정 말(매력적 등)은 권유로 읽힐 수 있어 화면에는 높고 낮음만 적는다
+      var less = /덜/.test(c['판정'] || ''), more = !less && /매력적$/.test(c['판정'] || ''), tone = more ? 'good' : less ? 'bad' : '';
+      var say = !(more || less) ? (c['판정'] ? '시장 가운데쯤' : '') : '시장보다 ' + (more === k[4] ? '높은 편' : '낮은 편');
+      return '<div class="pct" style="--i:' + i + '"><div class="pct-h"><b>' + k[1] + ' <span class="num">' + fmt(c['이 종목'], k[3]) + k[2] + '</span></b><span class="vb ' + tone + '">' + say + '</span></div>' +
         '<div class="pct-t" role="img" aria-label="' + k[1] + ' 백분위: ' + mkt + ' 전체 상위 ' + (ga == null ? '–' : fmt(100 - ga)) + '%">' +
         '<span class="q" style="left:25%"></span><span class="q" style="left:50%"></span><span class="q" style="left:75%"></span>' +
         (gb != null ? '<em class="b" style="--x:' + gb + '%" title="비슷한 시총 사이"></em>' : '') +
@@ -125,6 +127,7 @@
       var c = C[k[0]] || {}, x = num(c['이 회사']), med = num(c['동종 중앙값']), v = c['판정'] || '';
       var tone = /좋음/.test(v) ? 'good' : /나쁨/.test(v) ? 'bad' : '';
       if (tone) cnt[tone]++;
+      var say = tone ? '동종보다 ' + ((tone === 'good') === k[3] ? '높은 편' : '낮은 편') : v ? '동종과 비슷' : '';
       if (k[4]) html += '<h3 class="peer-sec">' + k[4] + '</h3>';
       var vals = P.map(function (p) { return { n: p['회사'], v: num(p[k[0]]), o: (out[k[0]] || []).indexOf(p['회사']) >= 0 }; }).filter(function (p) { return p.v != null; });
       var inl = vals.filter(function (p) { return !p.o; }).map(function (p) { return p.v; });
@@ -136,13 +139,13 @@
       var dots = vals.map(function (p, j) { var off = p.v < lo ? ' ol' : p.v > hi ? ' or' : ''; return '<i class="pd' + off + '" style="--x:' + X(p.v).toFixed(1) + '%;--j:' + j + '" title="' + esc(p.n) + ' ' + fmt(p.v, 1) + k[2] + '"></i>'; }).join('');
       var zero = lo < 0 && hi > 0 ? '<span class="z0" style="left:' + X(0).toFixed(1) + '%"></span>' : '';
       var right = (k[3] ? '높음' : '낮음');
-      html += '<div class="prow" style="--i:' + i + '"><div class="pr-h"><b>' + k[1] + '</b><span class="vb ' + tone + '">' + esc(v.replace(/\s*\(.*\)$/, '')) + '</span></div>' +
+      html += '<div class="prow" style="--i:' + i + '"><div class="pr-h"><b>' + k[1] + '</b><span class="vb ' + tone + '">' + say + '</span></div>' +
         '<div class="pr-t">' + zero + (med != null ? '<span class="md" style="left:' + X(med).toFixed(1) + '%"></span>' : '') + dots +
         (x != null ? '<em class="' + (X(x) > 66 ? 'r' : X(x) < 20 ? 'l' : '') + (x < 0 && /%/.test(k[2]) ? ' neg' : '') + '" style="--x:' + X(x).toFixed(1) + '%"><span class="num">' + fmt(x, 1) + k[2] + '</span></em>' : '') + '</div>' +
-        '<p class="pr-n">' + (x == null ? '이 회사는 계산 불가(적자·자본잠식) · ' : '') + '동종 중앙값 <b class="num">' + fmt(med, 1) + k[2] + '</b>' + (k[3] ? '' : ' · 낮을수록 좋음') + '</p></div>';
+        '<p class="pr-n">' + (x == null ? '이 회사는 계산 불가(적자·자본잠식) · ' : '') + '동종 중앙값 <b class="num">' + fmt(med, 1) + k[2] + '</b>' + (k[3] ? '' : ' · 낮을수록 부담이 적은 지표') + '</p></div>';
     });
     html += '</div>';
-    var head = '<div class="ins-verdict"><b>' + P.length + '곳과 견준 8개 지표</b><p><span class="vb good">좋음 ' + cnt.good + '</span> <span class="vb bad">나쁨 ' + cnt.bad + '</span> <span class="vb">비슷·계산 불가 ' + (8 - cnt.good - cnt.bad) + '</span></p></div>';
+    var head = '<div class="ins-verdict"><b>' + P.length + '곳과 견준 8개 지표</b><p><span class="vb good">앞선 지표 ' + cnt.good + '</span> <span class="vb bad">뒤진 지표 ' + cnt.bad + '</span> <span class="vb">비슷·계산 불가 ' + (8 - cnt.good - cnt.bad) + '</span></p></div>';
     var flags = (d['눈여겨볼 점'] || []).concat(['동종 회사는 대개 업종 대표 대형주라, PER·POR·PBR 차이에는 회사 크기 차이도 섞여 있습니다.']);
     html += '<ul class="list">' + flags.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>';
     html += '<p class="ok">' + esc(d['기준'] || '') + '. 점을 누르거나 길게 누르면 회사 이름이 보여요.</p>';

@@ -123,7 +123,7 @@ def foot(depth=0):
 <b>{SITE}</b>
 <span>시가총액은 네이버 금융 시세({ASOF} 기준), 재무 수치는 금융감독원 DART의 사업보고서와 분기보고서, 관리종목은 한국거래소에서 가져왔습니다.</span>
 <span>단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않습니다.</span>
-<span><a href="{pre}method.html">선정 기준과 용어 설명 보기</a></span>
+<span><a href="{pre}method.html">선정 기준과 용어 설명</a> · <a href="{pre}privacy.html">회원 정보 안내</a></span>
 <span class="ver">화면 버전 {BUILD}</span>
 </div></footer>
 </body>
@@ -184,9 +184,9 @@ def scatter(rows):
             v += ys
         mp, mv = st.median(r["por"] for r in rows), st.median(r[key] for r in rows)
         if hi_good:
-            g.append(f'<rect class="sweet" x="{L}" y="{T}" width="{X(mp)-L:.1f}" height="{Y(mv)-T:.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{T+20}">싸고 잘 버는 구역</text>')
+            g.append(f'<rect class="sweet" x="{L}" y="{T}" width="{X(mp)-L:.1f}" height="{Y(mv)-T:.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{T+20}">POR은 낮고 영업ROE는 높은 쪽</text>')
         else:
-            g.append(f'<rect class="sweet" x="{L}" y="{Y(mv):.1f}" width="{X(mp)-L:.1f}" height="{H-B-Y(mv):.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{H-B-12}">영업이익·장부가 모두 싼 구역</text>')
+            g.append(f'<rect class="sweet" x="{L}" y="{Y(mv):.1f}" width="{X(mp)-L:.1f}" height="{H-B-Y(mv):.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{H-B-12}">POR과 PBR이 모두 낮은 쪽</text>')
         g.append(f'<line class="med" x1="{L}" x2="{W-R}" y1="{Y(mv):.1f}" y2="{Y(mv):.1f}"/><text class="medt" x="{W-R-4}" y="{Y(mv)-6:.1f}" text-anchor="end">{"영업ROE" if key == "roe" else "PBR"} 중앙값 {fmt(mv)}{unit}</text>')
         g.append(f'<text class="axt" x="{L}" y="{T-8}">{"영업ROE ↑ 높을수록 잘 범" if key == "roe" else "PBR ↑ 높을수록 비쌈"}</text>')
         modes[key] = (Y, "".join(g))
@@ -256,7 +256,7 @@ def strip(label, key, me, fmt, unit, low_good=True, tag=True):
     side = "r" if pos > 70 else ""
     return (f'<div class="strip"><div class="st-h"><b>{E(label)}</b><span>30곳 중 {better+1}번째로 {"낮음" if low_good else "높음"}</span></div>'
             f'<div class="st-t">{dots}<em class="{side}" style="--x:{pos:.1f}%"><span class="num">{fmt(me[key])}{unit}</span></em></div>'
-            f'<div class="st-l num"><span>{fmt(lo)}{unit}{" · 쌈" if low_good and tag else ""}</span><span>{fmt(hi)}{unit}{" · 좋음" if not low_good and tag else ""}</span></div></div>')
+            f'<div class="st-l num"><span>{fmt(lo)}{unit}</span><span>{fmt(hi)}{unit}</span></div></div>')
 
 def grouped(y):
     """연도별 영업이익·영업현금흐름 묶음 막대(음수는 기준선 아래)."""
@@ -591,9 +591,9 @@ def market():
 <h2>크기별 비교</h2>
 <p class="lead">모두 중앙값입니다. 진한 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 {len(U)}곳 안에서 POR 중앙값이 가장 낮은 그룹은 {cheapest[0]}입니다.{"" if not small_bands else " " + "·".join(n for n, _, _ in small_bands) + "는 표본이 5곳 이하라 중앙값이 흔들리기 쉽습니다."}</p>
 <div class="cmp">
-{block("POR (시가총액 ÷ 영업이익, 낮을수록 쌈)", bands, "por", f2, "배")}
-{block("PBR (시가총액 ÷ 자본, 낮을수록 쌈)", bands, "pbr", f2, "배")}
-{block("영업ROE (영업이익 ÷ 자본, 높을수록 좋음)", bands, "roe", f1, "%")}
+{block("POR (시가총액 ÷ 영업이익)", bands, "por", f2, "배")}
+{block("PBR (시가총액 ÷ 자본)", bands, "pbr", f2, "배")}
+{block("영업ROE (영업이익 ÷ 자본)", bands, "roe", f1, "%")}
 </div>
 </div></section>
 
@@ -772,7 +772,7 @@ def review():
 <h1>종목 리뷰</h1>
 <p class="lead">회사 이름(일부만 넣어도 돼요)이나 종목코드 6자리를 넣고 리뷰 보기를 누르세요. 재무 추세, 전환사채·희석, 대주주, 위험 신호, 주요 공시를 한 화면에 정리해 드려요.</p>
 <form class="fd-form rv-form" id="rf" autocomplete="off" role="search">
-<label class="rv-q"><span>회사</span><input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="이름 또는 종목코드 (예: 아이오케이, 078860)" aria-label="회사 이름 또는 종목코드"></label>
+<label class="rv-q"><span>회사</span><input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="이름 또는 종목코드 (예: 삼성전자, 005930)" aria-label="회사 이름 또는 종목코드"></label>
 <button class="btn big-btn" type="submit">리뷰 보기</button>
 </form>
 <div id="sug" class="rv-sugw" hidden aria-live="polite"></div>
@@ -795,12 +795,61 @@ def member():
 <h1>내 종목</h1>
 <p class="lead">관심 종목을 담아 두면 새 공시와 CB 변동을 아이폰으로 알려 드려요.</p>
 <div id="mb"></div>
-<p class="note">DART 공시를 자동으로 읽어 보내는 알림이라 늦거나 빠질 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다.</p>
+<p class="note">DART 공시를 자동으로 읽어 보내는 알림이라 늦거나 빠질 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다. 무엇을 저장하는지는 <a href="privacy.html?v={BUILD}">회원 정보 안내</a>에 있어요.</p>
 </div></section>
 </main>
 '''
     h += foot()
     open(f"{OUT}/member.html", "w", encoding="utf-8").write(h)
+
+# ---------- 회원 정보 안내 ----------
+# members.py가 실제로 저장하는 것과 같아야 한다. 저장 항목이나 기간을 바꾸면 여기도 고친다.
+def privacy():
+    desc = "회원으로 쓸 때 무엇을 저장하고, 어디에 얼마나 두며, 어떻게 지우는지 안내합니다. 이름, 이메일, 전화번호는 받지 않습니다."
+    keep = [
+        ("회원 코드", "알아볼 수 없게 바꾼 값(해시)만 저장합니다. 원래 코드는 운영자도 볼 수 없어서, 잃어버리면 찾아 드릴 수 없습니다.", "탈퇴할 때까지"),
+        ("관심 종목과 알림 설정", "담은 종목, 어떤 공시를 알림으로 받을지.", "탈퇴할 때까지"),
+        ("알림 받을 기기 주소", "알림을 켰을 때 아이폰(애플)이나 브라우저가 만들어 준 주소와 암호 열쇠. 기기 이름이나 전화번호는 들어 있지 않습니다.", "알림을 끄거나 탈퇴할 때까지"),
+        ("보낸 알림 기록", "어떤 종목의 어떤 공시를 알려 드렸는지.", "180일"),
+        ("가입한 날과 마지막으로 쓴 날", "가입만 하고 아무것도 담지 않은 자리는 7일 뒤에 비웁니다.", "탈퇴할 때까지"),
+    ]
+    dl = "".join(f"<dt>{E(a)}</dt><dd>{E(b)}<small>두는 기간: {E(c)}</small></dd>" for a, b, c in keep)
+    h = head("회원 정보 안내", desc, "privacy.html")
+    h += nav("member")
+    h += f'''<main id="main">
+<section class="hero"><div class="wrap">
+<h1>회원 정보 안내</h1>
+<p class="lead">이름, 이메일, 전화번호, 비밀번호는 받지 않습니다. 내 종목과 알림에 꼭 필요한 것만 저장하고, 탈퇴하면 바로 지웁니다.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>저장하는 것</h2>
+<dl class="terms">{dl}</dl>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>어디에 두고 누구에게 가나</h2>
+<ul class="list">
+<li>회원 자료는 해외 업체인 Neon의 데이터베이스(미국)에 두고, 서버는 해외 업체인 Render를 씁니다.</li>
+<li>알림은 애플, 구글 같은 기기 회사의 알림 서비스를 거쳐 갑니다. 내용은 암호로 바꿔 보냅니다.</li>
+<li>접속 주소(IP)는 장난 가입과 지나친 요청을 막으려고 서버 메모리에서 잠깐 쓰고 회원 자료에는 저장하지 않습니다. Render 같은 업체의 접속 기록에는 남을 수 있습니다.</li>
+<li>회원 자료를 팔거나 광고에 쓰지 않습니다.</li>
+<li>쓰는 기기에는 로그인 상태, 회원 코드, 관심 종목이 저장됩니다. 로그아웃하거나 브라우저 자료를 지우면 사라집니다.</li>
+</ul>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>보고, 고치고, 지우기</h2>
+<ul class="list">
+<li>저장된 관심 종목과 알림 기록은 <a href="member.html?v={BUILD}">내 종목</a>에서 볼 수 있습니다.</li>
+<li>관심 종목과 알림 설정은 같은 화면에서 바로 바꿉니다.</li>
+<li>맨 아래의 회원 탈퇴를 누르면 위 자료가 모두 바로 지워집니다.</li>
+</ul>
+</div></section>
+</main>
+'''
+    h += foot()
+    open(f"{OUT}/privacy.html", "w", encoding="utf-8").write(h)
 
 # ---------- 순위에서 빠진 종목 ----------
 # 예전에는 매번 stocks 폴더를 통째로 지워서, 순위 밖으로 빠진 종목 주소가 구글에서 404가 됐다.
@@ -856,7 +905,7 @@ def notfound():
 </div></section>
 </main>
 '''
-    h += foot(0).replace('href="method.html"', f'href="{BASE}method.html"')
+    h += foot(0).replace('href="method.html"', f'href="{BASE}method.html"').replace('href="privacy.html"', f'href="{BASE}privacy.html"')
     open(f"{OUT}/404.html", "w", encoding="utf-8").write(h)
 
 GONE = gone_names()
@@ -878,7 +927,7 @@ shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
 shutil.copy(os.path.join(HERE, "review.js"), f"{OUT}/assets/review.js")
 shutil.copy(os.path.join(HERE, "member.js"), f"{OUT}/assets/member.js")
 shutil.copy(os.path.join(HERE, "sw.js"), f"{OUT}/sw.js")  # 알림 받기. 사이트 맨 위에 있어야 모든 화면에서 통한다
-home(); market(); method(); finder(); review(); member()
+home(); market(); method(); finder(); review(); member(); privacy()
 for i, s in enumerate(S): stock(i, s)
 for code, name in GONE.items(): gone(code, name)
 notfound()
@@ -886,7 +935,7 @@ open(f"{OUT}/.nojekyll", "w").write("")
 if VER.get("google_file"):  # 구글 Search Console 소유 확인 파일 (지우면 확인이 풀림)
     open(f"{OUT}/{VER['google_file']}", "w").write(f"google-site-verification: {VER['google_file']}")
 open(f"{OUT}/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n")
-urls = ["", "finder.html", "review.html", "market.html", "method.html"] + [f"stocks/{s['code']}.html" for s in S]
+urls = ["", "finder.html", "review.html", "market.html", "method.html", "privacy.html"] + [f"stocks/{s['code']}.html" for s in S]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{BASE}{u}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for u in urls) + "</urlset>\n"
 open(f"{OUT}/sitemap.xml", "w").write(sm)
 print("OK", ASOF, len(S), "stocks")
