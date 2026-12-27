@@ -128,8 +128,11 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-27-9';
+const BUILD = '2026-12-27-10';
 const ONSITE = /github\.io$/.test(location.hostname);
+// 앱 홈을 거쳐 들어왔는지. 바탕화면에 따로 둔 이 앱 아이콘으로 바로 열면 "나가기"를 숨겨요 (다른 앱처럼 위로 쓸어 올려 닫으면 돼요)
+const VIA_HOME = (() => { try { return sessionStorage.getItem('viaHome') === '1'; } catch (e) { return false; } })();
+const OWNICON = !VIA_HOME && typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
 const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
 const NOMI = 'https://nominatim.openstreetmap.org';
 const PHOTON = 'https://photon.komoot.io'; // 노미나팀이 안 될 때 쓰는 예비 검색
@@ -151,7 +154,7 @@ function checkVersion() {
 checkVersion();
 addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
-if (ONSITE) $('exit').hidden = false;
+if (ONSITE && !OWNICON) $('exit').hidden = false;
 
 const S = (() => {
   const d = { lat: 37.5665, lon: 126.978, z: 13, recent: [] };
