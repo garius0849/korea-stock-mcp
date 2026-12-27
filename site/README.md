@@ -49,6 +49,15 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 - 쓰는 주소: 기존 `summary`·`trend`·`capital`·`holders`·`anomaly`·`pstats`에 새 주소 두 개 `/api/search?q=`(상장사 전체 이름 찾기)와 `/api/stock/{code}/profile`(DART 기업개황·상장 유지 기준·관리종목 지정 위험).
 - 새 주소가 Render에 아직 없으면: 이름 찾기는 `/api/screen?q=`(흑자 회사만)로 대신하고, 회사 개요·상장 위험 칸은 "서버 업데이트 뒤에 보여요"라고 띄운다.
 
+## PDF 리포트 (report.html)
+
+- 회사를 고르면 종목 리뷰와 같은 주소들을 불러 A4 몇 쪽짜리 PDF를 만든다. PDF는 서버가 아니라 휴대폰 안에서 만든다(무료 서버 메모리를 쓰지 않고, 바깥 라이브러리도 없다).
+- 저장은 공유 창(`navigator.share`)으로 한다. 아이폰 홈 화면 앱에서는 새 창이나 내려받기로 열면 돌아올 길이 없기 때문이다. 공유 창이 없는 브라우저에서는 내려받기 단추가 나온다.
+- `report.js`: 내용과 화면. 항목은 `build()` 안에 차례대로 있고, `part('주소 이름', '제목', …)` 하나가 절 하나다. 새 주소를 쓰면 맨 위 `KINDS`에도 더한다.
+- `pdf.js`: 글·선·네모를 PDF와 화면 미리보기에 똑같이 그리는 도구. 쓴 글자만 골라 파일에 담는다.
+- 회사 찾기, 서버 부르기, 한 줄 요약 문장, 공시 고르는 규칙은 `review.js` 것을 그대로 쓴다(`report.js`가 먼저 실려 있으면 `review.js`가 `KSReport.open`으로 넘긴다).
+- `fonts/`: PDF에 넣는 글꼴(Wanted Sans에서 자주 쓰는 글자만, SIL OFL). 다시 만들 때는 `fonts/make_report_font.py`. 여기에 없는 글자는 휴대폰 글꼴로 그려 그림으로 넣는다.
+
 ## 내 종목: 회원·관심 종목·알림 (member.html)
 
 - 화면: `site/member.js`(모든 화면에 실림. 종목 화면의 `data-star` 자리에 '관심 종목 담기' 버튼도 만든다), 알림 받기: `site/sw.js`(사이트 맨 위 `docs/sw.js`로 복사).
