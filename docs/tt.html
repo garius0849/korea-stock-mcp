@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><pre id=o>running</pre><script>
+const P=['index.html','finder.html','review.html','member_in.html','market.html','method.html','404.html','stocks/046940.html','stocks/016250.html'];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{let out=[];for(const w of [375,320])for(const u of P){const f=document.createElement('object');f.width=w;f.height=560;f.type='text/html';f.data=u;document.body.append(f);await new Promise(r=>f.onload=r);await wait(700);
+const d=f.contentDocument,W=f.contentWindow||d.defaultView,D=d.getElementById('menu'),O=d.getElementById('menu-open'),r=[];
+const hit=(x,y)=>{const e=d.elementFromPoint(x,y);e.dispatchEvent(new W.MouseEvent('click',{bubbles:true,cancelable:true,clientX:x,clientY:y}));return e};
+O.click();await wait(350);r.push('open='+D.open);
+const b=D.getBoundingClientRect();r.push('w='+Math.round(b.width)+' h='+Math.round(b.height));
+const L=[...D.querySelectorAll('.menu a,.exitb')];r.push('items='+L.map(a=>a.textContent).join('/'));r.push('cur='+[...D.querySelectorAll('[aria-current]')].map(a=>a.textContent));
+r.push('overflow='+L.concat([...D.querySelectorAll('.logo')]).filter(a=>a.scrollWidth>a.clientWidth+1).length);
+{const e=hit(120,470);await wait(250);r.push('inside('+e.className+')stays='+D.open)}
+if(D.open){const e=hit(w-10,300);await wait(350);r.push('outside('+e.tagName+')closed='+!D.open)}
+O.click();await wait(350);d.getElementById('menu-close').click();await wait(350);r.push('X closed='+!D.open+' expanded='+O.getAttribute('aria-expanded'));
+O.click();await wait(100);d.getElementById('menu-close').click();O.click();await wait(400);r.push('fast reopen='+D.open);
+r.push('pagewide='+(d.documentElement.scrollWidth>d.documentElement.clientWidth));
+r.push('links='+L.map(a=>new URL(a.href).pathname.split('/docs/').pop()).join(','));
+out.push(w+' '+u+': '+r.join(' | '));f.remove();o.textContent=out.join('\n')}o.textContent+='\nDONE'})();
+</script>
