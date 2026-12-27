@@ -120,7 +120,7 @@
     var m = function (k) { return P.map(function (p) { return num((p['금액(억원)'] || {})[k]); }); };
     var r = function (k) { return P.map(function (p) { return num((p['지표'] || {})[k]); }); };
     var ni = m('지배주주순이익').some(function (v) { return v != null; }) ? m('지배주주순이익') : m('당기순이익');
-    box.innerHTML = '<div class="two"><div class="fd-card"><h3>매출액과 영업이익률</h3><div id="c1"></div></div><div class="fd-card"><h3>이익은 현금으로 들어왔나</h3><p class="ok">네 칸의 눈금이 같아서 높이를 그대로 견줄 수 있어요. 단위 억 원.</p><div id="c2"></div></div></div><div class="tiles" id="c3"></div><ul class="list" id="c4"></ul>';
+    box.innerHTML = '<div class="two"><div class="fd-card"><h3>매출액과 영업이익률</h3><div id="c1"></div></div><div class="fd-card"><h3>이익은 현금으로 들어왔나</h3><p class="ok">네 칸의 눈금이 같아서 높이를 그대로 견줄 수 있어요.</p><div id="c2"></div></div></div><div class="tiles" id="c3"></div><ul class="list" id="c4"></ul>';
     function draw() {
       lines($('#c1'), yrs, [{ name: '매출액', v: m('매출액') }, { name: '영업이익률', v: r('영업이익률(%)'), unit: '%', dec: 1 }]);
       lines($('#c2'), yrs, [{ name: '영업이익', v: m('영업이익') }, { name: '순이익', v: ni }, { name: '영업현금흐름', v: m('영업현금흐름') }, { name: 'FCF(잉여현금흐름)', v: m('FCF') }], { shared: true, h: 92 });

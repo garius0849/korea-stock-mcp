@@ -379,7 +379,7 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
  .tbl table:not(.rank){font-size:14px}
  .tbl th,.tbl td{padding-inline:4px}
  .tbl th:first-child,.tbl td:first-child{padding-left:0}.tbl th:last-child,.tbl td:last-child{padding-right:0}
- .two .chart.tln .ax{font-size:17px}.two .chart.tln .bv{font-size:18.5px}.two .chart.tln .axt{font-size:19px}
+ .two .chart.tln:not(.fx) .ax{font-size:17px}.two .chart.tln:not(.fx) .bv{font-size:18.5px}.two .chart.tln:not(.fx) .axt{font-size:19px}
  /* 순위표: 종목마다 한 줄 묶음, 사이는 가는 선 */
  .tbl:has(table.rank){overflow:visible}
  table.rank tbody{display:grid}
@@ -869,3 +869,4 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .cos b{font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;flex:none}
 .cos span{color:var(--mut);font-size:13.5px;text-align:end;line-height:1.45}
 @media(max-width:380px){.cos a{font-size:14.5px}.cos span{font-size:13px}}
+.fd-card .tln{margin-top:10px}
