@@ -506,6 +506,7 @@ async def fin(request):
 def _capital(code):
     jobs = {
         "cb": POOL.submit(ca.get_cb_status, code),
+        "bw": POOL.submit(ca.get_bw_status, code),
         "dilution": POOL.submit(ca.calc_dilution, code),
         "rights": POOL.submit(ca.get_rights_issue_timeline, code, 1095),
         "events": POOL.submit(ks.get_capital_events, code, 1095),

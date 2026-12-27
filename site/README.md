@@ -45,8 +45,12 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 ## 종목 리뷰 페이지 (review.html)
 
 - 화면: `site/review.js`(build.py가 docs/assets/로 복사), 페이지 틀은 build.py의 `review()`.
-- 회사 이름(일부)이나 종목코드 6자리를 넣으면 web_api.py를 불러 한 화면에 정리한다: 한 줄 요약, 주가·PER·PBR·POR, 회사 개요, 6년 재무 추세, 전환사채·유상증자·희석, 대주주 지분, 상장 위험·회계 이상 신호·1년 주가, 최근 120일 주요 공시.
+- 회사 이름(일부)이나 종목코드 6자리를 넣으면 web_api.py를 불러 한 화면에 정리한다: 한 줄 요약, 주가·PER·PBR·POR, 회사 개요, 6년 재무 추세, 전환사채·유상증자·희석, CB·신주인수권 이론가, 대주주 지분, 상장 위험·회계 이상 신호·1년 주가, 최근 120일 주요 공시.
 - 쓰는 주소: 기존 `summary`·`trend`·`capital`·`holders`·`anomaly`·`pstats`에 새 주소 두 개 `/api/search?q=`(상장사 전체 이름 찾기)와 `/api/stock/{code}/profile`(DART 기업개황·상장 유지 기준·관리종목 지정 위험).
+- CB·신주인수권 이론가: `site/cbvalue.js`. `capital` 응답과 주가·변동성(`pstats`)으로 휴대폰에서 블랙숄즈 계산을 한다. 서버는 계산하지 않는다.
+  계산만 쓰려면 `KSValue.calc(capital, {price, vol})`를 부르면 되고(PDF 등), 빠진 조건 안내 글은 `KSValue.LIMITS`, `KSValue.SCOPE`에 있다.
+  처음에 넣어 두는 국고채·회사채 금리는 파일 맨 위 `RATE`의 네 값이다. 자동으로 바뀌지 않으니 가끔 날짜와 함께 고친다.
+  검증: `node tests/test_cbvalue.js`(교과서 답, 실제 공시의 만기상환율), `python tests/test_cb_bw.py`(공시 읽기).
 - 새 주소가 Render에 아직 없으면: 이름 찾기는 `/api/screen?q=`(흑자 회사만)로 대신하고, 회사 개요·상장 위험 칸은 "서버 업데이트 뒤에 보여요"라고 띄운다.
 
 ## 내 종목: 회원·관심 종목·알림 (member.html)

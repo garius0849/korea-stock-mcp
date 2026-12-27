@@ -9,7 +9,7 @@ OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
 # 파일 주소 뒤에 ?v=버전을 붙여 아이폰(사파리·홈 화면 아이콘)이 예전 파일을 다시 쓰지 않게 하고, 맨 아래에 보여 준다.
 BUILD = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read()
-                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "detail.js", "review.js", "member.js"))).hexdigest()[:7]
+                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "detail.js", "cbvalue.js", "review.js", "member.js"))).hexdigest()[:7]
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "저평가 주식찾기"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
@@ -718,6 +718,7 @@ def review():
 </main>
 <script src="assets/insight.js?v={BUILD}" defer></script>
 <script src="assets/detail.js?v={BUILD}" defer></script>
+<script src="assets/cbvalue.js?v={BUILD}" defer></script>
 <script src="assets/review.js?v={BUILD}" defer></script>
 '''
     h += foot()
@@ -866,6 +867,7 @@ shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
 shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
 shutil.copy(os.path.join(HERE, "detail.js"), f"{OUT}/assets/detail.js")
 shutil.copy(os.path.join(HERE, "review.js"), f"{OUT}/assets/review.js")
+shutil.copy(os.path.join(HERE, "cbvalue.js"), f"{OUT}/assets/cbvalue.js")
 shutil.copy(os.path.join(HERE, "member.js"), f"{OUT}/assets/member.js")
 shutil.copy(os.path.join(HERE, "sw.js"), f"{OUT}/sw.js")  # 알림 받기. 사이트 맨 위에 있어야 모든 화면에서 통한다
 home(); market(); method(); finder(); review(); member(); privacy()
