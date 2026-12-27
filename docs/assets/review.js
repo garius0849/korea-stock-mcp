@@ -185,14 +185,14 @@
     out.innerHTML =
       '<section class="hero rv-head"><div class="wrap"><div id="rv-h">' + skel(2) + '</div>' +
       '<div class="rv-sum" id="rv-sum"><h2>한 줄 요약</h2><ul id="rv-sl"><li class="rv-wait">자료를 모으는 중이에요…</li></ul></div></div></section>' +
-      '<section class="band rv-body"><div class="wrap"><div class="rv-grid">' +
+      '<section class="band rv-body rv-px"><div class="wrap"><div class="fd-ch"><h2>주가</h2><div class="seg sm" id="per"></div></div><div id="px">' + skel(3) + '</div></div></section>' +
+      '<section class="band"><div class="wrap"><div class="rv-grid">' +
       CARDS.map(function (c) {
         return '<article class="fd-card rv-card" id="c-' + c[0] + '"><h3>' + c[1] + '</h3><p class="sub">' + c[2] + '</p><div class="rv-b">' +
           (c[0] === 'risk' ? '<div id="r-listing">' + skel(1) + '</div><div id="r-anom">' + skel(1) + '</div><div id="r-px">' + skel(1) + '</div>' : skel(3)) + '</div></article>';
       }).join('') +
       '</div>' +
       '</div></section>' +
-      '<section class="band"><div class="wrap"><div class="fd-ch"><h2>주가</h2><div class="seg sm" id="per"></div></div><div id="px">' + skel(3) + '</div></div></section>' +
       '<section class="band"><div class="wrap"><h2>최근 5년 실적과 현금</h2><p class="lead" id="finb">DART 사업보고서 기준, 단위 억 원</p><div id="fin">' + skel(4) + '</div></div></section>' +
       '<section class="band"><div class="wrap" data-ins="position"></div></section>' +
       '<section class="band"><div class="wrap" data-ins="peers"></div></section>' +

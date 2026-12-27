@@ -63,6 +63,8 @@
   function renderPrice(box, d) {
     var rows = d.rows, per = $('#per');
     var P = [['1개월', 22], ['3개월', 66], ['6개월', 126], ['1년', 250], ['3년', 9999]], cur = 250;
+    P = P.filter(function (p, i) { return !i || rows.length > P[i - 1][1]; }); // 자료가 짧은 회사는 더 긴 기간 단추를 빼 둔다
+    if (cur > P[P.length - 1][1]) cur = P[P.length - 1][1];
     per.innerHTML = P.map(function (p) { return '<button type="button" data-n="' + p[1] + '" aria-pressed="' + (p[1] === cur) + '">' + p[0] + '</button>'; }).join('');
     $$('button', per).forEach(function (b) { b.onclick = function () { cur = +b.dataset.n; $$('button', per).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); }; });
     function draw() {
@@ -79,6 +81,13 @@
       el('stop', { offset: '0', class: 'gs0' }, gr); el('stop', { offset: '1', class: 'gs1' }, gr);
       el('path', { class: 'area', d: 'M' + pts.join('L') + 'L' + X(R.length - 1).toFixed(1) + ',' + (H - B - VB) + 'L' + X(0) + ',' + (H - B - VB) + 'Z', fill: 'url(#pg)' }, s);
       var line = el('path', { class: 'line', d: 'M' + pts.join('L') }, s);
+      // 거래가 없던 날(거래정지 등)은 회색 띠
+      var off = R.map(function (r) { return !r[2]; }), halt = off.filter(Boolean).length, dx = (W - L - Rr) / Math.max(1, R.length - 1);
+      if (halt) for (var i0 = 0; i0 < R.length; i0++) if (off[i0]) {
+        for (var i1 = i0; off[i1 + 1]; i1++);
+        s.insertBefore(el('rect', { class: 'halt', x: Math.max(L, X(i0) - dx / 2).toFixed(1), y: T, width: Math.max(2, (i1 - i0 + 1) * dx).toFixed(1), height: H - B - T }), s.firstChild);
+        i0 = i1;
+      }
       var vmax = Math.max.apply(null, R.map(function (r) { return r[2] || 0; })) || 1, bw = Math.max(1, (W - L - Rr) / R.length - 1);
       var vg = el('g', { class: 'vol' }, s);
       R.forEach(function (r, i) { var h = (r[2] || 0) / vmax * (VB - 8); el('rect', { x: (X(i) - bw / 2).toFixed(1), y: (H - B - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1) }, vg); });
@@ -104,7 +113,7 @@
       s.addEventListener('pointerleave', function () { cross.style.opacity = 0; tip.hidden = true; });
       box.innerHTML = '<div class="fd-sum sm"><div><b class="num cu ' + cls + '">' + (chg >= 0 ? '+' : '') + fmt(chg, 1) + '%</b><span>기간 수익률</span></div><div><b class="num cu">' + fmt(hi) + '</b><span>최고 종가</span></div><div><b class="num cu">' + fmt(lo) + '</b><span>최저 종가</span></div><div><b class="num cu">' + fmt(c[c.length - 1]) + '</b><span>마지막 종가</span></div></div>';
       var wrap = document.createElement('div'); wrap.className = 'pxw'; wrap.appendChild(s); wrap.appendChild(tip); box.appendChild(wrap);
-      var n = document.createElement('p'); n.className = 'ok'; n.textContent = '그래프 위를 손가락으로 훑으면 날짜별 값이 보여요. ' + (d.note || ''); box.appendChild(n);
+      var n = document.createElement('p'); n.className = 'ok'; n.textContent = ymd(R[0][0]) + '부터 ' + ymd(R[R.length - 1][0]) + '까지의 종가예요. ' + (rows.length < 700 && R.length === rows.length ? '시세 자료가 있는 첫날부터 그렸어요. ' : '') + (halt ? '회색 띠는 거래가 없던 ' + halt + '일(거래정지 등)이에요. ' : '') + '그래프 위를 손가락으로 훑으면 날짜별 값이 보여요. ' + (d.note || ''); box.appendChild(n);
       countUp(box);
       if (!still) { var len = line.getTotalLength ? line.getTotalLength() : 0; if (len) { line.style.strokeDasharray = len; line.style.strokeDashoffset = len; line.getBoundingClientRect(); line.style.transition = 'stroke-dashoffset 1.2s cubic-bezier(.3,.7,.3,1)'; line.style.strokeDashoffset = 0; } }
       reveal(s);
