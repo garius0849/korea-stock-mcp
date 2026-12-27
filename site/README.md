@@ -80,4 +80,7 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 - 알림: GitHub Actions `관심 종목 알림 확인`(.github/workflows/alerts.yml)이 평일 오전 7시~저녁 8시에 30분마다 `/api/alerts/run`을 부른다.
   서버는 DART 전체 공시 목록에서 관심 종목 것만 골라 보내고, CB 공시면 `get_cb_status`로 전환가·남은 금액이 얼마나 달라졌는지 함께 적는다.
   한 번 못 돌면 다음번에 빠진 날짜부터(최대 7일) 다시 본다.
+- 전환가 알림: 같은 확인에서 공시 알림을 보낸 뒤 네이버 시세(`_quotes`)를 받아, 주가가 CB 전환가 아래에서 전환가 이상으로 올라선 회차를 알린다(`members.py`의 `check_touch`, `touch_step`).
+  처음 볼 때 이미 전환가 위면 알리지 않는다. 한 번 알린 뒤에는 주가가 전환가의 95%(`REARM`) 이하로 내려갔다가 다시 닿아야 또 알리고, 같은 회차는 하루 한 번까지다.
+  전환청구 기간 안이고 회사 밖에 남은 CB가 있는 회차만 본다(`live`). 감자·액면분할로 기준가가 바뀐 날은 알리지 않고 상태만 새로 잡는다. 상태는 표 `cb_touch`에 종목·회차별로만 두고 회원 정보는 없다. 켜고 끄기는 `member.touch`.
 - 시험: `TEST_DATABASE_URL=<시험용 빈 Postgres> python -m unittest tests.test_members -v`

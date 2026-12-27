@@ -1,4 +1,4 @@
-"""저평가 주식찾기 회원 기능: 회원 코드 로그인, 관심 종목 저장, 공시·CB 변동 알림
+"""저평가 주식찾기 회원 기능: 회원 코드 로그인, 관심 종목 저장, 공시·CB 변동·CB 전환가 알림
 
 web_api.py가 불러서 주소를 붙인다. 이름·이메일·전화번호는 받지 않는다.
 버튼 한 번으로 가입하면 16자리 회원 코드를 주고, 다른 기기에서는 그 코드로 로그인한다. 저장하는 것은
@@ -15,12 +15,12 @@ web_api.py가 불러서 주소를 붙인다. 이름·이메일·전화번호는 
   POST /api/member/login         {"code"} → 로그인 토큰
   GET  /api/member/me            내 관심 종목·알림 기록·설정
   POST /api/member/watch         {"code", "on"}
-  POST /api/member/settings      {"want": "all"|"cb"}
+  POST /api/member/settings      {"want": "all"|"cb"} 또는 {"touch": true|false}(CB 전환가 알림)
   POST /api/member/push          {"sub": 기기 알림 주소} / {"off": 주소}
   POST /api/member/test          시험 알림
   POST /api/member/logout, /api/member/delete
   GET  /api/quotes?codes=a,b     관심 종목 시세
-  POST /api/alerts/run           새 공시를 확인해 알림을 보냄. GitHub Actions가 30분마다 부른다.
+  POST /api/alerts/run           새 공시와 CB 전환가에 닿은 주가를 확인해 알림을 보냄. GitHub Actions가 30분마다 부른다.
                                  누가 불러도 5분에 한 번만 돌고 개수만 돌려주므로 비밀번호가 없다.
 """
 import base64
@@ -69,7 +69,8 @@ def unb64(s):
 
 # ------------------------------------------------------------ 저장소
 
-# member.uid = 회원 코드의 해시
+# member.uid = 회원 코드의 해시, member.touch = CB 전환가 알림을 받을지
+# cb_touch = 회차마다 주가가 전환가 위에 있는지(up). 종목 자료일 뿐 누가 담았는지는 들어 있지 않다
 SCHEMA = """
 create table if not exists member(
   id bigserial primary key, uid bytea unique not null, want text not null default 'all',
@@ -89,6 +90,10 @@ create table if not exists alert(
 create table if not exists filing_seen(rcept_no text primary key, at timestamptz not null default now());
 create table if not exists cb_snap(code text primary key, rows jsonb not null, at timestamptz not null default now());
 create table if not exists meta(k text primary key, v text not null, at timestamptz not null default now());
+alter table member add column if not exists touch boolean not null default true;
+create table if not exists cb_touch(
+  code text not null, no text not null, conv double precision not null, up boolean not null,
+  px double precision not null, day text not null, primary key(code, no));
 """
 _schema_done, _schema_lock = False, threading.Lock()
 
@@ -289,15 +294,16 @@ def _t(v):
 
 
 def me(con, mid):
-    want, since = con.execute("select want,created from member where id=%s", (mid,)).fetchone()
-    snaps = {}
+    want, touch, since = con.execute("select want,touch,created from member where id=%s", (mid,)).fetchone()
+    snaps, today = {}, datetime.now(KST).date()
     watch = con.execute("""select w.code,w.name,w.added,s.rows from watch w left join cb_snap s using(code)
                            where member_id=%s order by w.added desc""", (mid,)).fetchall()
     for code, _, _, rows in watch:
-        snaps[code] = [{"no": r["no"], "left": r["left"], "price": r["price"], "from": r["from"]} for r in rows or []]
+        snaps[code] = [{"no": r["no"], "left": r["left"], "price": r["price"], "from": r["from"],
+                        "live": live(r, today)} for r in rows or []]
     last = con.execute("select at from meta where k='ok'").fetchone()
     return {
-        "since": _t(since), "want": want, "max": WATCH_MAX,
+        "since": _t(since), "want": want, "touch": touch, "max": WATCH_MAX,
         "watch": [{"code": c, "name": n, "added": _t(a), "cb": snaps[c]} for c, n, a, _ in watch],
         "push": con.execute("select count(*) from push where member_id=%s", (mid,)).fetchone()[0],
         "alerts": [{"code": c, "name": n, "title": t, "body": b, "url": u, "at": _t(a)} for c, n, t, b, u, a in con.execute(
@@ -355,7 +361,8 @@ def snap(status):
         raise ValueError("CB 현황을 읽지 못함")
     return [{"no": r.get("회차"), "left": r.get("미전환 잔액(원)"), "price": r.get("현재 전환가(원)"),
              "shares": r.get("전환 가능 주식 수"), "own": r.get("회사 보유분(원)"),
-             "from": (r.get("전환청구기간") or "")[:10] or None} for r in status.get("회차별") or []]
+             "from": (r.get("전환청구기간") or "")[:10] or None,
+             "to": (r.get("전환청구기간") or "").partition("~")[2].strip() or None} for r in status.get("회차별") or []]
 
 
 def _eok(v):
@@ -394,14 +401,92 @@ def first_snap(code, cb_status):
     """관심 종목에 담자마자 지금 CB 상태를 적어 둔다(다음에 달라진 점을 알려 주려고)."""
     try:
         with connect() as con:
-            if con.execute("select 1 from cb_snap where code=%s", (code,)).fetchone():
-                return
+            old = con.execute("select rows from cb_snap where code=%s", (code,)).fetchone()
+        if old and all("to" in r for r in old[0]):
+            return
         rows = snap(cb_status(code))  # 오래 걸리니 저장소 연결을 닫아 두고 읽는다
+        if old:  # 예전에 적어 둔 것에는 전환 기간의 끝이 없다. 그 칸만 채우고 나머지는 다음 공시와 비교하게 그대로 둔다
+            end = {str(r["no"]): r["to"] for r in rows}
+            rows = [{**r, "to": end.get(str(r["no"]))} for r in old[0]]
         with connect() as con:
             save_snap(con, code, rows)
             con.commit()
     except Exception as ex:
         print("cb snapshot failed:", code, type(ex).__name__)
+
+
+# ------------------------------------------------------------ 주가가 CB 전환가에 닿았는지
+
+REARM = 0.95  # 한 번 알린 뒤에는 주가가 전환가의 95% 아래로 내려갔다가 다시 닿아야 또 알린다
+
+
+def live(r, today):
+    """지금 주식으로 바뀌어 나올 수 있는 회차인지: 전환가를 알고, 회사 밖에 남은 CB가 있고, 전환청구 기간 안."""
+    return bool(r.get("price") and (r.get("left") or 0) - (r.get("own") or 0) > 0
+                and r.get("from") and r["from"] <= today.isoformat() <= (r.get("to") or "9999"))
+
+
+def touch_step(old, conv, q):
+    """전환가 conv와 시세 q로 회차의 새 상태와 지금 알릴지를 정한다.
+    old = 지난번 상태 {"conv","up","px","day"} 또는 None. up은 '전환가에 닿은 것으로 이미 셈했음'."""
+    px, day = q["price"], q.get("day") or ""
+    up, ring = px >= conv, False
+    if old:
+        # 감자·액면분할·무상증자로 기준가가 바뀐 날은 주가가 오르내린 것이 아니다. 알리지 않고 상태만 새로 잡는다
+        base = px / (1 + (q.get("chg") or 0) / 100)
+        jump = day > old["day"] and not 0.8 <= base / old["px"] <= 1.25
+        if not jump:
+            if old["up"]:  # 전환가가 올라 주가보다 높아졌으면 새 전환가로 다시 기다린다
+                up = px > conv * REARM and not (conv != old["conv"] and px < conv)
+            ring = up and not old["up"]
+    return {"conv": conv, "up": up, "px": px, "day": day}, ring
+
+
+def _man(n):
+    return f"{n / 1e4:,.0f}만 주" if n >= 1e4 else f"{n:,.0f}주"
+
+
+def touch_text(r, q, old_conv, today):
+    px, conv = q["price"], r["price"]
+    day = q.get("day") or ""
+    when = "지금 주가" if day == today.isoformat() else f"{int(day[5:7])}월 {int(day[8:10])}일 종가" if len(day) == 10 else "최근 주가"
+    out = f"{when} {px:,.0f}원, 전환가 {conv:,.0f}원이에요."
+    if old_conv and conv < old_conv:
+        out += f" 전환가가 {old_conv:,.0f}원에서 낮아졌어요."
+    new = (r["left"] - (r.get("own") or 0)) // conv
+    total = (q.get("cap") or 0) * 1e8 / px  # 시가총액(억 원) ÷ 주가 = 지금 주식 수
+    share = new / total * 100 if total else None
+    out += (" 이 값부터는 CB를 주식으로 바꿔 팔면 차익이 날 수 있어요. "
+            f"남은 CB가 모두 바뀌면 새 주식이 약 {_man(new)} 나와요")
+    return f"주가가 {r['no']}회차 CB 전환가에 닿았어요", out + (f"(지금 주식 수의 {share:.{0 if share >= 10 else 1}f}%)." if share else ".")
+
+
+def check_touch(con, by_corp, prices, today, add):
+    """관심 종목의 주가가 전환가에 닿았으면 add로 알림을 적는다. 저장까지 한꺼번에 한다."""
+    names = {c["code"]: c for c in by_corp.values()}
+    snaps = con.execute("select code,rows from cb_snap where code=any(%s)", (list(names),)).fetchall()
+    todo = [(code, r) for code, rows in snaps for r in rows if live(r, today)]
+    con.commit()  # 시세를 받는 동안 저장소를 붙들지 않는다
+    quotes = {q["code"]: q for q in prices(sorted({code for code, _ in todo}))} if todo else {}
+    old = {(c, n): {"conv": v, "up": u, "px": p, "day": d} for c, n, v, u, p, d in
+           con.execute("select code,no,conv,up,px,day from cb_touch").fetchall()}
+    for key in old.keys() - {(code, str(r["no"])) for code, r in todo}:  # 이제 아무도 안 담았거나 끝난 회차
+        con.execute("delete from cb_touch where code=%s and no=%s", key)
+    for code, r in todo:
+        q, no = quotes.get(code), str(r["no"])
+        if not q or not q.get("price") or q.get("halt"):
+            continue
+        was = old.get((code, no))
+        new, ring = touch_step(was, r["price"], q)
+        con.execute("""insert into cb_touch(code,no,conv,up,px,day) values(%s,%s,%s,%s,%s,%s) on conflict(code,no)
+                       do update set conv=excluded.conv,up=excluded.up,px=excluded.px,day=excluded.day""",
+                    (code, no, new["conv"], new["up"], new["px"], new["day"]))
+        if ring:
+            title, body = touch_text(r, q, was["conv"], today)
+            for mid, _, _, touch in names[code]["who"]:
+                if touch:
+                    add(mid, f"touch:{code}:{no}:{today.isoformat()}", names[code], title, body, f"review.html#{code}")
+    con.commit()
 
 
 def later(fn, *args):
@@ -423,7 +508,20 @@ def _filings(dart, start, end):
     return sorted(out, key=lambda r: r["rcept_no"])
 
 
-def run_alerts(dart, cb_status, now=None):
+def _push_news(con, news):
+    """회원마다 새 알림을 보낸다. 네 건부터는 하나로 묶는다."""
+    sent = 0
+    for mid, items in news.items():
+        if len(items) <= 3:
+            for name, title, body in items:
+                sent += send_push(con, mid, f"{name} 새 소식", title + (f"\n{body}" if body else ""))
+        else:
+            names = list(dict.fromkeys(i[0] for i in items))
+            sent += send_push(con, mid, f"관심 종목 새 소식 {len(items)}건", ", ".join(names[:5]) + (" 외" if len(names) > 5 else ""))
+    return sent
+
+
+def run_alerts(dart, cb_status, prices=None, now=None):
     now = now or datetime.now(KST)
     today = now.date()
     with connect() as con:
@@ -433,11 +531,11 @@ def run_alerts(dart, cb_status, now=None):
         con.commit()
         if not got:
             return {"ok": True, "skipped": "방금 확인했어요"}
-        rows = con.execute("""select w.code,w.corp,w.name,w.member_id,w.added,m.want from watch w
+        rows = con.execute("""select w.code,w.corp,w.name,w.member_id,w.added,m.want,m.touch from watch w
                               join member m on m.id=w.member_id""").fetchall()
         by_corp = {}
-        for code, corp, name, mid, added, want in rows:
-            by_corp.setdefault(corp, {"code": code, "name": name, "who": []})["who"].append((mid, added.astimezone(KST).date(), want))
+        for code, corp, name, mid, added, want, touch in rows:
+            by_corp.setdefault(corp, {"code": code, "name": name, "who": []})["who"].append((mid, added.astimezone(KST).date(), want, touch))
         con.commit()
         news = {}  # 회원 → 이번에 새로 생긴 알림
 
@@ -469,12 +567,14 @@ def run_alerts(dart, cb_status, now=None):
                     changes[corp] = diff(old[0], snaps[code]) if old else []
                 except Exception as ex:
                     print("cb status failed:", code, type(ex).__name__)
+                    # 옛 전환가로 알리지 않게 적어 둔 것을 비운다. 아래에서 다시 읽어 채운다
+                    con.execute("delete from cb_snap where code=%s", (code,))
             last_cb = {f["corp_code"]: f["rcept_no"] for f in fresh if CB_RE.search(title_of(f))}
             for f in fresh:
                 c, title = by_corp[f["corp_code"]], title_of(f)
                 body = " / ".join(changes.get(f["corp_code"]) or []) if last_cb.get(f["corp_code"]) == f["rcept_no"] else ""
                 fday = datetime.strptime(f["rcept_dt"], "%Y%m%d").date()
-                for mid, added, want in c["who"]:
+                for mid, added, want, _ in c["who"]:
                     if fday < added or (want == "cb" and not MONEY_RE.search(title)):
                         continue
                     add(mid, f["rcept_no"], c, title, body, f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={f['rcept_no']}")
@@ -492,7 +592,7 @@ def run_alerts(dart, cb_status, now=None):
                         continue
                     if not today - timedelta(days=3) < d0 <= today:
                         continue
-                    for mid, added, _ in c["who"]:
+                    for mid, added, _, _ in c["who"]:
                         if added <= d0:
                             add(mid, f"cbstart:{c['code']}:{r['no']}:{r['from']}", c, f"{r['no']}회차 CB 전환 기간 시작",
                                 f"남은 금액 {_eok(r['left'])}" + (f", 전환가 {r['price']:,}원" if r["price"] else ""), f"review.html#{c['code']}")
@@ -502,20 +602,26 @@ def run_alerts(dart, cb_status, now=None):
         con.execute("delete from alert where created<now()-interval '180 days'")
         con.commit()  # 여기까지 한꺼번에 저장. 중간에 끊기면 다음번에 처음부터 다시 한다
 
-        sent = 0
-        for mid, items in news.items():
-            if len(items) <= 3:
-                for name, title, body in items:
-                    sent += send_push(con, mid, f"{name} 새 소식", title + (f"\n{body}" if body else ""))
-            else:
-                names = list(dict.fromkeys(i[0] for i in items))
-                sent += send_push(con, mid, f"관심 종목 새 소식 {len(items)}건", ", ".join(names[:5]) + (" 외" if len(names) > 5 else ""))
+        sent, alerts = _push_news(con, news), sum(map(len, news.values()))
+        # 전환가 확인은 공시 알림을 다 보낸 뒤에 따로 한다. 시세를 못 받아도 공시 알림은 그대로 간다
+        news.clear()
+        touched = 0
+        if by_corp and prices:
+            try:
+                check_touch(con, by_corp, prices, today, add)
+                touched = sum(map(len, news.values()))
+                sent += _push_news(con, news)
+            except Exception as ex:
+                con.rollback()
+                touched = None
+                print("touch check failed:", type(ex).__name__)
         # 처음 담을 때 CB 현황을 못 읽은 종목은 여기서 조금씩 채운다
-        todo = con.execute("""select distinct code from watch where code not in (select code from cb_snap) limit 3""").fetchall()
+        todo = con.execute("""select distinct code from watch where code not in
+                              (select code from cb_snap where not rows @? '$[*] ? (!exists(@.to))') limit 3""").fetchall()
         con.commit()
     for (code,) in todo:
         first_snap(code, cb_status)
-    return {"ok": True, "stocks": len(by_corp), "filings": n, "alerts": sum(map(len, news.values())), "pushed": sent}
+    return {"ok": True, "stocks": len(by_corp), "filings": n, "alerts": alerts, "touched": touched, "pushed": sent}
 
 
 # ------------------------------------------------------------ 주소 붙이기
@@ -580,10 +686,14 @@ def routes(limited, find, cb_status, dart, quotes):
         return {"codes": [r[0] for r in con.execute("select code from watch where member_id=%s", (mid,)).fetchall()]}
 
     def settings(con, mid, b):
-        if b.get("want") not in ("all", "cb"):
+        if isinstance(b.get("touch"), bool):
+            con.execute("update member set touch=%s where id=%s", (b["touch"], mid))
+        elif b.get("want") in ("all", "cb"):
+            con.execute("update member set want=%s where id=%s", (b["want"], mid))
+        else:
             raise Bad("잘못된 요청입니다.")
-        con.execute("update member set want=%s where id=%s", (b["want"], mid))
-        return {"want": b["want"]}
+        want, touch = con.execute("select want,touch from member where id=%s", (mid,)).fetchone()
+        return {"want": want, "touch": touch}
 
     def push(con, mid, b):
         set_push(con, mid, b)
@@ -624,7 +734,7 @@ def routes(limited, find, cb_status, dart, quotes):
     def run(_):
         if not db_url():
             return {"ok": True, "skipped": "회원 저장소가 아직 없어요"}
-        return run_alerts(dart, cb_status)
+        return run_alerts(dart, cb_status, quotes)
 
     P, G = ["POST"], ["GET"]
     return [
