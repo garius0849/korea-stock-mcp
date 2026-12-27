@@ -22,6 +22,12 @@
     return m[1] + m[2] + m[3] <= t && t <= m[4] + m[5] + m[6];
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // 서버가 문장으로 준 글: 큰 숫자에 쉼표를 넣고 20260520 같은 날짜는 2026.05.20으로
+  function say(s) {
+    return esc(String(s == null ? '' : s)
+      .replace(/(^|[^\d.,])(\d{4,})(?=\.\d+\s*(?:억|원|주|배|%|→|;|$)|\s*(?:억|원|주|배|%))/g, function (m, a, n) { return a + Number(n).toLocaleString('ko-KR'); })
+      .replace(/(^|\D)(20\d\d)(0[1-9]|1[0-2])([0-3]\d)(?!\d)/g, '$1$2.$3.$4'));
+  }
   function num(v) { if (v == null || v === '' || typeof v === 'boolean') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,%\s]/g, '')); return isNaN(n) ? null : n; }
   function fmt(v, d) { v = num(v); if (v == null) return '–'; return v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
   function sg(v, d) { v = num(v); if (v == null) return '–'; return (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d); }
@@ -309,7 +315,7 @@
       row('매출 연평균 성장률', S['매출 연평균 성장률(CAGR, %)'] != null ? sg(S['매출 연평균 성장률(CAGR, %)'], 1) + '%' : '계산 안 됨') +
       row('영업흑자 연수', esc(S['영업흑자 연수'])) + row('이익 안정성', esc(S['이익 안정성'])) +
       row('부채비율(' + last['연도'] + ')', fmt(last['부채비율(%)'], 1) + '%') + '</dl>' +
-      ((d['눈여겨볼 점'] || []).length ? '<ul class="list">' + d['눈여겨볼 점'].map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+      ((d['눈여겨볼 점'] || []).length ? '<ul class="list">' + d['눈여겨볼 점'].map(function (t) { return '<li>' + say(t) + '</li>'; }).join('') + '</ul>' : '') +
       '<details class="ins-more"><summary>연도별 숫자 보기 (억 원, %)</summary><div class="tbl"><table><thead><tr><th class="l">항목</th>' + Y.map(function (y) { return '<th>' + esc(y['연도']) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       cols.map(function (c) { return '<tr><td class="l">' + c[0] + '</td>' + Y.map(function (y) { var v = num(y[c[0]]); return '<td class="num' + (v < 0 ? ' neg' : '') + '">' + fmt(v, c[1]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></details>' +
       '<p class="ok">' + esc(d['기준'] || '') + '</p>';
@@ -427,8 +433,8 @@
   function renderAnom(box, d) {
     var C = (d['점검 결과'] || []).filter(function (c) { return c['판정'] === '주의'; });
     facts.anom = { n: C.length, all: (d['점검 결과'] || []).length };
-    box.innerHTML = '<h4 class="rv-h4">회계 이상 신호 점검</h4><p class="rv-line"><span class="vb ' + (C.length ? 'bad' : 'good') + '">주의 ' + C.length + '개</span> ' + esc(d['한줄 요약'] || '') + '</p>' +
-      (C.length ? '<ul class="list">' + C.map(function (c) { return '<li class="w">' + esc(c['점검']) + '<small class="rv-why">' + esc(c['근거'] || '') + '</small></li>'; }).join('') + '</ul>' : '') +
+    box.innerHTML = '<h4 class="rv-h4">회계 이상 신호 점검</h4><p class="rv-line"><span class="vb ' + (C.length ? 'bad' : 'good') + '">주의 ' + C.length + '개</span> ' + say(d['한줄 요약']) + '</p>' +
+      (C.length ? '<ul class="list">' + C.map(function (c) { return '<li class="w">' + esc(c['점검']) + '<small class="rv-why">' + say(c['근거']) + '</small></li>'; }).join('') + '</ul>' : '') +
       '<p class="ok">' + esc(d['기준'] || '') + '. 주의는 확인해 볼 신호이지 분식의 증거가 아닙니다.</p>';
   }
 
@@ -443,7 +449,7 @@
       row('연환산 변동성', fmt(R['연환산 변동성(%)'], 1) + '%') +
       row('최대 낙폭', '<span class="num neg">' + fmt(M['낙폭(%)'], 1) + '%</span>') +
       row('기간 고점 대비 지금', sg(M['현재 기간 고점 대비(%)'] != null ? M['현재 기간 고점 대비(%)'] : d['현재 기간 고점 대비(%)'], 1) + '%') + '</dl>' +
-      (chk.length ? '<p class="ok">' + chk.map(function (x) { return esc(typeof x === 'string' ? x : JSON.stringify(x)); }).join(' ') + '</p>' : '');
+      (chk.length ? '<p class="ok">' + chk.map(function (x) { return say(typeof x === 'string' ? x : JSON.stringify(x)); }).join(' ') + '</p>' : '');
   }
 
   // 최근 주요 공시 (holders.disclosures)
