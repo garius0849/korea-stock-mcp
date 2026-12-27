@@ -3,6 +3,7 @@ from html import escape as E, unescape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
+from fundamentals import cap_line
 import industry  # 업종 이름 목록(조건 검색 화면의 업종 고르기)
 OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
@@ -33,7 +34,7 @@ for r in RAW["결과"]:
     fin = FIN[r["코드"]]
     d = dict(rank=r["순위"], name=r["종목명"], code=r["코드"], mkt=r["시장"], cap=r["시가총액(억)"], op=r["영업이익(억)"], eq=r["자본총계(억)"],
              por=r["POR"], pbr=r["PBR"], roe=r["영업ROE(%)"], score=r["종합점수"], ni=r["순이익(억)"], debt=r["부채총계(억)"],
-             src=r["실적"], place=r.get("지표순위"), pool=RAW.get("후보수"), warn=r.get("우려공지"), cb=r.get("CB배수"), y=fin["y"], notes=fin["n"], fs=r["실적"]["재무제표"], fs3=fin.get("fs", "연결"))
+             src=r["실적"], place=r.get("지표순위"), pool=RAW.get("후보수"), warn=r.get("우려공지"), cb=r.get("CB배수"), px=r["현재가"], y=fin["y"], notes=fin["n"], fs=r["실적"]["재무제표"], fs3=fin.get("fs", "연결"))
     # 신호는 조건 검색과 같은 것(fundamentals.flags)에, 3년 실적에서만 알 수 있는 현금흐름을 더한다
     d["flags"] = list(r["신호"])
     if d["y"][-1][4] is not None and d["y"][-1][4] < 0:
@@ -170,55 +171,6 @@ def nice_max(v):
         if v <= step * 5: return math.ceil(v / step) * step, step
     return math.ceil(v / 100) * 100, 100
 
-def scatter(rows):
-    """POR(가로) × 영업ROE 또는 PBR(세로) 산점도. 점 크기 = 시가총액, 색 = 신호 유무. 세로축은 버튼으로 전환."""
-    W, H, L, R, T, B = 1000, 440, 52, 20, 26, 44
-    xm, xs = nice_max(max(r["por"] for r in rows) * 1.05)
-    X = lambda v: L + v / xm * (W - L - R)
-    modes = {}
-    for key, fmt, unit, hi_good in (("roe", f1, "%", True), ("pbr", f2, "배", False)):
-        ym, ys = nice_max(max(r[key] for r in rows) * 1.08)
-        Y = (lambda ym: lambda v: H - B - v / ym * (H - T - B))(ym)
-        g = []
-        v = 0
-        while v <= ym + 1e-9:
-            g.append(f'<line class="gl" x1="{L}" x2="{W-R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}"/><text class="ax" x="{L-8}" y="{Y(v)+4:.1f}" text-anchor="end">{v:g}{unit}</text>')
-            v += ys
-        mp, mv = st.median(r["por"] for r in rows), st.median(r[key] for r in rows)
-        if hi_good:
-            g.append(f'<rect class="sweet" x="{L}" y="{T}" width="{X(mp)-L:.1f}" height="{Y(mv)-T:.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{T+20}">POR은 낮고 영업ROE는 높은 쪽</text>')
-        else:
-            g.append(f'<rect class="sweet" x="{L}" y="{Y(mv):.1f}" width="{X(mp)-L:.1f}" height="{H-B-Y(mv):.1f}" rx="6"/><text class="sweet-t" x="{L+10}" y="{H-B-12}">POR과 PBR이 모두 낮은 쪽</text>')
-        g.append(f'<line class="med" x1="{L}" x2="{W-R}" y1="{Y(mv):.1f}" y2="{Y(mv):.1f}"/><text class="medt" x="{W-R-4}" y="{Y(mv)-6:.1f}" text-anchor="end">{"영업ROE" if key == "roe" else "PBR"} 중앙값 {fmt(mv)}{unit}</text>')
-        g.append(f'<text class="axt" x="{L}" y="{T-8}">{"영업ROE ↑ 위가 높음" if key == "roe" else "PBR ↑ 위가 높음"}</text>')
-        modes[key] = (Y, "".join(g))
-    xg = []
-    v = 0
-    while v <= xm + 1e-9:
-        xg.append(f'<line class="gl" x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{T}" y2="{H-B}"/><text class="ax" x="{X(v):.1f}" y="{H-B+18}" text-anchor="middle">{v:g}</text>')
-        v += xs
-    mp = st.median(r["por"] for r in rows)
-    xg.append(f'<line class="med" x1="{X(mp):.1f}" x2="{X(mp):.1f}" y1="{T}" y2="{H-B}"/><text class="medt" x="{X(mp)+6:.1f}" y="{T+12}">POR 중앙값 {f2(mp)}</text>')
-    xg.append(f'<text class="axt" x="{W-R}" y="{H-4}" text-anchor="end">POR(배) → 오른쪽이 높음</text>')
-    # 상위 5곳은 점 안에 순위 숫자만 적고, 이름은 그래프 아래에 적는다(점이 몰리면 이름끼리 겹쳐서)
-    top = {r["code"] for r in sorted(rows, key=lambda r: r["rank"])[:5]}
-    mxcap = max(r["cap"] for r in rows)
-    pts = []
-    for i, r in enumerate(sorted(rows, key=lambda r: (r["code"] in top, -r["rank"] if r["code"] in top else -r["cap"]))):  # 숫자 적힌 점이 맨 위에
-        rad = 15 if r["code"] in top else 5 + 9 * math.sqrt(r["cap"] / mxcap)
-        cls = "dot fl" if r["flags"] else "dot"
-        lab = ""
-        if r["code"] in top:
-            lab = f'<text class="labn num" text-anchor="middle" dy=".36em">{r["rank"]}</text>'
-        pts.append(
-            f'<g class="pt" style="--x:{X(r["por"]):.1f}px;--y1:{modes["roe"][0](r["roe"]):.1f}px;--y2:{modes["pbr"][0](r["pbr"]):.1f}px;--i:{i}"'
-            f' data-code="{r["code"]}" data-m="{r["mkt"]}" data-clean="{0 if r["flags"] else 1}" data-n="{E(r["name"])}" data-rank="{r["rank"]}"'
-            f' data-por="{f2(r["por"])}" data-roe="{f1(r["roe"])}" data-pbr="{f2(r["pbr"])}" data-cap="{f0(r["cap"])}" data-fl="{E(" · ".join(r["flags"]) or "특이 신호 없음")}">'
-            f'<a href="stocks/{r["code"]}.html" aria-label="{E(r["name"])}"><circle class="{cls}" r="{rad:.1f}"/>{lab}</a></g>')
-    return (f'<svg class="chart sc" id="sc" viewBox="0 0 {W} {H}" role="img" aria-label="POR과 영업ROE 산점도">'
-            + "".join(xg) + f'<g class="ym ym-roe">{modes["roe"][1]}</g><g class="ym ym-pbr">{modes["pbr"][1]}</g>'
-            + "".join(pts) + "</svg>")
-
 def why_line(s):
     """왜 이 순위인지 한 줄."""
     return f'시가총액이 1년 영업이익의 {f2(s["por"])}배, 순자산의 {s["pbr"]*100:.0f}%'
@@ -235,21 +187,29 @@ def place_line(s):
             f' 종합 {s["rank"]}위입니다.</p>')
 
 def spark(vals):
-    """3년 영업이익 미니 막대."""
-    W, H, n = 66, 26, len(vals)
-    mx = max(abs(v) for v in vals) or 1
-    bw = (W - (n - 1) * 4) / n
-    out = []
-    for i, v in enumerate(vals):
-        h = max(2, abs(v) / mx * (H - 2))
-        cls = "sp neg" if v < 0 else ("sp last" if i == n - 1 else "sp")
-        out.append(f'<rect class="{cls}" x="{i*(bw+4):.1f}" y="{H-h:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="2"/>')
-    return f'<svg class="spark" viewBox="0 0 {W} {H}" width="{W}" height="{H}" aria-hidden="true">' + "".join(out) + "</svg>"
+    """3년 영업이익 미니 추세선. 가는 줄이 0, 적자인 해는 빨간 점."""
+    W, H, n = 66, 28, len(vals)
+    hi, lo = max(0, *vals), min(0, *vals)
+    rng = (hi - lo) or 1
+    P = [(5 + i * (W - 10) / max(1, n - 1), 5 + (hi - v) / rng * (H - 10)) for i, v in enumerate(vals)]
+    z = 5 + hi / rng * (H - 10)
+    return (f'<svg class="spark" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{E(", ".join(f0(v) + "억" for v in vals))}"><line class="z" x1="0" x2="{W}" y1="{z:.1f}" y2="{z:.1f}"/>'
+            f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in P)}"/>'
+            + "".join(f'<circle class="{"neg" if v < 0 else ""}" cx="{x:.1f}" cy="{y:.1f}" r="{3.2 if i == n - 1 else 2.4}"/>' for i, ((x, y), v) in enumerate(zip(P, vals))) + "</svg>")
 
-def waffle(hit):
-    """30칸 중 해당 종목 칸만 칠한 격자. hit = 순위 순서의 True/False 목록."""
-    cells = "".join(f'<i class="{"on" if h else ""}" style="--i:{i}"></i>' for i, h in enumerate(hit))
-    return f'<div class="waffle" aria-hidden="true">{cells}</div>'
+def fact(s, x):
+    """신호 하나를 그 회사의 숫자로 짧게. 첫 화면 '사면 안 되는 이유'에서 회사 이름 옆에 적는다."""
+    e = s["src"]
+    if x == "최근 분기 적자": return f'석 달 {f1(e["석달"])}억'
+    if x == "영업이익 감소" and e["분기"]: return f'{e["기간"]} {f1(e["작년누적"])}억 → {f1(e["올해누적"])}억'
+    if x == "순손실": return f'순이익 {f1(s["ni"])}억'
+    if x == "작년 현금흐름 마이너스": return f'{s["y"][-1][0]}년 {f1(s["y"][-1][4])}억'
+    if x == "부채비율 200%+": return f'{f0(s["debt"] / s["eq"] * 100)}%'
+    if x == "관리종목 지정 우려" and s["warn"]: return f'{int(s["warn"]["d"][5:7])}월 {int(s["warn"]["d"][8:])}일 거래소 우려 공지'
+    if x == "시총 상장 기준 미달": return f'시총 {f0(s["cap"])}억(기준 {cap_line(s["mkt"])}억)'
+    if x == "주가 1,000원 미만": return f'주가 {f0(s["px"])}원'
+    if x.startswith("CB 물량"): return f'주식 {round((s["cb"] - 1) * 100)}% 증가'
+    return x
 
 def strip(label, key, me, fmt, unit, low_good=True, tag=True):
     """30개 종목 사이에서 이 종목 위치."""
@@ -265,28 +225,35 @@ def strip(label, key, me, fmt, unit, low_good=True, tag=True):
             f'<div class="st-t">{dots}<em class="{side}" style="--x:{pos:.1f}%"><span class="num">{fmt(me[key])}{unit}</span></em></div>'
             f'<div class="st-l num"><span>{fmt(lo)}{unit}</span><span>{fmt(hi)}{unit}</span></div></div>')
 
-def grouped(y):
-    """연도별 영업이익·영업현금흐름 묶음 막대(음수는 기준선 아래)."""
-    W, H, T, B = 480, 270, 22, 58
-    vals = [v for r in y for v in (r[2], r[4]) if v is not None]
-    top = max(0, max(vals)); bot = min(0, min(vals))
-    rng = (top - bot) or 1
-    Y = lambda v: T + (top - v) / rng * (H - T - B)
-    n = len(y); gw = W / n; bw = min(46, gw * 0.3)
-    out = [f'<line class="zero" x1="0" x2="{W}" y1="{Y(0):.1f}" y2="{Y(0):.1f}"/>']
-    for i, r in enumerate(y):
-        cx = gw * i + gw / 2
-        for j, (v, cls) in enumerate(((r[2], "op"), (r[4], "cf"))):
-            if v is None: continue
-            x = cx - bw - 3 + j * (bw + 6)
-            y0, y1 = sorted((Y(0), Y(v)))
-            h = max(2, y1 - y0)
-            c = cls + (" neg" if v < 0 else "")
-            ty = (y0 - 6) if v >= 0 else (y0 + h + 14)
-            out.append(f'<rect class="{c} gb" style="--i:{i*2+j}" x="{x:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="4"/>'
-                       f'<text class="bv" x="{x+bw/2:.1f}" y="{ty:.1f}" text-anchor="middle">{f0(v)}</text>')
-        out.append(f'<text class="ax" x="{cx:.1f}" y="{H-8}" text-anchor="middle">{r[0] if isinstance(r[0], str) else str(r[0]) + "년"}</text>')
-    return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="연도별 영업이익과 영업현금흐름">' + "".join(out) + "</svg>"
+def trend2(y):
+    """영업이익과 영업현금흐름 추세선 두 칸(같은 눈금). y의 마지막이 '최근 1년'이면 점선과 빈 점."""
+    W, TT, PH, PT, PB, B = 480, 26, 118, 24, 24, 28
+    rowsv = [("영업이익", [r[2] for r in y]), ("영업현금흐름", [r[4] for r in y])]
+    allv = [v for _, vs in rowsv for v in vs if v is not None]
+    hi, lo = max(0, *allv), min(0, *allv)
+    rng = (hi - lo) or 1
+    n = len(y); gw = W / n; H = 2 * (TT + PH) + B
+    ttm = isinstance(y[-1][0], str)
+    X = lambda i: gw * i + gw / 2
+    out = [f'<line class="gl" x1="{X(i):.1f}" x2="{X(i):.1f}" y1="{TT}" y2="{H-B}"/><text class="ax" x="{X(i):.1f}" y="{H-8}" text-anchor="middle">{r[0] if isinstance(r[0], str) else str(r[0]) + "년"}</text>' for i, r in enumerate(y)]
+    for k, (name, vs) in enumerate(rowsv):
+        y0 = k * (TT + PH)
+        Y = lambda v: y0 + TT + PT + (hi - v) / rng * (PH - PT - PB)
+        z = Y(0)
+        out.append(f'<text class="axt" x="0" y="{y0+16}">{name}</text><line class="zero" x1="0" x2="{W}" y1="{z:.1f}" y2="{z:.1f}"/><text class="ax z0" x="{W}" y="{z-4:.1f}" text-anchor="end">0</text>')
+        out.append(f'<clipPath id="t{k}p"><rect x="0" y="{y0}" width="{W}" height="{z-y0:.1f}"/></clipPath><clipPath id="t{k}n"><rect x="0" y="{z:.1f}" width="{W}" height="{y0+TT+PH-z:.1f}"/></clipPath>')
+        for i in range(1, n):
+            if vs[i] is None or vs[i-1] is None: continue
+            for c in "pn":
+                out.append(f'<path class="tll {c}{" ttm" if ttm and i == n - 1 else ""}" d="M{X(i-1):.1f},{Y(vs[i-1]):.1f}L{X(i):.1f},{Y(vs[i]):.1f}" clip-path="url(#t{k}{c})"/>')
+        for i, v in enumerate(vs):
+            if v is None:
+                out.append(f'<text class="ax" x="{X(i):.1f}" y="{z-8:.1f}" text-anchor="middle">없음</text>'); continue
+            nb = [vs[j] for j in (i - 1, i + 1) if 0 <= j < n and vs[j] is not None]
+            dip = bool(nb) and all(v < w for w in nb)
+            out.append(f'<circle class="tld{" n" if v < 0 else ""}{" ttm" if ttm and i == n - 1 else ""}" cx="{X(i):.1f}" cy="{Y(v):.1f}" r="4.5"/>'
+                       f'<text class="bv{" n" if v < 0 else ""}" x="{X(i):.1f}" y="{Y(v) + (21 if dip else -11):.1f}" text-anchor="middle">{f0(v)}</text>')
+    return f'<svg class="chart tln" viewBox="0 0 {W} {H}" role="img" aria-label="연도별 영업이익과 영업현금흐름">' + "".join(out) + "</svg>"
 
 # ---------- 홈 ----------
 def home():
@@ -294,19 +261,22 @@ def home():
     med_por = st.median(s["por"] for s in S)
     clean = [s for s in S if not s["flags"]]
     nflag = len(S) - len(clean)
-    top = sorted(S, key=lambda s: s["por"])[:8]
-    why = [("최근 분기 적자", "가장 최근 석 달은 영업적자", "1년을 합치면 흑자지만 요즘은 본업에서 손실이 난 종목입니다."),
-           ("영업이익 감소", "작년보다 줄어드는 이익", "올해 누적 영업이익이 작년 같은 기간보다 적은 종목입니다."),
-           ("순손실", "영업이익은 흑자, 최종은 순손실", "이자·평가손실 등으로 최종 이익이 마이너스인 종목입니다."),
-           ("작년 현금흐름 마이너스", "장부상 이익, 현금은 유출", "매출채권·재고가 늘면서 작년에 실제로 들어온 현금은 마이너스입니다."),
-           ("부채비율 200%+", "부채가 자본의 2배 이상", "금리와 업황 변화에 실적이 크게 흔들릴 수 있습니다."),
-           (("관리종목 지정 우려", "시총 상장 기준 미달", "주가 1,000원 미만"), "상장 유지 기준에 걸릴 수 있는 종목", "거래소가 관리종목 지정 우려를 알렸거나, 시가총액이나 주가가 지금 상장 유지 기준보다 낮습니다."),
-           ("CB 물량", "전환사채로 늘어날 주식", "아직 주식으로 바뀌지 않은 전환사채가 모두 바뀌면 주식 수가 10% 넘게 늘어납니다.")]
+    top = sorted(S, key=lambda s: s["por"])[:10]
+    # 이유마다 해당하는 회사와 그 회사의 실제 숫자. 순위 자료로 매번 새로 만들므로 순위가 바뀌면 회사명도 함께 바뀐다
+    why = [("최근 분기 적자", "가장 최근 석 달은 영업적자", "1년을 합치면 흑자지만 가장 최근 석 달의 영업이익은 마이너스입니다."),
+           ("영업이익 감소", "작년보다 줄어드는 이익", "올해 누적 영업이익이 작년 같은 기간보다 적습니다."),
+           ("순손실", "영업이익은 흑자, 최종은 순손실", "최근 1년 영업이익은 흑자인데 순이익은 마이너스입니다."),
+           ("작년 현금흐름 마이너스", "장부상 이익, 현금은 유출", "작년 한 해 영업활동으로 들어온 현금보다 나간 현금이 많습니다."),
+           ("부채비율 200%+", "부채가 자본의 2배 이상", "부채비율은 부채총계를 자본총계로 나눈 값입니다."),
+           (("관리종목 지정 우려", "시총 상장 기준 미달", "주가 1,000원 미만"), "상장 유지 기준을 살펴볼 종목", "거래소가 관리종목 지정 우려를 알렸거나, 시가총액이나 주가가 지금 상장 유지 기준보다 낮습니다."),
+           ("CB 물량", "전환사채로 늘어날 주식", "남은 전환사채가 모두 주식으로 바뀌면 주식 수가 10% 넘게 늘어납니다.")]
     cards = []
     for key, t, p in why:
-        hit = [any(x.startswith(key) for x in s["flags"]) for s in S]
-        if any(hit):
-            cards.append(f'<div class="card"><p class="big num">{sum(hit)}곳</p>{waffle(hit)}<h3>{t}</h3><p>{p}</p></div>')
+        hit = [(s, [x for x in s["flags"] if x.startswith(key)]) for s in S]
+        hit = [(s, xs) for s, xs in hit if xs]
+        if hit:  # 해당하는 회사가 없는 이유는 카드를 아예 만들지 않는다
+            cos = "".join(f'<li><a href="review.html?v={BUILD}#{s["code"]}"><b>{E(s["name"])}</b><span class="num">{E(" · ".join(fact(s, x) for x in xs))}</span></a></li>' for s, xs in hit)
+            cards.append(f'<div class="card"><p class="big num">{len(hit)}곳</p><h3>{t}</h3><p>{p}</p><ul class="cos">{cos}</ul></div>')
     rows = []
     for s in S:
         fl = "".join(f'<span class="flag">{E(x)}</span>' for x in s["flags"]) or '<span class="ok">특이 신호 없음</span>'
@@ -362,32 +332,20 @@ def home():
 </div>
 </div>
 <div class="panel">
-<h3>회수 기간이 가장 짧은 8곳</h3>
+<h3>회수 기간이 가장 짧은 10곳</h3>
 <p class="sub">한 칸이 영업이익 1년치예요. 칠한 길이만큼이 지금 시가총액입니다.</p>
 {ledger(top)}
 </div>
 </div></section>
 
 <section class="band"><div class="wrap">
-<h2>한눈에 보는 30곳</h2>
-<p class="lead">왼쪽일수록 영업이익에 비해 시가총액이 작습니다(POR이 낮음). 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목입니다. 점을 누르면 종목 정보가 뜹니다.</p>
-<div class="ctl">
-<div class="seg" role="group" aria-label="세로축"><button id="y-roe" aria-pressed="true">세로축 영업ROE</button><button id="y-pbr" aria-pressed="false">세로축 PBR</button></div>
-<div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span></div>
-</div>
-<p class="swipe" aria-hidden="true">← 그래프를 옆으로 밀어 볼 수 있어요 →</p>
-<div class="scw">{scatter(S)}<div class="tip" id="tip" hidden></div></div>
-<p class="top5"><span>숫자가 적힌 점</span>{"".join(f'<a href="stocks/{x["code"]}.html"><b class="num">{x["rank"]}</b>{E(x["name"])}</a>' for x in S[:5])}</p>
-<p class="ok">위 순위표에서 시장·신호 필터를 바꾸면 점도 함께 걸러집니다. 표의 종목에 손가락이나 마우스를 올리면 해당 점이 표시됩니다.</p>
-</div></section>
-
-<section class="band"><div class="wrap">
 <h2>숫자만 보고 사면 안 되는 이유</h2>
-<p class="lead">싸 보이는 데는 대개 이유가 있습니다. 순위표 위쪽에도 아래 같은 경우가 섞여 있어요. 칸 하나가 한 종목이며, 왼쪽 위부터 순위 순서입니다.</p>
+<p class="lead">순위표에 오른 {len(S)}곳 중에서 이유마다 해당하는 회사입니다. 회사 이름을 누르면 종목 리뷰가 열려요.</p>
 <div class="cards">
 {"".join(cards)}
-<div class="card ok-card"><p class="big num">{len(clean)}곳</p>{waffle([not s["flags"] for s in S])}<h3>신호가 하나도 없는 종목</h3><p>순위표에서 "신호 없는 종목만"을 누르면 따로 볼 수 있어요.</p></div>
+<div class="card ok-card"><p class="big num">{len(clean)}곳</p><h3>신호가 하나도 없는 종목</h3><p>순위표에서 "신호 없는 종목만"을 누르면 따로 볼 수 있어요.</p></div>
 </div>
+<p class="note">공시와 거래소 자료, 시세를 계산한 사실이며 회사에 대한 평가가 아닙니다. 순위가 갱신될 때 회사와 숫자도 함께 바뀝니다. 실적은 {E(FISCAL)}, 시세는 {ASOF} 종가 기준입니다.</p>
 </div></section>
 </main>
 <script>
@@ -401,7 +359,6 @@ function go(){{
  R.forEach(r=>r.hidden=true);
  v.forEach(r=>{{r.hidden=false;tb.appendChild(r);for(const k of ['por','pbr','roe','score'])r.querySelector('.c-'+k).classList.toggle('hi',k===s)}});
  document.getElementById('cnt').textContent=v.length+'개 종목 표시 중';
- document.querySelectorAll('#sc .pt').forEach(p=>p.classList.toggle('dim',!((m==='ALL'||p.dataset.m===m)&&(c==='all'||p.dataset.clean==='1'))));
  for(const x of ['ALL','KOSPI','KOSDAQ'])document.getElementById('m-'+x).setAttribute('aria-pressed',x===m);
  for(const x of ['score','por','pbr','roe'])document.getElementById('s-'+x).setAttribute('aria-pressed',x===s);
  for(const x of ['all','clean'])document.getElementById('c-'+x).setAttribute('aria-pressed',x===c);
@@ -411,30 +368,6 @@ for(const x of ['score','por','pbr','roe'])document.getElementById('s-'+x).oncli
 for(const x of ['all','clean'])document.getElementById('c-'+x).onclick=()=>{{c=x;go()}};
 go();
 if(innerWidth>640)document.getElementById('flt').open=true;
-const sc=document.getElementById('sc'),tip=document.getElementById('tip'),wrap=sc.parentNode;
-let cur=null;
-function show(p){{
- cur=p;const d=p.dataset;
- tip.innerHTML='<b>'+d.rank+'위 '+d.n+'</b><span>POR '+d.por+'배 · PBR '+d.pbr+'배</span><span>영업ROE '+d.roe+'% · 시총 '+d.cap+'억</span><span class="'+(d.clean==='1'?'g':'w')+'">'+d.fl+'</span><a href="stocks/'+d.code+'.html">상세 보기</a>';
- tip.hidden=false;
- const c=p.querySelector('circle').getBoundingClientRect(),w=wrap.getBoundingClientRect();
- let x=c.left-w.left+wrap.scrollLeft+c.width/2,y=c.top-w.top+c.height+8;
- tip.style.left=Math.max(4,Math.min(x-110,wrap.scrollWidth-228))+'px';tip.style.top=y+'px';
- sc.querySelectorAll('.pt.on').forEach(o=>o.classList.remove('on'));p.classList.add('on');
-}}
-function hide(){{tip.hidden=true;cur=null;sc.querySelectorAll('.pt.on').forEach(o=>o.classList.remove('on'))}}
-sc.querySelectorAll('.pt').forEach(p=>{{
- p.addEventListener('pointerenter',e=>{{if(e.pointerType==='mouse')show(p)}});
- p.querySelector('a').addEventListener('click',e=>{{if(cur!==p){{e.preventDefault();show(p)}}}});
-}});
-sc.addEventListener('pointerleave',e=>{{if(e.pointerType==='mouse')hide()}});
-document.addEventListener('click',e=>{{if(!e.target.closest('.pt')&&!e.target.closest('.tip'))hide()}});
-for(const k of ['roe','pbr'])document.getElementById('y-'+k).onclick=()=>{{
- hide();sc.classList.toggle('m-pbr',k==='pbr');
- for(const x of ['roe','pbr'])document.getElementById('y-'+x).setAttribute('aria-pressed',x===k);
-}};
-R.forEach(r=>{{const p=sc.querySelector('.pt[data-code="'+r.dataset.code+'"]');if(!p)return;
- r.addEventListener('pointerenter',()=>p.classList.add('hl'));r.addEventListener('pointerleave',()=>p.classList.remove('hl'))}});
 }}
 </script>
 '''
@@ -519,9 +452,8 @@ def stock(i, s):
 <section class="band"><div class="wrap two">
 <div>
 <h2>영업이익과 현금, 3년 흐름</h2>
-<p class="lead">단위 억 원. 장부상 영업이익만큼 현금이 실제로 들어왔는지 나란히 봅니다. 최근 1년의 현금흐름은 아직 더하지 않아 비어 있어요.</p>
-<div class="legend"><span><i class="lg-op"></i>영업이익</span><span><i class="lg-cf"></i>영업현금흐름</span><span><i class="lg-fl"></i>마이너스</span></div>
-{grouped(y + ([["최근 1년", None, s["op"], None, None]] if s["src"]["분기"] else []))}
+<p class="lead">단위 억 원. 장부상 영업이익만큼 현금이 실제로 들어왔는지 같은 눈금으로 봅니다. 빨간색은 마이너스입니다.{" 점선 끝의 빈 점은 최근 1년이고, 최근 1년의 현금흐름은 아직 더하지 않아 비어 있어요." if s["src"]["분기"] else ""}</p>
+{trend2(y + ([["최근 1년", None, s["op"], None, None]] if s["src"]["분기"] else []))}
 <div class="how"><h3>순위에 쓴 숫자</h3><p>{calc(s)}</p><p>자본총계 {f1(s["eq"])}억 원은 {s["src"]["잔액일"].replace("-", ". ")} 기준, 시가총액은 {ASOF} 종가 기준입니다.</p></div>
 </div>
 <div>
