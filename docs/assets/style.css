@@ -46,7 +46,7 @@
 }}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);letter-spacing:-.01em;overflow-x:clip;word-break:keep-all;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);letter-spacing:-.01em;overflow-x:hidden;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}
 .num{font-variant-numeric:tabular-nums}
 .wrap{max-width:1120px;margin:0 auto;padding-inline:var(--gut)}
@@ -560,6 +560,7 @@ html.js .steps:not(.in) span{opacity:0}.steps.in span{transition:opacity .4s cal
 .tl-list li>span:first-of-type,.disc li>span{color:var(--mut)}
 .tl-list a,.disc a{text-decoration:none}.tl-list a:hover,.disc a:hover{text-decoration:underline}
 .tl-list small{color:var(--mut)}
+.tl-list li>*,.disc li>a{min-width:0;overflow-wrap:anywhere}
 /* 주주 */
 .donut-w{display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;align-items:center;margin-top:8px}
 @media(max-width:480px){.donut-w{grid-template-columns:minmax(0,1fr)}.donut{max-width:200px;margin:auto}}

@@ -8,6 +8,12 @@
 
   // ---------- 공통 ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // 서버가 문장으로 준 글: 큰 숫자에 쉼표를 넣고 20260520 같은 날짜는 2026.05.20으로
+  function say(s) {
+    return esc(String(s == null ? '' : s)
+      .replace(/(^|[^\d.,])(\d{4,})(?=\.\d+\s*(?:억|원|주|배|%|→|;|$)|\s*(?:억|원|주|배|%))/g, function (m, a, n) { return a + Number(n).toLocaleString('ko-KR'); })
+      .replace(/(^|\D)(20\d\d)(0[1-9]|1[0-2])([0-3]\d)(?!\d)/g, '$1$2.$3.$4'));
+  }
   function num(v) { if (v == null || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,%\s]/g, '')); return isNaN(n) ? null : n; }
   function fmt(v, d) { v = num(v); if (v == null) return '–'; return v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
   function sg(v, d) { v = num(v); if (v == null) return '–'; return (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d); }
@@ -146,7 +152,7 @@
     html += '</div>';
     var head = '<div class="ins-verdict"><b>' + P.length + '곳과 견준 8개 지표</b><p><span class="vb good">앞선 지표 ' + cnt.good + '</span> <span class="vb bad">뒤진 지표 ' + cnt.bad + '</span> <span class="vb">비슷·계산 불가 ' + (8 - cnt.good - cnt.bad) + '</span></p></div>';
     var flags = (d['눈여겨볼 점'] || []).concat(['동종 회사는 대개 업종 대표 대형주라, PER·POR·PBR 차이에는 회사 크기 차이도 섞여 있습니다.']);
-    html += '<ul class="list">' + flags.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') + '</ul>';
+    html += '<ul class="list">' + flags.map(function (f) { return '<li>' + say(f) + '</li>'; }).join('') + '</ul>';
     html += '<p class="ok">' + esc(d['기준'] || '') + '. 점을 누르거나 길게 누르면 회사 이름이 보여요.</p>';
     box.innerHTML = head + html; reveal($('.peer-grid', box));
   };
@@ -162,7 +168,7 @@
       '<div class="legend"><span><i class="lg-fl sq"></i>주의 ' + warn.length + '</span><span><i class="lg-op sq"></i>양호 ' + (C.length - warn.length - gap) + '</span><span><i class="lg-x sq"></i>자료 부족 ' + gap + '</span></div></div>';
     function row(c) {
       var cls = c['판정'] === '주의' ? 'w' : c['판정'] === '양호' ? 'o' : 'x';
-      return '<li class="' + cls + '"><span class="an-b">' + esc(c['판정']) + '</span><div><b>' + esc(c['점검']) + '</b><small>' + esc(c['근거']) + '</small></div></li>';
+      return '<li class="' + cls + '"><span class="an-b">' + esc(c['판정']) + '</span><div><b>' + esc(c['점검']) + '</b><small>' + say(c['근거']) + '</small></div></li>';
     }
     html += warn.length ? '<ul class="an-list">' + warn.map(row).join('') + '</ul>' : '<div class="ins-verdict"><b>주의 신호 없음</b><p>점검한 항목이 모두 양호하거나 자료가 부족했습니다.</p></div>';
     if (rest.length) html += '<details class="ins-more"><summary>양호·자료 부족 ' + rest.length + '개 보기</summary><ul class="an-list">' + rest.map(row).join('') + '</ul></details>';
@@ -200,8 +206,8 @@
       var c = num(b['등락률(%)']); return '<li><i class="' + (c < 0 ? 'kd' : 'ku') + '"></i><span class="num">' + ymd(b['날짜']) + '</span><span><b class="num ' + (c < 0 ? 'dn' : 'up') + '">' + sg(c, 1) + '%</b> <small>' + (b['거래량 배수(직전 20일 중앙값 대비)'] ? '거래량 평소의 ' + fmt(b['거래량 배수(직전 20일 중앙값 대비)'], 1) + '배' : '') + '</small></span></li>';
     }).join('') + '</ul><p class="ok">이런 날은 공시와 날짜를 맞춰 보세요.</p>';
     var chk = (d['데이터 점검'] || []).filter(function (x) { return x !== '이상 없음'; });
-    if (chk.length) html += '<ul class="list">' + chk.map(function (x) { return '<li class="w">' + esc(x) + '</li>'; }).join('') + '</ul>';
-    html += '<p class="ok">' + esc(d['기간'] || '') + ' · ' + esc(String(d['참고'] || '').replace(/\(get_\w+\)/g, '')) + '</p>';
+    if (chk.length) html += '<ul class="list">' + chk.map(function (x) { return '<li class="w">' + say(x) + '</li>'; }).join('') + '</ul>';
+    html += '<p class="ok">' + say(d['기간']) + ' · ' + esc(String(d['참고'] || '').replace(/\(get_\w+\)/g, '')) + '</p>';
     box.innerHTML = html; $$('.rng, .mab', box).forEach(reveal);
   };
 
