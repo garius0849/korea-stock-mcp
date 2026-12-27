@@ -80,6 +80,8 @@
   $$('[data-k="market"]', form).forEach(function (b) {
     b.onclick = function () { state.market = b.dataset.v; $$('[data-k="market"]', form).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); };
   });
+  function markCb(v) { state.cb = v; $$('#cbchips button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === v); }); }
+  $$('#cbchips button').forEach(function (b) { b.onclick = function () { markCb(b.dataset.v); }; });
   function markChip() {
     var a = form.cap_min.value, b = form.cap_max.value;
     $$('#capchips button').forEach(function (c) { c.setAttribute('aria-pressed', c.dataset.min === a && c.dataset.max === b); });
@@ -94,6 +96,7 @@
     ['cap_min', 'cap_max', 'por_max', 'pbr_max', 'roe_min'].forEach(function (k) { var v = form[k].value.trim().replace(/,/g, ''); if (v !== '' && !isNaN(+v)) p.set(k, v); });
     var ex = $$('input[name="ex"]:checked', form).map(function (x) { return x.value; });
     p.set('exclude', ex.join(',')); // 비어 있어도 적는다: 처음 상태(관리종목 빼기)와 구별하려고
+    if (state.cb) p.set('cb', state.cb);
     if (!form.holding.checked) p.set('holding', '0');
     if (form.sort.value !== 'score') p.set('sort', form.sort.value);
     return p;
@@ -107,6 +110,8 @@
     form.roe_min.value = p.has('roe_min') ? p.get('roe_min') : '5';
     var ex = (p.has('exclude') ? p.get('exclude') : 'admin').split(',');
     $$('input[name="ex"]', form).forEach(function (x) { x.checked = ex.indexOf(x.value) >= 0; });
+    var cb = p.get('cb') || (ex.indexOf('cb') >= 0 ? 'low' : ''); // 예전 주소의 exclude=cb
+    markCb(/^(low|has|high)$/.test(cb) ? cb : '');
     form.holding.checked = p.get('holding') !== '0';
     form.sort.value = p.get('sort') || 'score';
     markChip();
@@ -153,19 +158,33 @@
   }
 
   // ---------- 결과 ----------
+  // 남은 CB를 아직 읽지 못한 회사가 섞였으면 몇 곳인지 알린다
+  function cbNote(d) {
+    if (!d.cb_unknown) return '';
+    return '<p class="fd-note cb-un">남은 CB를 아직 확인하지 못한 회사 ' + fmt(d.cb_unknown) + '곳은 ' + (d.cb === 'low' ? "빼지 않았어요. 목록에 'CB 확인 안 됨'으로 적혀 있어요." : '넣지 않았어요.') + '</p>';
+  }
+  // 회사마다 남은 CB. 값은 종목 리뷰의 '늘어나는 주식 수'와 같다. 서버가 모르는 값(undefined)이면 아무것도 적지 않는다
+  function cbText(r) {
+    if (r.cb === undefined) return '';
+    if (!r.cb) return '<span class="cbn">CB 확인 안 됨</span>';
+    if (!r.cb.n) return '<span class="cbn">CB 없음</span>';
+    return '<span class="' + (r.flags.some(isCb) ? 'flag' : 'cbn') + '">CB 물량 ' + (r.cb.up < 0.1 ? '0.1% 미만' : fmt(r.cb.up, 1) + '%') + (r.cb.held >= 0.1 ? ' (회사 보유 ' + fmt(r.cb.held, 1) + '%)' : '') + '</span>';
+  }
+  function isCb(f) { return f.indexOf('CB 물량') === 0; }
   function renderResults(d) {
     var res = $('#res'), R = d.results;
     if (!R.length) {
-      res.innerHTML = '<div class="fd-empty"><h2>조건에 맞는 종목이 없어요</h2><p class="lead">' + '업종을 넓히거나, POR·PBR 상한을 올리거나 영업ROE 하한을 낮춰 보세요.' + '</p></div>';
+      res.innerHTML = '<div class="fd-empty"><h2>조건에 맞는 종목이 없어요</h2><p class="lead">' + '업종을 넓히거나, POR·PBR 상한을 올리거나 영업ROE 하한을 낮춰 보세요.' + '</p>' + cbNote(d) + '</div>';
       return;
     }
     // 새 조건은 서버를 새로 배포한 뒤부터 통한다(v: 2). 그 전에는 골라도 걸러지지 않으니 그렇게 알린다
-    var asked = $$('input[name="ex"]:checked', form).filter(function (x) { return /^(line|qloss|cb)$/.test(x.value); }).length;
-    if (asked && !d.v) $('#st').textContent = '상장 유지 기준·최근 분기 적자·CB 조건은 서버를 새로 올린 뒤부터 걸러져요.';
+    var asked = $$('input[name="ex"]:checked', form).filter(function (x) { return /^(line|qloss)$/.test(x.value); }).length;
+    if (asked && !d.v) $('#st').textContent = '상장 유지 기준·최근 분기 적자 조건은 서버를 새로 올린 뒤부터 걸러져요.';
+    if (state.cb && !(d.v >= 3)) $('#st').textContent = 'CB 조건은 서버를 새로 올린 뒤부터 걸러져요.';
     var flagged = R.filter(function (r) { return r.flags.length; }).length;
     res.innerHTML =
       '<div class="fd-head"><div><p class="eyebrow fd-ey">' + esc(d.asof) + ' 기준 · ' + esc(d.fiscal) + '</p>' +
-      '<h2>조건에 맞는 <span class="cu">' + fmt(d.total) + '</span>곳' + (d.total > R.length ? ' <small>상위 ' + R.length + '곳 표시</small>' : '') + '</h2></div>' +
+      '<h2>조건에 맞는 <span class="cu">' + fmt(d.total) + '</span>곳' + (d.total > R.length ? ' <small>상위 ' + R.length + '곳 표시</small>' : '') + '</h2>' + cbNote(d) + '</div>' +
       '<div class="fd-sum"><div><b class="cu num">' + fmt(median(R, 'por'), 2) + '배</b><span>POR 중앙값</span></div><div><b class="cu num">' + fmt(median(R, 'pbr'), 2) + '배</b><span>PBR 중앙값</span></div><div><b class="cu num">' + fmt(median(R, 'roe'), 1) + '%</b><span>영업ROE 중앙값</span></div><div><b class="cu num">' + flagged + '곳</b><span>점검할 신호 있음</span></div></div></div>' +
       '<div class="fd-card"><div class="fd-ch"><h3>한눈에 보기</h3><div class="seg sm" id="ax"><button type="button" data-v="roe" aria-pressed="true">세로 영업ROE</button><button type="button" data-v="pbr" aria-pressed="false">세로 PBR</button></div></div>' +
       '<p class="sub">왼쪽일수록 영업이익에 비해 시가총액이 작습니다(POR이 낮음). 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목. 점을 누르면 종목 리뷰가 열립니다.</p><div class="scw" id="scw"></div></div>' +
@@ -173,7 +192,8 @@
     var list = $('#list');
     var mx = Math.max.apply(null, R.map(function (r) { return r.score || 0; })) || 100;
     list.innerHTML = R.map(function (r, i) {
-      var fl = r.flags.length ? r.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') : '<span class="okb">신호 없음</span>';
+      var fs = r.cb ? r.flags.filter(function (f) { return !isCb(f); }) : r.flags;
+      var fl = (r.flags.length ? fs.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') : '<span class="okb">신호 없음</span>') + cbText(r);
       return '<li style="--i:' + Math.min(i, 20) + '"><a href="' + REVIEW + '#' + r.code + '" data-code="' + r.code + '">' +
         '<span class="rk num">' + (i + 1) + '</span>' +
         '<span class="nm"><b>' + esc(r.name) + '</b><small>' + r.code + ' · ' + mk(r.market) + (r.ind ? ' · ' + esc(r.ind) : '') + ' · 시총 ' + eok(r.cap) + '</small></span>' +
