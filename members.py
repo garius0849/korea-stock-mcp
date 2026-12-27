@@ -230,6 +230,14 @@ def _login(con, mid):
     return token
 
 
+def client_ip(request):
+    """접속 횟수를 셀 때 쓰는 주소. Render 앞단(Cloudflare)이 적는 CF-Connecting-IP를 먼저 본다.
+    x-forwarded-for의 맨 앞은 보내는 사람이 아무 값이나 적어 횟수 제한을 피할 수 있어서, 앞의 것이 없을 때만 쓴다."""
+    h = request.headers
+    return (h.get("cf-connecting-ip") or (h.get("x-forwarded-for") or "").split(",")[0]).strip() or \
+        (request.client.host if request.client else "?")
+
+
 def signup(who_ip=""):
     k, now = _hash("ip" + who_ip), time.time()
     with _sign_lock:  # 한 곳에서 장난으로 자리를 다 채우지 못하게 한 시간에 5번까지
@@ -539,7 +547,7 @@ def routes(limited, find, cb_status, dart, quotes):
                 if not isinstance(body, dict):
                     return answer({"error": "잘못된 요청입니다."}, 400)
             token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-            body["_ip"] = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+            body["_ip"] = client_ip(request)
 
             def work():
                 if not auth:

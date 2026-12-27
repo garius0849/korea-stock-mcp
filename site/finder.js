@@ -178,7 +178,7 @@
       '<h2>조건에 맞는 <span class="cu">' + fmt(d.total) + '</span>곳' + (d.total > R.length ? ' <small>상위 ' + R.length + '곳 표시</small>' : '') + '</h2></div>' +
       '<div class="fd-sum"><div><b class="cu num">' + fmt(median(R, 'por'), 2) + '배</b><span>POR 중앙값</span></div><div><b class="cu num">' + fmt(median(R, 'pbr'), 2) + '배</b><span>PBR 중앙값</span></div><div><b class="cu num">' + fmt(median(R, 'roe'), 1) + '%</b><span>영업ROE 중앙값</span></div><div><b class="cu num">' + flagged + '곳</b><span>점검할 신호 있음</span></div></div></div>' +
       '<div class="fd-card"><div class="fd-ch"><h3>한눈에 보기</h3><div class="seg sm" id="ax"><button type="button" data-v="roe" aria-pressed="true">세로 영업ROE</button><button type="button" data-v="pbr" aria-pressed="false">세로 PBR</button></div></div>' +
-      '<p class="sub">왼쪽일수록 영업이익에 비해 쌉니다. 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목. 점을 누르면 상세로 갑니다.</p><div class="scw" id="scw"></div></div>' +
+      '<p class="sub">왼쪽일수록 영업이익에 비해 시가총액이 작습니다(POR이 낮음). 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목. 점을 누르면 상세로 갑니다.</p><div class="scw" id="scw"></div></div>' +
       '<ol class="fd-list" id="list"></ol>';
     var list = $('#list');
     var mx = Math.max.apply(null, R.map(function (r) { return r.score || 0; })) || 100;
@@ -213,8 +213,8 @@
     var grid = el('g', { class: 'grid' }, s);
     g.xs.forEach(function (v) { el('line', { class: 'gl', x1: g.X(v), x2: g.X(v), y1: g.T, y2: g.H - g.B }, grid); text(grid, g.X(v), g.H - g.B + 16, v, 'ax', 'middle'); });
     g.ys.forEach(function (v) { el('line', { class: 'gl', x1: g.L, x2: g.W - g.R, y1: g.Y(v), y2: g.Y(v) }, grid); text(grid, g.L - 6, g.Y(v) + 4, v + (mode === 'roe' ? '%' : ''), 'ax', 'end'); });
-    text(grid, g.W - g.R, g.H - 4, 'POR(배) → 비쌈', 'axt', 'end');
-    text(grid, g.L, g.T - 8, mode === 'roe' ? '영업ROE ↑ 잘 범' : 'PBR ↑ 비쌈', 'axt');
+    text(grid, g.W - g.R, g.H - 4, 'POR(배) → 높음', 'axt', 'end');
+    text(grid, g.L, g.T - 8, mode === 'roe' ? '영업ROE ↑ 높음' : 'PBR ↑ 높음', 'axt');
     var mc = Math.max.apply(null, R.map(function (r) { return r.cap; }));
     var dots = el('g', {}, s);
     R.slice().sort(function (a, b) { return b.cap - a.cap; }).forEach(function (r, i) {
@@ -233,8 +233,8 @@
     var old = box._grid, ng = el('g', { class: 'grid fadein' });
     g.ys.forEach(function (v) { el('line', { class: 'gl', x1: g.L, x2: g.W - g.R, y1: g.Y(v), y2: g.Y(v) }, ng); text(ng, g.L - 6, g.Y(v) + 4, v + (mode === 'roe' ? '%' : ''), 'ax', 'end'); });
     g.xs.forEach(function (v) { el('line', { class: 'gl', x1: g.X(v), x2: g.X(v), y1: g.T, y2: g.H - g.B }, ng); text(ng, g.X(v), g.H - g.B + 16, v, 'ax', 'middle'); });
-    text(ng, g.W - g.R, g.H - 4, 'POR(배) → 비쌈', 'axt', 'end');
-    text(ng, g.L, g.T - 8, mode === 'roe' ? '영업ROE ↑ 잘 범' : 'PBR ↑ 비쌈', 'axt');
+    text(ng, g.W - g.R, g.H - 4, 'POR(배) → 높음', 'axt', 'end');
+    text(ng, g.L, g.T - 8, mode === 'roe' ? '영업ROE ↑ 높음' : 'PBR ↑ 높음', 'axt');
     s.insertBefore(ng, old); s.removeChild(old); box._grid = ng;
   }
 
