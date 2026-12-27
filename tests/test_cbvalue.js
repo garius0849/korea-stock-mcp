@@ -48,4 +48,12 @@ assert(/금리/.test(one({}, { rf: NaN }).why) && /변동성/.test(one({}, { vol
 const bw = (o) => V.calc({ cb: {}, bw: { '회차별': [Object.assign({ '회차': 41, '현재 행사가(원)': 9140, '미행사 잔액(원)': 29088962000, '행사 가능 주식 수': 3182599, '행사 기간': '2025-12-10 ~ 2028-10-10', '기준': '20260612 행사가액 조정 공시' }, o)] } }, A).bw[0];
 near(bw({}).value, V.call(2755, 9140, (D('2028-10-10') - D('2026-12-27')) / 864e5 / 365, 0.536, Math.log(1.0346)), 1e-9, 'BW');
 assert(/읽지 못해/.test(bw({ '현재 행사가(원)': null, '기준': '20261223 공시를 읽지 못해 지금 값을 알 수 없음' }).why));
+// 어떤 주가로 계산했는지 알려 주는 한 줄
+const L = o => Object.assign({ price: 2760, at: '2026-12-28T14:32:05+09:00', open: true, today: '2026-12-28' }, o);
+assert.strictEqual(V.atLine(L(), false), '2,760원(14:32 시세)으로 계산했어요. 장이 열려 있는 동안 30초마다 현재 주가로 바뀌어요.');
+assert.strictEqual(V.atLine(L({ price: 2755, at: '2026-12-24T20:20:25+09:00', open: false }), false), '2,755원(12월 24일 종가)으로 계산했어요. 장이 열리면 현재 주가를 따라 바뀌어요.');
+assert.strictEqual(V.atLine(L({ at: '2026-12-24T15:10:00+09:00', open: undefined }), false), '2,760원(12월 24일 15:10 시세)으로 계산했어요.');
+assert.strictEqual(V.atLine(L({ fail: true }), false), '지금 주가를 받지 못해 2,760원(14:32 시세)으로 계산했어요. 잠시 뒤 다시 받아 볼게요.');
+assert.strictEqual(V.atLine(L(), true), '직접 넣은 주가로 계산했어요. 현재 주가는 2,760원(14:32 시세)이에요.');
+assert.strictEqual(V.atLine({ price: null }, false), '');
 console.log('모두 맞음');

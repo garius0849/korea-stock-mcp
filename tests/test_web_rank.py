@@ -180,5 +180,25 @@ class Peers(unittest.TestCase):
             self.assertEqual(w._peers("0000G0")["result"]["기준"], "2025년 사업보고서")
 
 
+class Quote(unittest.TestCase):
+    """CB 이론가가 따라가는 지금 주가"""
+
+    def ask(self, **naver):
+        with mock.patch.object(w.ks, "get_price", lambda code: naver, create=True):
+            return w._quote("016670")
+
+    def test_open(self):
+        self.assertEqual(self.ask(closePrice="2,760", fluctuationsRatio="0.18", marketStatus="OPEN", localTradedAt="2026-12-28T14:32:05+09:00"),
+                         {"price": 2760.0, "chg": 0.18, "traded_at": "2026-12-28T14:32:05+09:00", "open": True})
+
+    def test_closed(self):
+        self.assertFalse(self.ask(closePrice="2,755", fluctuationsRatio="0.00", marketStatus="CLOSE", localTradedAt="2026-12-24T20:20:25+09:00")["open"])
+
+    def test_no_price(self):
+        for bad in ({"error": "없음"}, {"closePrice": None}, {"closePrice": "0"}):
+            with self.assertRaises(w.NoData):
+                self.ask(**bad)
+
+
 if __name__ == "__main__":
     unittest.main()

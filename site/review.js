@@ -188,7 +188,7 @@
 
   function show(code) {
     if (window.KSReport) { // PDF 리포트 화면(report.html): 같은 찾기와 도구로 화면 대신 PDF를 만든다
-      window.KSReport.open(code, { num: num, fmt: fmt, sg: sg, eok: eok, ymd: ymd, mk: mk, dart: dart, sayText: sayText, call: call, slot: slot, waitMsg: waitMsg, canConvert: canConvert, howText: howText, sumLines: sumLines, KEY: KEY, WARN: WARN });
+      window.KSReport.open(code, { num: num, fmt: fmt, sg: sg, eok: eok, ymd: ymd, mk: mk, dart: dart, sayText: sayText, api: api, call: call, slot: slot, waitMsg: waitMsg, canConvert: canConvert, howText: howText, sumLines: sumLines, KEY: KEY, WARN: WARN });
       return;
     }
     if (cur === code && out.innerHTML) { out.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); return; }
@@ -270,7 +270,7 @@
     document.title = d.name + ' 종목 리뷰 | 저평가 주식찾기';
     var cap = num(d.cap), op = num(d.op), ni = num(d.ni), eq = num(d.eq), up = num(d.chg);
     if (!(cap > 0)) cap = null; // 0이나 빈 값은 '없음'으로
-    facts.name = d.name; facts.price = num(d.price); facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
+    facts.name = d.name; facts.price = num(d.price); facts.at = d.traded_at; facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
     var ratio = function (base, bad) { return cap == null || base == null ? { v: null, t: '–' } : base > 0 ? { v: cap / base } : { v: null, t: bad }; };
     var per = ratio(ni, '적자'), pbr = ratio(eq, '자본잠식'), por = ratio(op, '영업적자');
     var roe = op != null && eq > 0 ? op / eq * 100 : null;
@@ -390,8 +390,35 @@
   function drawValue() {
     var box = $('#c-value .rv-b');
     if (!facts.capital || !box || !window.KSValue) return;
-    try { window.KSValue.render(box, facts.capital, { price: facts.price, vol: facts.vol, halt: facts.halt }); } catch (e) { box.innerHTML = '<p class="fd-none">계산하지 못했습니다: ' + esc(e.message) + '</p>'; }
+    var q = facts.quote || { price: facts.price, traded_at: facts.at };
+    try { window.KSValue.render(box, facts.capital, { price: q.price, at: q.traded_at, open: q.open, fail: facts.quoteFail, vol: facts.vol, halt: facts.halt }); } catch (e) { box.innerHTML = '<p class="fd-none">계산하지 못했습니다: ' + esc(e.message) + '</p>'; }
+    var C = facts.capital, some = function (d) { return ((d || {})['회차별'] || []).length > 0; };
+    if (!facts.follow && (some(C.cb) || some(C.bw))) { facts.follow = true; quote(); }
   }
+
+  // 이론가가 현재 주가를 따라가게 한다: 계산할 회차가 있을 때만, 화면을 보고 있을 때만 주가 하나를 다시 받는다.
+  // 장중 30초, 장이 닫혔으면 3분, 못 받았으면 1분마다. 위쪽 '주가' 칸은 건드리지 않는다
+  var live = { timer: 0, at: 0, n: 0, busy: '' };
+  function later(ms) { clearTimeout(live.timer); live.timer = setTimeout(quote, ms); }
+  function quote() {
+    var code = cur;
+    if (!facts.follow || facts.noQuote || document.hidden || live.busy === code && Date.now() - live.at < 20e3) return; // 가려진 동안은 쉬고, 돌아오면 visibilitychange가 다시 부른다
+    var my = ++live.n;
+    live.busy = code; live.at = Date.now(); clearTimeout(live.timer);
+    api('/api/stock/' + code + '/quote').then(function (d) {
+      if (my !== live.n) return; // 더 늦게 부른 것이 있으면 버린다
+      live.busy = '';
+      if (cur !== code) return;
+      facts.quote = d; facts.quoteFail = false; later(d.open ? 30e3 : 180e3); drawValue();
+    }, function (e) {
+      if (my !== live.n) return;
+      live.busy = '';
+      if (cur !== code) return;
+      if (notDeployed(e)) { facts.noQuote = true; return; } // 주소를 모르는 예전 서버: 화면을 열 때 받은 주가 그대로
+      facts.quoteFail = true; later(60e3); drawValue();
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - live.at > 10e3) quote(); });
 
   // 대주주 지분 (holders.holders)
   function renderHolders(box, d) {

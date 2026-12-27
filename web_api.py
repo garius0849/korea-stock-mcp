@@ -11,6 +11,7 @@ Render 시작 명령: python web_api.py
   GET /api/screen?...               조건 검색 (전 종목, 시가총액 실시간·실적 최근 1년)
                                     ind=업종 이름(쉼표로 여러 개), q=회사 이름·종목코드 일부
   GET /api/stock/{code}/summary     종목 기본 정보와 지표
+  GET /api/stock/{code}/quote       지금 주가 하나만 (CB 이론가가 장중에 따라가는 값)
   GET /api/stock/{code}/price       주가 3년치(일별)
   GET /api/stock/{code}/fin         최근 5년 실적·현금흐름·이익률
   GET /api/stock/{code}/capital     CB·유상증자·희석·주요사항 공시
@@ -460,6 +461,24 @@ async def summary(request):
     return err or _ok(data, 60)
 
 
+def _quote(code):
+    """네이버 금융의 지금 주가. open은 정규장이 열려 있는지(장이 닫혀 있으면 price는 마지막 종가)."""
+    p = ks.get_price(code)
+    px = _f(p.get("closePrice"))
+    if not px:
+        raise NoData("지금 주가를 찾지 못했습니다.")
+    return {"price": px, "chg": _f(p.get("fluctuationsRatio")), "traded_at": p.get("localTradedAt"),
+            "open": p.get("marketStatus") == "OPEN"}
+
+
+async def quote(request):
+    code = _code(request)
+    if not code:
+        return _err("종목코드 6자리가 필요합니다.", 400)
+    data, err = await _run(request, lambda: CACHE.get(f"q{code}", 15, lambda: _quote(code)))
+    return err or _ok(data, 0)
+
+
 async def price(request):
     code = _code(request)
     if not code:
@@ -818,6 +837,7 @@ app = Starlette(
     routes=[
         Route("/", ping), Route("/api/ping", ping), Route("/api/screen", screen),
         Route("/api/stock/{code}/summary", summary), Route("/api/stock/{code}/price", price),
+        Route("/api/stock/{code}/quote", quote),
         Route("/api/stock/{code}/fin", fin), Route("/api/stock/{code}/capital", capital),
         Route("/api/stock/{code}/holders", holders),
         Route("/api/stock/{code}/trend", trend), Route("/api/stock/{code}/anomaly", anomaly),
