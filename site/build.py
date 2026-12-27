@@ -19,6 +19,13 @@ RAW = json.load(open(os.path.join(HERE, "data", "ranking.json"), encoding="utf-8
 FIN = json.load(open(os.path.join(HERE, "data", "fin.json"), encoding="utf-8"))
 VER_P = os.path.join(HERE, "data", "verify.json")
 VER = json.load(open(VER_P, encoding="utf-8")) if os.path.exists(VER_P) else {}
+# 이론가에 쓰는 금리(update_rates.py가 받는다). 종목 리뷰와 PDF 화면에 같은 값을 넣는다. 파일이 없거나 깨졌으면 cbvalue.js에 적힌 값을 쓴다
+try:
+    _r = json.load(open(os.path.join(HERE, "data", "rates.json"), encoding="utf-8"))
+    RATE_TAG = "<script>window.KSRATE=" + json.dumps({"day": re.fullmatch(r"\d{4}-\d\d-\d\d", _r["day"]).group(), "rf": float(_r["rf"]), "credit": float(_r["credit"])}) + "</script>\n"
+except Exception as ex:
+    print("::warning::금리 파일을 읽지 못해 화면에 적힌 금리를 씁니다:", type(ex).__name__)
+    RATE_TAG = ""
 DAY = RAW["시세일"]  # 마지막 거래일. 휴장일에 다시 만들어도 이 날짜는 그대로다
 _y, _m, _d = (int(x) for x in DAY.split("-"))
 ASOF = f"{_y}년 {_m}월 {_d}일"
@@ -568,6 +575,7 @@ def method():
 <div class="card"><h3>시가총액</h3><p>네이버 금융 시세, {ASOF} 종가.</p></div>
 <div class="card"><h3>재무 수치</h3><p>금융감독원 DART의 사업보고서와 분기·반기보고서. 지금은 대부분 {FISCAL} 숫자입니다.</p></div>
 <div class="card"><h3>관리종목</h3><p>한국거래소 KIND의 관리종목 목록과 거래소 공시.</p></div>
+<div class="card"><h3>금리</h3><p>CB·신주인수권 이론가에 쓰는 국고채 3년, 회사채 BBB- 3년 금리는 한국은행 경제통계시스템(ECOS)의 시장금리(일별)입니다.</p></div>
 <div class="card"><h3>작은 회사의 위험</h3><p>시가총액이 작으면 거래량이 적어 원하는 가격에 사고팔기 어렵고, 주가가 크게 흔들립니다. 시가총액이 상장 유지 기준 근처면 관리종목 지정 위험도 있습니다.</p></div>
 <div class="card"><h3>시차</h3><p>분기 보고서는 석 달이 끝나고 한 달 반쯤 뒤에 나옵니다. 그사이 실적이 바뀌었으면 순위에는 아직 보이지 않습니다.</p></div>
 <div class="card"><h3>지주회사 성격</h3><p>이름으로 거르지 못한 지주회사 성격의 회사가 남아 있을 수 있습니다. 확인된 경우 상세 페이지의 점검할 점에 적었습니다.</p></div>
@@ -665,7 +673,7 @@ def review():
 </main>
 <script src="assets/insight.js?v={BUILD}" defer></script>
 <script src="assets/detail.js?v={BUILD}" defer></script>
-<script src="assets/cbvalue.js?v={BUILD}" defer></script>
+{RATE_TAG}<script src="assets/cbvalue.js?v={BUILD}" defer></script>
 <script src="assets/review.js?v={BUILD}" defer></script>
 '''
     h += foot()
@@ -692,7 +700,7 @@ def report():
 </main>
 <script src="assets/pdf.js?v={BUILD}" defer></script>
 <script src="assets/report.js?v={BUILD}" defer></script>
-<script src="assets/cbvalue.js?v={BUILD}" defer></script>
+{RATE_TAG}<script src="assets/cbvalue.js?v={BUILD}" defer></script>
 <script src="assets/review.js?v={BUILD}" defer></script>
 '''
     h += foot()

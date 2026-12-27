@@ -34,6 +34,7 @@ jobs:
       - name: 자료 읽고 순위 계산
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}  # 없으면 금리는 지난 값을 그대로 쓴다
         run: |
           # 실적·공지·CB는 DART가 느리면 지난 자료를 쓰고 다음번에 밀린 날짜부터 이어 읽는다. 시세와 순위는 꼭 다시 계산한다
           timeout 600 python -u fundamentals.py collect || echo "::warning::실적을 새로 읽지 못해 지난 자료로 계산합니다"
@@ -42,16 +43,17 @@ jobs:
           timeout 600 python -u site/update_rank.py cb || echo "::warning::CB 계산은 다음번에 이어서"
           python -u site/update_rank.py rank
           python site/update_rank.py fin
+          timeout 90 python -u site/update_rates.py || echo "::warning::새 금리를 받지 못해 지난 금리를 그대로 씁니다"
       - name: 저장
         id: save
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir ../keep && cp data/fin_ttm.json data/status.json site/data/ranking.json site/data/fin.json ../keep/
+          mkdir ../keep && cp data/fin_ttm.json data/status.json site/data/ranking.json site/data/fin.json site/data/rates.json ../keep/
           # 도는 사이에 다른 커밋이 올라왔을 수 있다: 최신 코드 위에 자료만 얹고 화면을 다시 만든다
           for i in 1 2 3; do
             git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
-            cp ../keep/fin_ttm.json ../keep/status.json data/ && cp ../keep/ranking.json ../keep/fin.json site/data/
+            cp ../keep/fin_ttm.json ../keep/status.json data/ && cp ../keep/ranking.json ../keep/fin.json ../keep/rates.json site/data/
             python site/build.py
             git add data/fin_ttm.json data/status.json site/data docs
             git diff --cached --quiet && echo "바뀐 것 없음" && exit 0

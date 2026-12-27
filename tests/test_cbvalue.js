@@ -56,4 +56,14 @@ assert.strictEqual(V.atLine(L({ at: '2026-12-24T15:10:00+09:00', open: undefined
 assert.strictEqual(V.atLine(L({ fail: true }), false), '지금 주가를 받지 못해 2,760원(14:32 시세)으로 계산했어요. 잠시 뒤 다시 받아 볼게요.');
 assert.strictEqual(V.atLine(L(), true), '직접 넣은 주가로 계산했어요. 현재 주가는 2,760원(14:32 시세)이에요.');
 assert.strictEqual(V.atLine({ price: null }, false), '');
+// 화면에 넣어 준 금리: 쓸 수 있는 값이면 그대로, 이상하면 파일에 적힌 값. 오래되면 알린다
+assert.deepStrictEqual(V.rate({ day: '2026-12-28', rf: 3.5, credit: 10 }), { rf: 3.5, credit: 10, day: '2026.12.28' });
+[undefined, null, {}, { day: '2026-12-28', rf: '3.5', credit: 10 }, { day: '2026-12-28', rf: 10, credit: 3.5 }, { day: '', rf: 3.5, credit: 10 }].forEach(x => assert.strictEqual(V.rate(x), null));
+const from = day => { const src = require('fs').readFileSync(require.resolve('../site/cbvalue.js'), 'utf8'), w = { KSRATE: { day, rf: 3.2, credit: 9.5 } }; new Function('window', 'module', src)(w, undefined); return w.KSValue; };
+const K = from('2026-12-28');
+assert.strictEqual(K.RATE.rf, 3.2);
+let q = K.calc({ cb: { '회차별': [row({})] }, bw: {} }, { price: 2755, vol: 53.6, today: '2026-12-28' });
+assert(q.assume.rf === 3.2 && q.assume.credit === 9.5); // 안 넣으면 화면에 넣어 준 금리
+assert.strictEqual(K.calc({}, { price: 1, vol: 1, rf: 5, credit: 12 }).assume.credit, 12); // 직접 넣은 값이 먼저
+assert.strictEqual(K.rateNote('2027-01-07'), ''); assert(/2026\.12\.28 금리를 쓰고/.test(K.rateNote('2027-01-08')));
 console.log('모두 맞음');
