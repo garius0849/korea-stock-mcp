@@ -3,45 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>조건으로 종목 찾기 | 소형주 저평가 레이더</title>
+<title>조건 검색 | 저평가 주식찾기</title>
 <meta name="description" content="업종·시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다.">
 <link rel="canonical" href="https://garius0849.github.io/korea-stock-mcp/finder.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="조건으로 종목 찾기 | 소형주 저평가 레이더">
+<meta property="og:title" content="조건 검색 | 저평가 주식찾기">
 <meta property="og:description" content="업종·시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다.">
 <meta property="og:url" content="https://garius0849.github.io/korea-stock-mcp/finder.html">
-<meta property="og:site_name" content="소형주 저평가 레이더">
+<meta property="og:site_name" content="저평가 주식찾기">
 <meta name="theme-color" content="#0f3d2e" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c2b20" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="https://garius0849.github.io/korea-stock-mcp/manifest.webmanifest">
 <link rel="apple-touch-icon" href="https://garius0849.github.io/korea-stock-mcp/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="저평가레이더">
+<meta name="apple-mobile-web-app-title" content="저평가 주식찾기">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.6' fill='%23fff' stroke='%2300805a' stroke-width='2.4'/%3E%3Ccircle cx='8' cy='8' r='2.7' fill='%2300805a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<meta name="site-build" content="6138fef">
+<meta name="site-build" content="2715430">
 <link rel="stylesheet" href="assets/dark.css">
 <script>document.documentElement.classList.add('js');
 // 예전 화면이 캐시에 남아 있으면(홈 화면 아이콘·사파리) 새 화면으로 다시 연다
-(function(){if(!/github\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='6138fef')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}).catch(function(){})})();</script>
-<script src="assets/app.js?v=6138fef" defer></script>
-<script src="assets/member.js?v=6138fef" data-api="https://korea-stock-web-api.onrender.com" defer></script>
+(function(){if(!/github\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='2715430')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}).catch(function(){})})();</script>
+<script src="assets/app.js?v=2715430" defer></script>
+<script src="assets/member.js?v=2715430" data-api="https://korea-stock-web-api.onrender.com" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-<header class="nav"><div class="wrap"><button class="menub" type="button" id="menu-open" aria-label="메뉴 열기" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><i></i></button><a class="logo" href="index.html?v=6138fef"><i></i>소형주 저평가 레이더</a></div></header>
+<header class="nav"><div class="wrap"><button class="menub" type="button" id="menu-open" aria-label="메뉴 열기" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><i></i></button><a class="logo" href="index.html?v=2715430"><i></i>저평가 주식찾기</a></div></header>
 <dialog class="drawer" id="menu" aria-label="메뉴"><div class="dr-in" tabindex="-1" autofocus>
-<div class="dr-h"><button class="menub x" type="button" id="menu-close" aria-label="메뉴 닫기"><i></i></button><a class="logo" href="index.html?v=6138fef"><i></i>소형주 저평가 레이더</a></div>
-<nav class="menu" aria-label="주요 메뉴"><a href="index.html?v=6138fef">순위</a><a href="finder.html?v=6138fef" aria-current="page">종목 찾기</a><a href="review.html?v=6138fef">종목 리뷰</a><a href="member.html?v=6138fef">내 종목</a><a href="market.html?v=6138fef">시장 비교</a><a href="method.html?v=6138fef">기준·용어</a></nav>
+<div class="dr-h"><button class="menub x" type="button" id="menu-close" aria-label="메뉴 닫기"><i></i></button><a class="logo" href="index.html?v=2715430"><i></i>저평가 주식찾기</a></div>
+<nav class="menu" aria-label="주요 메뉴"><a href="index.html?v=2715430">순위</a><a href="finder.html?v=2715430" aria-current="page">조건 검색</a><a href="review.html?v=2715430">종목 리뷰</a><a href="member.html?v=2715430">내 종목</a><a href="market.html?v=2715430">시장 비교</a><a href="method.html?v=2715430">기준·용어</a></nav>
 <a class="exitb" href="home/">‹ 나가기<small>앱 홈으로</small></a>
 </div></dialog>
 <main id="fd" data-api="https://korea-stock-web-api.onrender.com"><span id="main"></span>
 <section class="hero fd-hero" id="v-search"><div class="wrap">
-<dl class="stamp"><div><dt>범위</dt><dd>코스피·코스닥 전 종목</dd></div><div><dt>시세</dt><dd>실시간</dd></div><div><dt>재무</dt><dd>최근 사업보고서</dd></div></dl>
-<h1>조건으로 종목 찾기</h1>
+<dl class="stamp"><div><dt>범위</dt><dd>코스피·코스닥 전 종목</dd></div><div><dt>시세</dt><dd>실시간</dd></div><div><dt>재무</dt><dd>최근 1년 실적</dd></div></dl>
+<h1>조건 검색</h1>
 <p class="lead">조건을 고르고 찾기를 누르면 맞는 종목이 아래에 나옵니다. 종목을 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
 <form class="fd-form" id="f" autocomplete="off">
 <fieldset><legend>시장</legend>
@@ -62,9 +62,13 @@
 </fieldset>
 <fieldset><legend>빼고 보기</legend>
 <div class="checks">
+<label><input type="checkbox" name="ex" value="admin" checked><span>관리종목·거래정지</span></label>
+<label><input type="checkbox" name="ex" value="line"><span>상장 유지 기준 우려</span></label>
+<label><input type="checkbox" name="ex" value="qloss"><span>최근 분기 적자</span></label>
 <label><input type="checkbox" name="ex" value="loss"><span>순손실</span></label>
 <label><input type="checkbox" name="ex" value="debt"><span>부채비율 200% 초과</span></label>
 <label><input type="checkbox" name="ex" value="opdown"><span>영업이익 감소</span></label>
+<label><input type="checkbox" name="ex" value="cb"><span>CB 물량 10% 이상</span></label>
 <label><input type="checkbox" name="holding" checked><span>지주회사</span></label>
 </div>
 </fieldset>
@@ -72,7 +76,7 @@
 <label class="sel"><span>정렬</span><select name="sort"><option value="score">종합점수 높은순</option><option value="por">POR 낮은순</option><option value="pbr">PBR 낮은순</option><option value="roe">영업ROE 높은순</option><option value="cap">시가총액 작은순</option><option value="cap_desc">시가총액 큰순</option></select></label>
 <button class="btn big-btn" type="submit" id="go">찾기</button>
 </div>
-<p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다.</p>
+<p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다. 신호의 뜻은 <a href="method.html#flags">선정 기준</a>에 있어요.</p>
 </form>
 </div></section>
 
@@ -83,14 +87,14 @@
 
 <div id="v-detail" hidden></div>
 </main>
-<script src="assets/insight.js?v=6138fef" defer></script>
-<script src="assets/finder.js?v=6138fef" defer></script>
+<script src="assets/insight.js?v=2715430" defer></script>
+<script src="assets/finder.js?v=2715430" defer></script>
 <footer class="band"><div class="wrap">
-<b>소형주 저평가 레이더</b>
-<span>시가총액은 네이버 금융 시세(2026년 12월 25일 기준), 재무 수치는 금융감독원 DART 사업보고서에서 가져왔습니다.</span>
+<b>저평가 주식찾기</b>
+<span>시가총액은 네이버 금융 시세(2026년 12월 24일 기준), 재무 수치는 금융감독원 DART의 사업보고서와 분기보고서, 관리종목은 한국거래소에서 가져왔습니다.</span>
 <span>단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않습니다.</span>
 <span><a href="method.html">선정 기준과 용어 설명 보기</a></span>
-<span class="ver">화면 버전 6138fef</span>
+<span class="ver">화면 버전 2715430</span>
 </div></footer>
 </body>
 </html>
