@@ -101,7 +101,7 @@ def combine(reports):
     """{(연도, 1~4): parse()의 회사 한 곳 몫} → 최근 1년 기록. 사업보고서가 없으면 None.
 
     기록: fs 연결|별도, y 사업보고서 연도, qy·q 더한 분기(없으면 0), end 잔액 날짜,
-          sales·op·ni 최근 1년, eq·debt 잔액, a 지난 사업연도, b 그 전 사업연도(op),
+          sales·op·ni 최근 1년, eq·debt 잔액, a 지난 사업연도, b 그 전 사업연도(op·sales),
           c 올해 누적, p 작년 같은 기간 누적, lq 가장 최근 석 달(op·ni)
     """
     anns = [(end_of(r), y, r) for (y, q), r in reports.items() if q == 4 and end_of(r)]
@@ -122,7 +122,7 @@ def combine(reports):
     m = lambda v: None if v is None else round(v / 1e6)
     now = lambda k: (a.get(k) or {}).get("now")
     out = {"fs": fs, "y": y, "q": q, "end": c.get("end") if q else a.get("end"),
-           "a": {k: m(now(k)) for k in FLOWS}, "b": {"op": m((a.get("op") or {}).get("prev"))}}
+           "a": {k: m(now(k)) for k in FLOWS}, "b": {k: m((a.get(k) or {}).get("prev")) for k in ("op", "sales")}}
     if not q:
         for k in FLOWS + STOCKS:
             out[k] = m(now(k))
