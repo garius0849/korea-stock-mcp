@@ -99,12 +99,21 @@ def head(title, desc, path, depth=0):
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 '''
 
+MENU = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("review.html", "종목 리뷰", "review"),
+        ("member.html", "내 종목", "member"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
+
 def nav(cur, depth=0):
+    """맨 위 머리: 왼쪽 세 줄 버튼을 누르면 메뉴(서랍)가 왼쪽에서 나온다. 여닫기는 app.js."""
     pre = "../" * depth
-    items = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("review.html", "종목 리뷰", "review"), ("member.html", "내 종목", "member"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
     # 주소 뒤 ?v=화면버전: 메뉴로 옮겨 갈 때 휴대폰에 남은 예전 화면 대신 새 화면을 받게 한다
-    links = "".join(f'<a href="{pre}{h}?v={BUILD}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in items)
-    return f'''<header class="nav"><div class="wrap"><a class="exitb" href="{pre}home/">‹ 나가기</a><a class="logo" href="{pre}index.html?v={BUILD}"><i></i>{SITE}</a><nav class="menu" aria-label="주요 메뉴">{links}</nav></div></header>
+    links = "".join(f'<a href="{pre}{h}?v={BUILD}"{" aria-current=\"page\"" if k == cur else ""}>{t}</a>' for h, t, k in MENU)
+    logo = f'<a class="logo" href="{pre}index.html?v={BUILD}"><i></i>{SITE}</a>'
+    return f'''<header class="nav"><div class="wrap"><button class="menub" type="button" id="menu-open" aria-label="메뉴 열기" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><i></i></button>{logo}</div></header>
+<dialog class="drawer" id="menu" aria-label="메뉴"><div class="dr-in" tabindex="-1" autofocus>
+<div class="dr-h"><button class="menub x" type="button" id="menu-close" aria-label="메뉴 닫기"><i></i></button>{logo}</div>
+<nav class="menu" aria-label="주요 메뉴">{links}</nav>
+<a class="exitb" href="{pre}home/">‹ 나가기<small>앱 홈으로</small></a>
+</div></dialog>
 '''
 
 def foot(depth=0):

@@ -1,0 +1,298 @@
+"""실적 모으기: 회사마다 '최근 1년 실적'을 한 가지 방법으로 계산한다.
+
+순위(site/update_rank.py)와 조건 검색·리뷰(web_api.py)가 이 파일의 결과 하나를 같이 쓴다.
+그래서 같은 종목의 POR·PBR·신호가 화면마다 달라지지 않는다.
+
+최근 1년 = 지난 사업보고서 1년치 - 작년 같은 기간 누적 + 올해 누적
+  예) 2025년 전체 - 2025년 1~9월 + 2026년 1~9월 = 2025년 10월 ~ 2026년 9월
+자본과 부채는 가장 최근 보고서의 잔액이다. 올해 분기·반기 보고서가 없으면 지난 사업보고서를 그대로 쓴다.
+
+쓰는 법
+  python fundamentals.py collect    DART에서 읽어 data/fin_ttm.json에 저장 (DART_API_KEY 필요, 1분 안팎)
+금액 단위는 백만 원.
+"""
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PATH = os.path.join(HERE, "data", "fin_ttm.json")
+STATUS_PATH = os.path.join(HERE, "data", "status.json")
+KST = timezone(timedelta(hours=9))
+DART = "https://opendart.fss.or.kr/api"
+REPORT = {1: "11013", 2: "11012", 3: "11014", 4: "11011"}
+QNAME = {1: "1분기", 2: "상반기", 3: "3분기"}
+FLOWS = ("sales", "op", "ni")   # 기간 동안 쌓이는 값
+STOCKS = ("eq", "debt")         # 그날의 잔액
+UA = {"User-Agent": "Mozilla/5.0 korea-stock-mcp"}
+
+
+# ------------------------------------------------------------ 읽기
+
+def num(v):
+    try:
+        return float(str(v).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def acc_key(name):
+    n = (name or "").replace(" ", "")
+    if n in ("매출액", "수익(매출액)", "영업수익", "매출"):
+        return "sales"
+    if n in ("영업이익", "영업이익(손실)"):
+        return "op"
+    if n.startswith("당기순이익"):
+        return "ni"
+    return {"부채총계": "debt", "자본총계": "eq"}.get(n)
+
+
+def end_day(text):
+    """'2026.01.01 ~ 2026.09.30'이나 '2026.09.30 현재'에서 마지막 날짜 → '2026-09-30'"""
+    days = [w.strip(".") for w in (text or "").replace("~", " ").split() if w[:2] in ("19", "20") and len(w) >= 10]
+    return days[-1][:10].replace(".", "-") if days else None
+
+
+def parse(rows, q):
+    """다중회사 주요계정 응답 → {corp_code: {연결|별도: {항목: 값 묶음}}}"""
+    out = {}
+    for r in rows:
+        k = acc_key(r.get("account_nm"))
+        if not k:
+            continue
+        d = out.setdefault(r["corp_code"], {}).setdefault("연결" if r.get("fs_div") == "CFS" else "별도", {})
+        if k in d:
+            continue  # 같은 이름이 두 번 오면 앞의 것(표의 맨 위)을 쓴다
+        now, add = num(r.get("thstrm_amount")), num(r.get("thstrm_add_amount"))
+        prev, padd = num(r.get("frmtrm_amount")), num(r.get("frmtrm_add_amount"))
+        if k in STOCKS:
+            d[k] = {"now": now}
+            d["end"] = end_day(r.get("thstrm_dt")) or d.get("end")
+        elif q == 4:
+            d[k] = {"now": now, "prev": prev}
+        else:
+            # 1분기 보고서는 누적 칸을 비워 두기도 한다. 그때는 석 달 값이 곧 누적이다
+            d[k] = {"q": now, "cum": add if add is not None else (now if q == 1 else None),
+                    "pcum": padd if padd is not None else (prev if q == 1 else None)}
+    return out
+
+
+# ------------------------------------------------------------ 계산
+
+def combine(reports):
+    """{(연도, 1~4): parse()의 회사 한 곳 몫} → 최근 1년 기록. 사업보고서가 없으면 None.
+
+    기록: fs 연결|별도, y 사업보고서 연도, qy·q 더한 분기(없으면 0), end 잔액 날짜,
+          sales·op·ni 최근 1년, eq·debt 잔액, a 지난 사업연도, b 그 전 사업연도(op),
+          c 올해 누적, p 작년 같은 기간 누적, lq 가장 최근 석 달(op·ni)
+    """
+    years = sorted({y for (y, q), r in reports.items() if q == 4 and r}, reverse=True)
+    if not years:
+        return None
+    y = years[0]
+    ann = reports[(y, 4)]
+    q, rep = 0, {}
+    for n in (3, 2, 1):
+        if reports.get((y + 1, n)):
+            q, rep = n, reports[(y + 1, n)]
+            break
+    fs = "연결" if ann.get("연결") and (not rep or rep.get("연결")) else "별도" if ann.get("별도") and (not rep or rep.get("별도")) else None
+    if fs is None:  # 연결만 있던 회사가 별도로 바뀐 경우처럼 이어 붙일 수 없으면 사업보고서만 쓴다
+        fs, q, rep = ("연결" if ann.get("연결") else "별도"), 0, {}
+    a, c = ann.get(fs) or {}, rep.get(fs) or {}
+    if q and not (c.get("op") and c["op"]["cum"] is not None and c["op"]["pcum"] is not None and c.get("eq") and c["eq"]["now"] is not None):
+        q, c = 0, {}  # 올해 숫자에서 영업이익 누적이나 자본을 읽지 못함
+    m = lambda v: None if v is None else round(v / 1e6)
+    now = lambda k: (a.get(k) or {}).get("now")
+    out = {"fs": fs, "y": y, "q": q, "end": c.get("end") if q else a.get("end"),
+           "a": {k: m(now(k)) for k in FLOWS}, "b": {"op": m((a.get("op") or {}).get("prev"))}}
+    if not q:
+        for k in FLOWS + STOCKS:
+            out[k] = m(now(k))
+        # 사업보고서가 가장 최근이면 석 달 값은 1년치에서 9개월 누적을 뺀 것
+        q3 = (reports.get((y, 3)) or {}).get(fs) or {}
+        out["lq"] = {k: m(now(k) - q3[k]["cum"]) if now(k) is not None and (q3.get(k) or {}).get("cum") is not None else None
+                     for k in ("op", "ni")}
+        return out
+    cum = lambda k, w: (c.get(k) or {}).get(w)
+    for k in FLOWS:
+        parts = (now(k), cum(k, "pcum"), cum(k, "cum"))
+        out[k] = None if None in parts else m(parts[0] - parts[1] + parts[2])
+    for k in STOCKS:
+        out[k] = m((c.get(k) or {}).get("now"))
+    out["c"] = {k: m(cum(k, "cum")) for k in FLOWS}
+    out["p"] = {k: m(cum(k, "pcum")) for k in FLOWS}
+    out["lq"] = {k: m(cum(k, "q")) for k in ("op", "ni")}
+    return out
+
+
+def label(rec):
+    """화면에 적는 실적 기준."""
+    return f"최근 1년({rec['y'] + 1}년 {QNAME[rec['q']]}까지)" if rec.get("q") else f"{rec['y']}년 사업보고서"
+
+
+def common_label(recs):
+    """여러 회사를 한꺼번에 부를 때의 기준: 가장 많은 것."""
+    n = {}
+    for r in recs:
+        n[label(r)] = n.get(label(r), 0) + 1
+    return max(n, key=n.get) if n else ""
+
+
+def flags(rec, cap=None, market=None, status=None, code=None, price=None):
+    """점검할 신호. 순위와 조건 검색이 똑같이 쓴다."""
+    out = []
+    st = status or {}
+    if code in (st.get("admin") or {}):
+        out.append("관리종목")
+    elif warned(st, code, cap, market, price):
+        out.append("관리종목 지정 우려")
+    elif cap and cap_line(market) and cap < cap_line(market):
+        out.append("시총 상장 기준 미달")
+    if (rec["lq"].get("op") or 0) < 0:
+        out.append("최근 분기 적자")
+    if (rec.get("ni") or 0) < 0:
+        out.append("순손실")
+    if rec.get("debt") is not None and rec.get("eq") and rec["eq"] > 0 and rec["debt"] / rec["eq"] > 2:
+        out.append("부채비율 200%+")
+    now, before = (rec["c"]["op"], rec["p"]["op"]) if rec.get("q") else (rec["a"]["op"], rec["b"]["op"])
+    if now is not None and before is not None and now < before:
+        out.append("영업이익 감소")
+    x = ((st.get("cb") or {}).get(code) or {}).get("x")
+    if x and x >= CB_LINE:
+        out.append("CB 물량 %d%%" % round((x - 1) * 100))
+    return out
+
+
+CB_LINE = 1.10  # 전환사채가 모두 주식이 되면 주식 수가 10% 이상 늘어나는 종목부터 표시
+
+
+# ------------------------------------------------------------ 상장 유지 기준과 거래소 공지
+
+def cap_line(market, day=None):
+    """그날의 상장 유지 시가총액 기준(억 원). servser.cap_line과 같은 값이어야 한다(tests가 확인)."""
+    day = day or datetime.now(KST).date().isoformat()
+    t = {"KOSPI": 500, "KOSDAQ": 300} if day >= "2028-01-01" else {"KOSPI": 300, "KOSDAQ": 200}
+    return t.get(market)
+
+
+def warned(status, code, cap, market, price=None):
+    """거래소가 관리종목 지정 우려를 알렸고 아직 풀리지 않은 것으로 보이면 그 공지, 아니면 None."""
+    w = ((status or {}).get("warn") or {}).get(code)
+    if not w:
+        return None
+    line = cap_line(market)
+    if w.get("why") == "cap" and cap and line and cap >= line:
+        return None  # 시가총액 때문에 나온 공지인데 지금은 기준을 넘는다
+    if w.get("why") == "price" and price and price >= 1000:
+        return None
+    return w
+
+
+# ------------------------------------------------------------ DART에서 모으기
+
+def get(url, params=None, timeout=60):
+    if params:
+        url = f"{url}?{urllib.parse.urlencode(params)}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+        return r.read()
+
+
+def dart(path, **params):
+    """DART JSON. 자료가 없으면 None. 세 번 안 되면 멈춘다(빠진 채로 저장하지 않으려고)."""
+    params["crtfc_key"] = os.environ["DART_API_KEY"].strip()
+    why = ""
+    for attempt in range(4):
+        try:
+            d = json.loads(get(f"{DART}/{path}", params))
+        except Exception as ex:
+            why = type(ex).__name__  # 주소에 인증키가 들어 있어 예외 문장은 남기지 않는다
+            time.sleep(2 * (attempt + 1))
+            continue
+        st = d.get("status")
+        if st == "000":
+            return d
+        if st == "013":
+            return None
+        why = f"{st} {d.get('message')}"
+        if st in ("010", "011", "012", "020", "901"):
+            break
+        time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"DART {path} 조회 실패: {why}")
+
+
+def periods(today):
+    """지금 읽어야 하는 보고서 목록 (연도, 분기)."""
+    y = today.year
+    out = [(y - 1, 4), (y - 2, 4), (y, 1), (y, 2), (y, 3), (y - 1, 3)]
+    if today.month < 6:  # 작년 사업보고서가 아직 안 나온 회사는 작년 분기로 이어 붙인다
+        out += [(y - 1, 2), (y - 1, 1)]
+    return out
+
+
+def collect():
+    import industry
+    today = datetime.now(KST).date()
+    corps = industry._corps(os.environ["DART_API_KEY"].strip())   # {종목코드: corp_code}
+    ids = sorted(set(corps.values()))
+    chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
+    jobs = [(p, ch) for p in periods(today) for ch in chunks]
+
+    def one(job):
+        (y, q), ch = job
+        d = dart("fnlttMultiAcnt.json", corp_code=",".join(ch), bsns_year=str(y), reprt_code=REPORT[q])
+        return (y, q), parse((d or {}).get("list", []), q)
+
+    by = {}
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        for p, part in ex.map(one, jobs):
+            for c, v in part.items():
+                by.setdefault(c, {})[p] = v
+    codes = {}
+    for stock, c in sorted(corps.items()):
+        rec = combine(by.get(c) or {})
+        if rec and rec["y"] >= today.year - 2:
+            codes[stock] = rec
+    old = load(PATH)
+    if len(codes) < 1500 or len(codes) < 0.9 * len(old.get("codes") or {}):
+        raise SystemExit(f"읽은 회사가 너무 적어 저장하지 않습니다: {len(codes)}곳")
+    print(f"상장사 {len(corps)}곳 중 {len(codes)}곳, 기준 {common_label(codes.values())}")
+    if codes == old.get("codes"):
+        print("새 보고서 없음")
+        return
+    save(PATH, {"asof": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "label": common_label(codes.values()),
+                "source": "DART 다중회사 주요계정, 백만 원", "codes": codes})
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save(path, data):
+    """회사마다 한 줄: 바뀐 회사만 기록에 남게."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    j = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    parts = []
+    for k, v in data.items():
+        if isinstance(v, dict) and v:
+            parts.append(f"{j(k)}:{{\n" + ",\n".join(f"{j(a)}:{j(b)}" for a, b in v.items()) + "\n}")
+        else:
+            parts.append(f"{j(k)}:{j(v)}")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("{" + ",\n".join(parts) + "}\n")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "collect":
+        collect()
+    else:
+        print(__doc__)

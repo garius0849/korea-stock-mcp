@@ -7,10 +7,21 @@ permissions:
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
       - env: {DART_API_KEY: "${{ secrets.DART_API_KEY }}"}
-        run: python probe.py
+        run: |
+          python -m unittest tests.test_fundamentals 2>&1 | tail -4
+          set -e
+          date; python fundamentals.py collect
+          date; python site/update_rank.py status
+          date; python site/update_rank.py rank
+          date; python site/update_rank.py fin
+          date
+      - run: |
+          git config user.name x; git config user.email x@users.noreply.github.com
+          git add data site/data && git commit -qm "자료" && git push

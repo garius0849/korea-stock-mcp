@@ -1,0 +1,145 @@
+"""최근 1년 실적 계산과 신호 시험: python -m unittest tests.test_fundamentals -v"""
+import os
+import sys
+import unittest
+from datetime import date
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import fundamentals as fu
+
+
+def row(acc, fs="CFS", now=None, add=None, prev=None, padd=None, dt="2026.01.01 ~ 2026.09.30"):
+    s = lambda v: None if v is None else f"{v:,}"
+    return {"corp_code": "1", "account_nm": acc, "fs_div": fs, "thstrm_dt": dt, "thstrm_amount": s(now),
+            "thstrm_add_amount": s(add), "frmtrm_amount": s(prev), "frmtrm_add_amount": s(padd)}
+
+
+E8 = 100_000_000
+# 우원개발 실제 공시 숫자(원): 2025년 사업보고서와 2026년 3분기 보고서(연결)
+ANN = [row("영업이익", now=57_000_000_000, prev=20_000_000_000, dt="2025.01.01 ~ 2025.12.31"),
+       row("자본총계", now=156_744_707_848, dt="2025.12.31 현재"), row("부채총계", now=90 * E8, dt="2025.12.31 현재"),
+       row("당기순이익", now=100 * E8, prev=50 * E8), row("매출액", now=3500 * E8, prev=3000 * E8)]
+Q3 = [row("영업이익", now=-431_882_830, add=5_169_055_998, prev=26_630_975_663, padd=39_763_289_185),
+      row("자본총계", now=158_792_754_254, dt="2026.09.30 현재"), row("부채총계", now=80 * E8, dt="2026.09.30 현재"),
+      row("당기순이익(손실)", now=-1 * E8, add=30 * E8, prev=9 * E8, padd=80 * E8),
+      row("매출액", now=659 * E8, add=1941 * E8, prev=938 * E8, padd=2833 * E8)]
+
+
+def one(rows, q):
+    return fu.parse(rows, q)["1"]
+
+
+class Combine(unittest.TestCase):
+    def test_ttm(self):
+        r = fu.combine({(2025, 4): one(ANN, 4), (2026, 3): one(Q3, 3), (2026, 1): one(Q3, 3)})
+        self.assertEqual((r["y"], r["q"], r["fs"], r["end"]), (2025, 3, "연결", "2026-09-30"))
+        self.assertEqual(r["op"], round((57_000_000_000 - 39_763_289_185 + 5_169_055_998) / 1e6))
+        self.assertEqual(r["ni"], 5000)      # 100 - 80 + 30억
+        self.assertEqual(r["eq"], 158_793)
+        self.assertEqual(r["lq"]["op"], -432)
+        self.assertEqual(fu.label(r), "최근 1년(2026년 3분기까지)")
+        self.assertEqual(fu.flags(r), ["최근 분기 적자", "영업이익 감소"])
+
+    def test_no_quarter_uses_annual(self):
+        r = fu.combine({(2025, 4): one(ANN, 4)})
+        self.assertEqual((r["q"], r["op"], r["eq"]), (0, 57_000, 156_745))
+        self.assertEqual(fu.label(r), "2025년 사업보고서")
+        self.assertEqual(fu.flags(r), [])
+
+    def test_new_annual_replaces_quarter(self):
+        """새 사업보고서가 나오면 분기를 더하지 않고, 마지막 석 달은 1년 - 9개월로 구한다."""
+        r = fu.combine({(2026, 4): one(ANN, 4), (2025, 4): one(ANN, 4), (2026, 3): one(Q3, 3)})
+        self.assertEqual((r["y"], r["q"]), (2026, 0))
+        self.assertEqual(r["lq"]["op"], round((57_000_000_000 - 5_169_055_998) / 1e6))
+
+    def test_missing_cumulative_falls_back(self):
+        bad = [row("영업이익", now=1 * E8), row("자본총계", now=9 * E8)]
+        self.assertEqual(fu.combine({(2025, 4): one(ANN, 4), (2026, 3): one(bad, 3)})["q"], 0)
+
+    def test_first_quarter_without_cumulative_column(self):
+        q1 = [row("영업이익", now=2 * E8, prev=1 * E8), row("자본총계", now=1500 * E8)]
+        r = fu.combine({(2025, 4): one(ANN, 4), (2026, 1): one(q1, 1)})
+        self.assertEqual((r["q"], r["op"]), (1, 57_100))
+
+    def test_never_mixes_consolidated_and_separate(self):
+        sep = [dict(x, fs_div="OFS") for x in Q3]
+        self.assertEqual(fu.combine({(2025, 4): one(ANN, 4), (2026, 3): one(sep, 3)})["q"], 0)
+        both = ANN + [dict(x, fs_div="OFS") for x in ANN]
+        r = fu.combine({(2025, 4): one(both, 4), (2026, 3): one(sep, 3)})
+        self.assertEqual((r["fs"], r["q"]), ("별도", 3))
+
+    def test_no_annual(self):
+        self.assertIsNone(fu.combine({(2026, 3): one(Q3, 3)}))
+
+
+class Flags(unittest.TestCase):
+    def setUp(self):
+        self.r = fu.combine({(2025, 4): one(ANN, 4)})
+        self.st = {"warn": {"111110": {"d": "2026-12-21", "why": "cap"}, "222220": {"d": "2026-12-21", "why": "price"}},
+                   "admin": {"333330": {}}, "cb": {"111110": {"x": 1.21}, "222220": {"x": 1.03}}}
+
+    def test_cap_notice_hidden_when_recovered(self):
+        self.assertEqual(fu.flags(self.r, 190, "KOSDAQ", self.st, "111110"), ["관리종목 지정 우려", "CB 물량 21%"])
+        self.assertEqual(fu.flags(self.r, 230, "KOSDAQ", self.st, "111110"), ["CB 물량 21%"])
+        self.assertEqual(fu.flags(self.r, 900, "KOSDAQ", self.st, "222220"), ["관리종목 지정 우려"])
+
+    def test_below_line_without_notice(self):
+        self.assertEqual(fu.flags(self.r, 299, "KOSPI", self.st, "444440"), ["시총 상장 기준 미달"])
+        self.assertEqual(fu.flags(self.r, 300, "KOSPI", self.st, "444440"), [])
+
+    def test_price_notice_hidden_when_recovered(self):
+        self.assertEqual(fu.flags(self.r, 900, "KOSDAQ", self.st, "222220", 1200), [])
+
+    def test_admin(self):
+        self.assertEqual(fu.flags(self.r, 900, "KOSDAQ", self.st, "333330"), ["관리종목"])
+
+
+class Lines(unittest.TestCase):
+    def test_same_as_server(self):
+        try:
+            import servser as ks
+        except ImportError:
+            self.skipTest("mcp 패키지 없음")
+        for d in ("2026-12-28", "2027-06-01", "2028-01-01"):
+            for a, b in (("KOSPI", "코스피"), ("KOSDAQ", "코스닥")):
+                self.assertEqual(fu.cap_line(a, d), ks.cap_line(b, date.fromisoformat(d)))
+
+    def test_end_day(self):
+        self.assertEqual(fu.end_day("2026.01.01 ~ 2026.09.30"), "2026-09-30")
+        self.assertEqual(fu.end_day("2026.09.30 현재"), "2026-09-30")
+        self.assertIsNone(fu.end_day(None))
+
+
+class Exchange(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site"))
+        import update_rank
+        self.u = update_rank
+
+    def test_notice_titles(self):
+        k = self.u.warn_kind
+        self.assertEqual(k("기타시장안내(관리종목지정우려종목) (시가총액 200억원 미달)"), "cap")
+        self.assertEqual(k("기타시장안내(관리종목지정우려종목) (주가 1,000원 미달)"), "price")
+        self.assertEqual(k("투자유의안내              (관리종목지정 우려 예고)"), "other")
+        self.assertIsNone(k("투자유의안내 (일양약품1우선주 관리종목지정 우려 예고)"))
+        self.assertIsNone(k("기타시장안내 (관리종목 지정사유 추가우려)(시가총액 200억원 미달)"))
+        self.assertIsNone(k("기업설명회(IR)개최(안내공시)"))
+
+    def test_admin_table(self):
+        t = "<tr><th>종목명</th><th>종목코드</th></tr><tr><td class='a'>라메디텍</td><td style='x'>462510</td><td>2026-12-24</td><td>시가총액\n 미달</td></tr>"
+        self.assertEqual(self.u.parse_admin(t), {"462510": {"d": "2026-12-24", "why": "시가총액 미달"}})
+
+    def test_candidates(self):
+        f = {"op": 5000, "eq": 20000, "ni": 1, "debt": 1}
+        base = {"name": "가", "market": "KOSDAQ", "price": 1, "cap": 100, "halt": False, "day": "2026-12-24"}
+        rows = [{**base, "code": "000010"}, {**base, "code": "000020", "halt": True}, {**base, "code": "000030"},
+                {**base, "code": "000045"}, {**base, "code": "000050", "cap": 600}, {**base, "code": "000060", "name": "나지주"},
+                {**base, "code": "000070", "cap": 300}]
+        c = self.u.candidates(rows, {r["code"]: f for r in rows}, {"admin": {"000030": {}}}, 500)
+        self.assertEqual([r["code"] for r in c], ["000010", "000070"])
+        self.assertAlmostEqual(c[0]["por"], 2.0)
+        self.assertEqual(c[0]["roe"], 25)
+
+
+if __name__ == "__main__":
+    unittest.main()
