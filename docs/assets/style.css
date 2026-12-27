@@ -367,7 +367,8 @@ html.js .rev.in .sc .labn{opacity:1}
 .flt[open] summary::after{transform:translateY(2px) rotate(-135deg)}
 .why{display:block;font-size:13.5px;font-weight:400;color:var(--ink);line-height:1.5;margin-top:4px;white-space:normal}
 .u{display:none;font-style:normal}
-@media(max-width:640px){.u{display:inline}td.nm .why{width:max-content;max-width:calc(100vw - var(--gut)*2 - 75px)}.grid2 .panel{padding:0;background:none}}
+@media(min-width:641px){table.rank th,table.rank td{padding-inline:9px}table.rank .why{min-width:190px}table.rank td.fl{white-space:normal;min-width:158px;line-height:1.9}table.rank td.fl .flag{margin:0 3px 0 0}table.rank .meter{display:none}}
+@media(max-width:640px){.u{display:inline}td.nm .why{width:max-content;max-width:calc(100vw - var(--gut)*2 - 75px)}}
 .pl{display:block;font-size:12.5px;font-weight:500;color:var(--mut)}
 .grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(28px,5vw,64px);align-items:start}
 @media(max-width:880px){.grid2{grid-template-columns:minmax(0,1fr)}}
