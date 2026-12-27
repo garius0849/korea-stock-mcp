@@ -3,7 +3,7 @@
 쓰는 법 (순서대로. GitHub Actions '순위 갱신'이 평일마다 저절로 한다)
   python fundamentals.py collect         최근 1년 실적
   python site/update_rank.py status      관리종목 목록, 관리종목 지정 우려 공지
-  python site/update_rank.py rank        순위 30곳과 시장 비교 100곳
+  python site/update_rank.py rank        순위 30곳
   python site/update_rank.py cb          전환사채가 모두 주식이 되면 몇 배가 되는지 (순위권부터, 하루에 일부씩)
   python site/update_rank.py rank        CB 결과를 넣어 다시
   python site/update_rank.py fin         새로 오른 종목의 3년 실적
@@ -24,7 +24,7 @@ import fundamentals as fu
 
 RANKING = os.path.join(HERE, "data", "ranking.json")
 FIN = os.path.join(HERE, "data", "fin.json")
-MAXCAP, MIN_ROE, TOP, UNIV = 500, 5, 30, 100
+MAXCAP, MIN_ROE, TOP = 500, 5, 30
 NAVER = "https://m.stock.naver.com/api/stocks/marketValue/{}"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "Referer": "https://m.stock.naver.com/"}
@@ -242,14 +242,11 @@ def entry(i, r, st):
 def rank():
     rows, fin, st = quotes(), fu.load(fu.PATH), fu.load(fu.STATUS_PATH)
     small = candidates(rows, fin["codes"], st, MAXCAP)
-    wide = candidates(rows, fin["codes"], st)
     if len(small) < 60:
         raise SystemExit(f"후보가 너무 적어 저장하지 않습니다: {len(small)}곳")
     day = max(r["day"] for r in rows)
     data = {"시세일": day, "갱신시각": datetime.now(fu.KST).strftime("%Y-%m-%d %H:%M"), "재무기준": fin["label"],
             "후보수": len(small), "결과": [entry(i, r, st) for i, r in enumerate(small[:TOP])],
-            "시장비교": [{"종목명": r["name"], "코드": r["code"], "시장": r["market"], "시가총액(억)": r["cap"], "POR": round(r["por"], 2),
-                       "PBR": round(r["pbr"], 2), "영업ROE(%)": round(r["roe"], 1)} for r in wide[:UNIV]],
             "다음": [r["code"] for r in small[TOP:]]}
     old = fu.load(RANKING)
     if {k: v for k, v in old.items() if k != "갱신시각"} == {k: v for k, v in data.items() if k != "갱신시각"}:

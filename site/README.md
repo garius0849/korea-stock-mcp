@@ -12,7 +12,7 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
    한꺼번에 많이 읽으면 DART가 응답을 붙잡아 느려지므로 모두 다시 읽기(`--all`)는 꼭 필요할 때만 한다.
    최근 1년 = 지난 사업보고서 1년치 − 작년 같은 기간 누적 + 올해 누적. 자본·부채는 가장 최근 보고서의 잔액.
 2. `python site/update_rank.py status`: KIND 관리종목 목록과 거래소의 관리종목 지정 우려 공지를 `data/status.json`에 둔다.
-3. `python site/update_rank.py rank`: 네이버 시세와 1·2번으로 순위 30곳과 시장 비교 100곳을 계산해 `site/data/ranking.json`에 둔다.
+3. `python site/update_rank.py rank`: 네이버 시세와 1·2번으로 순위 30곳을 계산해 `site/data/ranking.json`에 둔다.
 4. `python site/update_rank.py cb`: 남은 전환사채가 모두 주식이 되면 주식 수가 몇 배가 되는지(`calc_dilution`)를 순위권부터 하루에 일부씩 계산해 `data/status.json`에 더하고, 3번을 다시 한다.
 5. `python site/update_rank.py fin`: 새로 순위에 오른 종목의 3년 실적을 `site/data/fin.json`에 더한다.
 6. `python site/build.py`: docs/ 를 다시 만든다. 바뀐 것이 있으면 main에 커밋하고 Pages를 부른다.
@@ -23,8 +23,8 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 
 ## 파일
 
-- `build.py`: ranking.json과 fin.json으로 docs/ 전체(홈, 종목 상세, 시장 비교, 기준·용어, sitemap.xml)를 다시 만든다.
-- `data/ranking.json`: 순위 30곳(`결과`), 시장 비교용 상위 100곳(`시장비교`), 나머지 후보 코드(`다음`). `site/update_rank.py`가 만든다.
+- `build.py`: ranking.json과 fin.json으로 docs/ 전체(홈, 종목 상세, 기준·용어, sitemap.xml)를 다시 만든다.
+- `data/ranking.json`: 순위 30곳(`결과`), 나머지 후보 코드(`다음`). `site/update_rank.py`가 만든다.
 - `data/fin.json`: 종목코드별 3년 재무 캐시. `y` 행 = [연도, 매출액, 영업이익, 지배주주순이익(없으면 당기순이익), 영업현금흐름, FCF, 영업이익률%, 부채비율%]. `n`은 점검할 점 문장.
 - `data/verify.json`(선택): `{"google": "...", "naver": "..."}` 검색엔진 소유 확인 코드. 홈 페이지 head에 들어간다.
 - `style.css`: 사이트 스타일. build.py가 docs/assets/로 복사한다. 색은 맨 위 `:root`(밝은 화면)와 바로 아래(어두운 화면)에서만 바꾸고, 버튼은 `.btn`(초록)·`.btn.ghost`(회색)·`.seg`·`.chips` 네 가지만 쓴다. 글꼴은 Wanted Sans(jsDelivr).

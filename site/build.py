@@ -24,7 +24,6 @@ _y, _m, _d = (int(x) for x in DAY.split("-"))
 ASOF = f"{_y}년 {_m}월 {_d}일"
 LASTMOD = RAW["갱신시각"][:10]
 FISCAL = RAW["재무기준"]  # 예: 최근 1년(2026년 9월까지)
-UNIV = RAW["시장비교"]
 missing = [f'{r["종목명"]}({r["코드"]})' for r in RAW["결과"] if r["코드"] not in FIN]
 if missing:
     print("MISSING_FIN:", ", ".join(missing), "→ python site/update_rank.py fin"); sys.exit(2)
@@ -104,7 +103,7 @@ def head(title, desc, path, depth=0):
 '''
 
 MENU = [("index.html", "순위", "home"), ("finder.html", "조건 검색", "finder"), ("review.html", "종목 리뷰", "review"), ("report.html", "PDF 리포트", "report"),
-        ("member.html", "내 종목", "member"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
+        ("member.html", "내 종목", "member"), ("method.html", "기준·용어", "method")]
 
 def nav(cur, depth=0):
     """맨 위 머리: 왼쪽 세 줄 버튼을 누르면 메뉴(서랍)가 왼쪽에서 나온다. 여닫기는 app.js."""
@@ -132,16 +131,6 @@ def foot(depth=0):
 </body>
 </html>
 '''
-
-def bars(rows, key, fmt, href=None, mx=None, cls=""):
-    mx = mx or max(r[key] for r in rows)
-    out = []
-    for i, r in enumerate(rows):
-        w = max(2, r[key] / mx * 100)
-        tag = "a" if href else "div"
-        h = f' href="{href(r)}"' if href else ""
-        out.append(f'<{tag} class="bar{cls}"{h} style="--i:{i}"><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{w:.1f}%"></i></span><span class="v num">{fmt(r[key])}</span></{tag}>')
-    return '<div class="bars">' + "".join(out) + "</div>"
 
 YRS = max(2, math.ceil(max(s["por"] for s in S)))  # 장부 칸 수: 순위 30곳 중 가장 비싼 종목의 POR(영업이익 몇 년치)을 올림
 
@@ -491,65 +480,23 @@ def stock(i, s):
     h += foot(1)
     open(f"{OUT}/stocks/{s['code']}.html", "w", encoding="utf-8").write(h)
 
-# ---------- 시장 비교 ----------
-def market():
-    U = [dict(name=r["종목명"], mkt=r["시장"], cap=r["시가총액(억)"], por=r["POR"], pbr=r["PBR"], roe=r["영업ROE(%)"]) for r in UNIV]
-    def grp(rows): return dict(n=len(rows), por=st.median(r["por"] for r in rows), pbr=st.median(r["pbr"] for r in rows), roe=st.median(r["roe"] for r in rows))
-    B = [("초소형주", "500억 미만", lambda c: c < MAXCAP, " me"),
-         ("소형주", "500억~2,000억", lambda c: MAXCAP <= c < 2000, ""),
-         ("중형주", "2,000억~1조", lambda c: 2000 <= c < 10000, ""),
-         ("대형주", "1조 이상", lambda c: c >= 10000, "")]
-    bands = [(n, [u for u in U if f(u["cap"])], c) for n, _, f, c in B]
-    bands = [x for x in bands if x[1]]
-    rng = {n: r for n, r, _, _ in B}
-    mkts = [("코스피", [u for u in U if u["mkt"] == "KOSPI"], ""), ("코스닥", [u for u in U if u["mkt"] == "KOSDAQ"], "")]
-    mkts = [x for x in mkts if x[1]]
-    def block(title, groups, key, fmt, unit):
-        rows = [dict(name=f"{n} · {len(g)}곳", v=grp(g)[key], c=c) for n, g, c in groups]
-        mx = max(r["v"] for r in rows)
-        inner = "".join(f'<div class="bar{r["c"]}" style="--i:{i}"><span class="n">{E(r["name"])}</span><span class="t"><i style="width:{r["v"]/mx*100:.1f}%"></i></span><span class="v num">{fmt(r["v"])}{unit}</span></div>' for i, r in enumerate(rows))
-        return f'<div><h3>{E(title)}</h3><div class="bars">{inner}</div></div>'
-    nmicro = sum(1 for u in U if u["cap"] < MAXCAP)
-    cheapest = min(bands, key=lambda x: grp(x[1])["por"])
-    small_bands = [x for x in bands if len(x[1]) < 6]
-    desc = f"영업이익 기준 저평가 상위 {len(U)}개 종목을 시가총액 크기와 시장별로 나눠 POR, PBR, 영업ROE 중앙값을 비교합니다."
-    h = head("시장 비교", desc, "market.html")
-    h += nav("market")
+# ---------- 없앤 화면 ----------
+# 시장 비교(market.html)는 2026-12-27에 뺐다. 저장해 둔 옛 주소로 오면 첫 화면으로 보낸다
+def moved(path):
+    h = head("첫 화면으로 이동", "이 화면은 없어졌습니다. 저평가 순위 첫 화면으로 이동합니다.", path)
+    h = h.replace(f'<link rel="canonical" href="{BASE}{path}">', f'<link rel="canonical" href="{BASE}">').replace(f'<meta property="og:url" content="{BASE}{path}">\n', '')
+    h = h.replace('<meta name="description"', f'<meta name="robots" content="noindex">\n<script>location.replace("index.html?v={BUILD}")</script>\n<meta http-equiv="refresh" content="0;url=index.html?v={BUILD}">\n<meta name="description"', 1)
+    h += nav("")
     h += f'''<main id="main">
 <section class="hero"><div class="wrap">
-{stamp([("시세", f"{_y}. {_m}. {_d}. 종가"), ("대상", f"저평가 점수 상위 {len(U)}곳")])}
-<h1>저평가 상위 {len(U)}곳 중 {nmicro}곳이 시가총액 500억 미만입니다</h1>
-<p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 {len(U)}개 종목(최근 1년 영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
-<div class="dist" role="img" aria-label="크기별 종목 수 분포">{"".join(f'<span class="d{i}" style="flex:{len(g)} 1 0;--g:{len(g)}"><b class="num">{len(g)}</b></span>' for i, (n, g, _) in enumerate(bands))}</div>
-<div class="kpis">
-{"".join(f'<div><b class="num"><i class="dk d{i}"></i>{len(g)}곳</b><span>{n} · {rng[n]}</span></div>' for i, (n, g, _) in enumerate(bands))}
-</div>
-</div></section>
-
-<section class="band"><div class="wrap">
-<h2>크기별 비교</h2>
-<p class="lead">모두 중앙값입니다. 진한 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 {len(U)}곳 안에서 POR 중앙값이 가장 낮은 그룹은 {cheapest[0]}입니다.{"" if not small_bands else " " + "·".join(n for n, _, _ in small_bands) + "는 표본이 5곳 이하라 중앙값이 흔들리기 쉽습니다."}</p>
-<div class="cmp">
-{block("POR (시가총액 ÷ 영업이익)", bands, "por", f2, "배")}
-{block("PBR (시가총액 ÷ 자본)", bands, "pbr", f2, "배")}
-{block("영업ROE (영업이익 ÷ 자본)", bands, "roe", f1, "%")}
-</div>
-</div></section>
-
-<section class="band alt"><div class="wrap">
-<h2>코스피 vs 코스닥</h2>
-<p class="lead">같은 {len(U)}개 종목을 시장별로 나눈 중앙값입니다.</p>
-<div class="cmp">
-{block("POR", mkts, "por", f2, "배")}
-{block("PBR", mkts, "pbr", f2, "배")}
-{block("영업ROE", mkts, "roe", f1, "%")}
-</div>
-<p class="note">이 비교는 저평가 점수가 높은 {len(U)}개 종목 안에서만 계산한 값이라 코스피·코스닥 전체 평균과는 다릅니다. 시가총액은 네이버 금융 시세, 영업이익·자본은 {FISCAL} 기준입니다.</p>
+<h1>첫 화면으로 이동합니다</h1>
+<p class="lead">이 화면은 없어졌습니다. 저절로 넘어가지 않으면 아래 버튼을 눌러 주세요.</p>
+<div class="ctl" style="margin-top:24px"><a class="btn" href="index.html?v={BUILD}">지금 순위 보기</a></div>
 </div></section>
 </main>
 '''
     h += foot()
-    open(f"{OUT}/market.html", "w", encoding="utf-8").write(h)
+    open(f"{OUT}/{path}", "w", encoding="utf-8").write(h)
 
 # ---------- 기준·용어 ----------
 def method():
@@ -902,7 +849,7 @@ os.makedirs(f"{OUT}/assets/fonts", exist_ok=True)
 for _t in ("report-r.ttf", "report-b.ttf", "OFL.txt"):  # PDF에 넣는 글꼴과 사용 허락 글
     shutil.copy(os.path.join(HERE, "fonts", _t), f"{OUT}/assets/fonts/{_t}")
 shutil.copy(os.path.join(HERE, "sw.js"), f"{OUT}/sw.js")  # 알림 받기. 사이트 맨 위에 있어야 모든 화면에서 통한다
-home(); market(); method(); finder(); review(); report(); member(); privacy()
+home(); moved("market.html"); method(); finder(); review(); report(); member(); privacy()
 for i, s in enumerate(S): stock(i, s)
 for code, name in GONE.items(): gone(code, name)
 notfound()
@@ -910,7 +857,7 @@ open(f"{OUT}/.nojekyll", "w").write("")
 if VER.get("google_file"):  # 구글 Search Console 소유 확인 파일 (지우면 확인이 풀림)
     open(f"{OUT}/{VER['google_file']}", "w").write(f"google-site-verification: {VER['google_file']}")
 open(f"{OUT}/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n")
-urls = ["", "finder.html", "review.html", "report.html", "market.html", "method.html", "privacy.html"] + [f"stocks/{s['code']}.html" for s in S]
+urls = ["", "finder.html", "review.html", "report.html", "method.html", "privacy.html"] + [f"stocks/{s['code']}.html" for s in S]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{BASE}{u}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for u in urls) + "</urlset>\n"
 open(f"{OUT}/sitemap.xml", "w").write(sm)
 print("OK", ASOF, len(S), "stocks")
