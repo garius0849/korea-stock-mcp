@@ -1,6 +1,7 @@
 // CB·신주인수권(BW)의 참고용 이론가. 블랙숄즈 모형으로 이 기기에서 계산한다(서버에 다시 묻지 않는다).
 // 계산과 화면을 나눠 두었다: KSValue.calc(자본 자료, 가정)는 숫자만 돌려주므로 다른 화면(PDF 등)에서도 그대로 쓴다.
-//   자본 자료 = /api/stock/{코드}/capital 응답, 가정 = { price 주가(원), vol 변동성(%), rf 무위험 금리(%), credit 채권 할인율(%), today 'YYYY-MM-DD'(없으면 오늘), halt 거래가 없던 날 수(화면 안내용) }
+//   자본 자료 = /api/stock/{코드}/capital 응답, 가정 = { price 주가(원), vol 변동성(%), rf 무위험 금리(%), credit 채권 할인율(%), today 'YYYY-MM-DD'(없으면 오늘), halt 거래가 없던 날 수(화면 안내용),
+//     at 그 주가의 시각, open 장이 열려 있는지(모르면 비움), fail 지금 주가를 못 받았는지(셋 다 화면 안내용) }
 (function (root) {
   'use strict';
   // 처음 보여 주는 금리. 화면에 날짜와 함께 적고 이용자가 바꿀 수 있다. 새로 고칠 때는 이 네 값만 바꾼다
@@ -164,6 +165,20 @@
     if (d.bwOld) h += '<p class="fd-none">신주인수권은 서버 업데이트 뒤에 보여요.</p>';
     return '<ul class="rv-cbs kv">' + d.cb.concat(d.bw).map(item).join('') + '</ul>' + h;
   }
+  // 어떤 주가로 계산했는지 한 줄. 오늘 장중 시세면 시각만, 장이 닫혔으면 종가로 적는다
+  function when(at, open, today) {
+    var m = String(at || '').match(/^(\d{4}-(\d\d)-(\d\d))T(\d\d:\d\d)/);
+    if (!m) return '';
+    var d = +m[2] + '월 ' + +m[3] + '일';
+    return open === false ? d + ' 종가' : (m[1] === (today || todayKST()) ? '' : d + ' ') + m[4] + ' 시세';
+  }
+  function atLine(a, own) {
+    if (a.price == null) return own ? '직접 넣은 주가로 계산했어요.' : '';
+    var w = when(a.at, a.open, a.today), p = fmt(a.price) + '원' + (w ? '(' + w + ')' : '');
+    if (own) return '직접 넣은 주가로 계산했어요. ' + (a.open === false ? '마지막 주가는 ' : '현재 주가는 ') + p + '이에요.';
+    if (a.fail) return '지금 주가를 받지 못해 ' + p + '으로 계산했어요. 잠시 뒤 다시 받아 볼게요.';
+    return p + '으로 계산했어요.' + (a.open === true ? ' 장이 열려 있는 동안 30초마다 현재 주가로 바뀌어요.' : a.open === false ? ' 장이 열리면 현재 주가를 따라 바뀌어요.' : '');
+  }
   var F = [['price', '주가', '원', 0], ['vol', '변동성', '%', 1], ['rf', '무위험 금리', '%', 2], ['credit', '채권 할인율', '%', 2]];
 
   // box에 그린다. a.price·a.vol이 늦게 오면 같은 box로 다시 부르면 되고, 이용자가 고친 칸은 건드리지 않는다
@@ -177,7 +192,7 @@
     if (!st) {
       st = box._kv = { own: {} };
       box.innerHTML = '<div class="kv-in">' + F.map(function (f) { return '<label><span>' + f[1] + '</span><input type="text" inputmode="decimal" autocomplete="off" data-k="' + f[0] + '" aria-label="' + f[1] + ' (' + f[2] + ')"><em>' + f[2] + '</em></label>'; }).join('') + '</div>' +
-        '<p class="ok kv-src"></p><button type="button" class="btn ghost kv-re" hidden>처음 값으로</button><div class="kv-out" aria-live="polite"></div>' +
+        '<p class="ok kv-at"></p><p class="ok kv-src"></p><button type="button" class="btn ghost kv-re" hidden>처음 값으로</button><div class="kv-out" aria-live="polite"></div>' +
         '<details class="ins-more kv-m"><summary>이 값에 들어 있지 않은 것</summary><ul class="kv-lim">' + LIMITS.map(function (x) { return '<li><b>' + x[0] + '</b> ' + x[1] + '</li>'; }).join('') + '</ul></details>' +
         '<details class="ins-more kv-m"><summary>어떻게 계산했나요</summary><ul class="kv-lim">' +
         '<li><b>신주인수권</b> 주가, 행사가, 남은 기간, 변동성, 무위험 금리를 블랙숄즈 식에 넣었어요. 배당은 없다고 봤어요.</li>' +
@@ -188,18 +203,27 @@
       box.addEventListener('input', function (e) { var k = e.target.dataset && e.target.dataset.k; if (k) { st.own[k] = 1; draw(); } });
       box.querySelector('.kv-re').onclick = function () { st.own = {}; fill(); draw(); };
     }
-    st.cap = cap; st.halt = a.halt || 0; st.def = { price: d.assume.price, vol: d.assume.vol || null, rf: d.assume.rf, credit: d.assume.credit };
+    st.cap = cap; st.a = { price: d.assume.price, at: a.at, open: a.open, fail: a.fail, today: a.today }; st.halt = a.halt || 0; st.def = { price: d.assume.price, vol: d.assume.vol || null, rf: d.assume.rf, credit: d.assume.credit };
     function inp(k) { return box.querySelector('input[data-k="' + k + '"]'); }
-    function fill() { F.forEach(function (f) { if (!st.own[f[0]]) { var v = st.def[f[0]]; inp(f[0]).value = v == null ? '' : fmt(v, f[3]); } }); }
+    function fill() {
+      F.forEach(function (f) {
+        var k = f[0], v = st.def[k];
+        if (st.own[k]) return;
+        if (k === 'price') { if (st.sig && document.activeElement === inp(k)) return; st.used = st.a; } // 고치려고 누른 칸은 다음 차례까지 건드리지 않는다
+        inp(k).value = v == null ? '' : fmt(v, f[3]);
+      });
+    }
     function draw() {
       var x = {}; F.forEach(function (f) { var v = n(inp(f[0]).value); x[f[0]] = v == null ? NaN : v; });
-      box.querySelector('.kv-out').innerHTML = list(calc(st.cap, x));
+      var sig = JSON.stringify(x);
+      if (st.sig !== sig || st.drawn !== st.cap) { box.querySelector('.kv-out').innerHTML = list(calc(st.cap, x)); st.sig = sig; st.drawn = st.cap; } // 값이 그대로면 다시 그리지 않는다
+      box.querySelector('.kv-at').textContent = st.own.price ? atLine(st.a, true) : atLine(st.used, false);
       box.querySelector('.kv-re').hidden = !Object.keys(st.own).length;
-      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 처음에는 최근 1년 주가 변동성, 국고채 3년 금리(' + RATE.rfDay + '), 회사채 BBB- 3년 금리(' + RATE.creditDay + ')를 넣어 두었어요. 변동성이 클수록 권리 값이 커져요.' + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
+      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 주가 말고 나머지 칸에는 최근 1년 주가 변동성, 국고채 3년 금리(' + RATE.rfDay + '), 회사채 BBB- 3년 금리(' + RATE.creditDay + ')를 넣어 두었어요. 변동성이 클수록 권리 값이 커져요.' + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
     }
     fill(); draw();
   }
 
-  var api = { RATE: RATE, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, calc: calc, render: render };
+  var api = { RATE: RATE, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, when: when, atLine: atLine, calc: calc, render: render };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KSValue = api;
 })(typeof window !== 'undefined' ? window : this);

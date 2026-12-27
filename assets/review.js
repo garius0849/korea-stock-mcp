@@ -23,11 +23,12 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // 서버가 문장으로 준 글: 큰 숫자에 쉼표를 넣고 20260520 같은 날짜는 2026.05.20으로
-  function say(s) {
-    return esc(String(s == null ? '' : s)
+  function sayText(s) {
+    return String(s == null ? '' : s)
       .replace(/(^|[^\d.,])(\d{4,})(?=\.\d+\s*(?:억|원|주|배|%|→|;|$)|\s*(?:억|원|주|배|%))/g, function (m, a, n) { return a + Number(n).toLocaleString('ko-KR'); })
-      .replace(/(^|\D)(20\d\d)(0[1-9]|1[0-2])([0-3]\d)(?!\d)/g, '$1$2.$3.$4'));
+      .replace(/(^|\D)(20\d\d)(0[1-9]|1[0-2])([0-3]\d)(?!\d)/g, '$1$2.$3.$4');
   }
+  function say(s) { return esc(sayText(s)); }
   function num(v) { if (v == null || v === '' || typeof v === 'boolean') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,%\s]/g, '')); return isNaN(n) ? null : n; }
   function fmt(v, d) { v = num(v); if (v == null) return '–'; return v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
   function sg(v, d) { v = num(v); if (v == null) return '–'; return (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d); }
@@ -186,6 +187,10 @@
   }
 
   function show(code) {
+    if (window.KSReport) { // PDF 리포트 화면(report.html): 같은 찾기와 도구로 화면 대신 PDF를 만든다
+      window.KSReport.open(code, { num: num, fmt: fmt, sg: sg, eok: eok, ymd: ymd, mk: mk, dart: dart, sayText: sayText, api: api, call: call, slot: slot, waitMsg: waitMsg, canConvert: canConvert, howText: howText, sumLines: sumLines, KEY: KEY, WARN: WARN });
+      return;
+    }
     if (cur === code && out.innerHTML) { out.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); return; }
     cur = code; facts = { code: code };
     out.hidden = false;
@@ -253,10 +258,11 @@
   }
 
   // 최근 1년 영업이익이 나온 과정 (server: calc). 예전 서버면 아무것도 적지 않는다
-  function howLine(d) {
+  function howLine(d) { var t = howText(d); return t && '<p class="fd-src">' + esc(t) + '</p>'; }
+  function howText(d) {
     var c = d.calc; if (!c || c.a == null || c.p == null || c.c == null) return '';
     var dec = c.span.indexOf('1~') === 0, w = function (v) { return ' ' + fmt(v, 2) + '억'; }; // 12월 결산이 아니면 연도 대신 사업연도로 적는다
-    return '<p class="fd-src">영업이익: ' + (dec ? c.year + '년 전체' : '지난 사업연도 전체') + w(c.a) + ' − 작년 ' + esc(c.span) + w(c.p) + ' + 올해 ' + esc(c.span) + w(c.c) + ' = 최근 1년' + w(c.t) + '</p>';
+    return '영업이익: ' + (dec ? c.year + '년 전체' : '지난 사업연도 전체') + w(c.a) + ' − 작년 ' + c.span + w(c.p) + ' + 올해 ' + c.span + w(c.c) + ' = 최근 1년' + w(c.t);
   }
 
   // 머리: 이름·가격·핵심 지표 (summary)
@@ -264,7 +270,7 @@
     document.title = d.name + ' 종목 리뷰 | 저평가 주식찾기';
     var cap = num(d.cap), op = num(d.op), ni = num(d.ni), eq = num(d.eq), up = num(d.chg);
     if (!(cap > 0)) cap = null; // 0이나 빈 값은 '없음'으로
-    facts.name = d.name; facts.price = num(d.price); facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
+    facts.name = d.name; facts.price = num(d.price); facts.at = d.traded_at; facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
     var ratio = function (base, bad) { return cap == null || base == null ? { v: null, t: '–' } : base > 0 ? { v: cap / base } : { v: null, t: bad }; };
     var per = ratio(ni, '적자'), pbr = ratio(eq, '자본잠식'), por = ratio(op, '영업적자');
     var roe = op != null && eq > 0 ? op / eq * 100 : null;
@@ -384,8 +390,35 @@
   function drawValue() {
     var box = $('#c-value .rv-b');
     if (!facts.capital || !box || !window.KSValue) return;
-    try { window.KSValue.render(box, facts.capital, { price: facts.price, vol: facts.vol, halt: facts.halt }); } catch (e) { box.innerHTML = '<p class="fd-none">계산하지 못했습니다: ' + esc(e.message) + '</p>'; }
+    var q = facts.quote || { price: facts.price, traded_at: facts.at };
+    try { window.KSValue.render(box, facts.capital, { price: q.price, at: q.traded_at, open: q.open, fail: facts.quoteFail, vol: facts.vol, halt: facts.halt }); } catch (e) { box.innerHTML = '<p class="fd-none">계산하지 못했습니다: ' + esc(e.message) + '</p>'; }
+    var C = facts.capital, some = function (d) { return ((d || {})['회차별'] || []).length > 0; };
+    if (!facts.follow && (some(C.cb) || some(C.bw))) { facts.follow = true; quote(); }
   }
+
+  // 이론가가 현재 주가를 따라가게 한다: 계산할 회차가 있을 때만, 화면을 보고 있을 때만 주가 하나를 다시 받는다.
+  // 장중 30초, 장이 닫혔으면 3분, 못 받았으면 1분마다. 위쪽 '주가' 칸은 건드리지 않는다
+  var live = { timer: 0, at: 0, n: 0, busy: '' };
+  function later(ms) { clearTimeout(live.timer); live.timer = setTimeout(quote, ms); }
+  function quote() {
+    var code = cur;
+    if (!facts.follow || facts.noQuote || document.hidden || live.busy === code && Date.now() - live.at < 20e3) return; // 가려진 동안은 쉬고, 돌아오면 visibilitychange가 다시 부른다
+    var my = ++live.n;
+    live.busy = code; live.at = Date.now(); clearTimeout(live.timer);
+    api('/api/stock/' + code + '/quote').then(function (d) {
+      if (my !== live.n) return; // 더 늦게 부른 것이 있으면 버린다
+      live.busy = '';
+      if (cur !== code) return;
+      facts.quote = d; facts.quoteFail = false; later(d.open ? 30e3 : 180e3); drawValue();
+    }, function (e) {
+      if (my !== live.n) return;
+      live.busy = '';
+      if (cur !== code) return;
+      if (notDeployed(e)) { facts.noQuote = true; return; } // 주소를 모르는 예전 서버: 화면을 열 때 받은 주가 그대로
+      facts.quoteFail = true; later(60e3); drawValue();
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - live.at > 10e3) quote(); });
 
   // 대주주 지분 (holders.holders)
   function renderHolders(box, d) {
@@ -442,8 +475,8 @@
   // 회계 이상 신호 (anomaly)
   function renderAnom(box, d) {
     var C = (d['점검 결과'] || []).filter(function (c) { return c['판정'] === '주의'; });
-    facts.anom = { n: C.length, all: (d['점검 결과'] || []).length };
-    box.innerHTML = '<h4 class="rv-h4">회계 이상 신호 점검</h4><p class="rv-line"><span class="vb ' + (C.length ? 'bad' : 'good') + '">주의 ' + C.length + '개</span> ' + say(d['한줄 요약']) + '</p>' +
+    var all = (d['점검 결과'] || []).length; facts.anom = { n: C.length, all: all };
+    box.innerHTML = '<h4 class="rv-h4">회계 이상 신호 점검</h4><p class="rv-line"><span class="vb ' + (C.length ? 'bad' : 'good') + '">주의 ' + C.length + '개</span> 점검 ' + all + '개 중 주의 ' + C.length + '개' + (C.length ? ': ' + C.map(function (c) { return esc(c['점검']); }).join(', ') : '') + '</p>' +
       (C.length ? '<ul class="list">' + C.map(function (c) { return '<li class="w">' + esc(c['점검']) + '<small class="rv-why">' + say(c['근거']) + '</small></li>'; }).join('') + '</ul>' : '') +
       '<p class="ok">' + esc(d['기준'] || '') + '. 주의는 확인해 볼 신호이지 분식의 증거가 아닙니다.</p>';
   }
@@ -480,8 +513,8 @@
   }
 
   // 한 줄 요약: 들어온 자료로 사실만 짧게 (판단·권유 없음)
-  function summarize() {
-    var f = facts, L = [];
+  function sumLines(f) {
+    var L = [];
     if (f.name) {
       var who = [f.market, f.ind].filter(Boolean).join(' ');
       L.push((who ? who + ' 회사' : '상장사') + (f.cap != null || f.capAlt != null ? ', 시가총액 ' + eok(f.cap != null ? f.cap : f.capAlt) + ' 원' : '') + '.');
@@ -494,14 +527,17 @@
     if (f.major) L.push('최대주주 ' + f.major.name + ' ' + fmt(f.major.pct, 2) + '%, 특수관계인 합계 ' + fmt(f.major.sum, 2) + '%.');
     var risk = [];
     if (f.kwan) risk.push('최근 1년 관리종목 관련 공시 ' + f.kwan + '건');
-    if (f.listing && /미달|주의/.test(f.listing)) risk.push('상장 유지 시가총액 기준 ' + f.listing);
+    if (f.listing && /미달|주의/.test(f.listing)) risk.push('상장 유지 기준: ' + f.listing);
     if (f.anom && f.anom.n) risk.push('회계 점검 ' + f.anom.all + '개 중 주의 ' + f.anom.n + '개');
     if (f.warnDisc) risk.push('최근 120일 위험 관련 공시 ' + f.warnDisc + '건');
     if (risk.length) L.push(risk.join(', ') + '.');
     else if (f.anom) L.push('회계 점검 ' + f.anom.all + '개 항목에서 주의 신호 없음.');
-    var ul = $('#rv-sl');
+    return { lines: L, risk: risk.length > 0 }; // risk: 마지막 줄이 점검할 신호인지
+  }
+  function summarize() {
+    var S = sumLines(facts), L = S.lines, ul = $('#rv-sl');
     if (!ul) return;
-    ul.innerHTML = L.length ? L.map(function (x, i) { return '<li' + (i === L.length - 1 && risk.length ? ' class="w"' : '') + '>' + esc(x) + '</li>'; }).join('') : '<li class="rv-wait">자료를 모으는 중이에요…</li>';
+    ul.innerHTML = L.length ? L.map(function (x, i) { return '<li' + (i === L.length - 1 && S.risk ? ' class="w"' : '') + '>' + esc(x) + '</li>'; }).join('') : '<li class="rv-wait">자료를 모으는 중이에요…</li>';
   }
 
   // 처음 열 때: 주소에 #코드가 있으면 바로 보여 준다. 이름만 있으면(?q=) 찾기부터.

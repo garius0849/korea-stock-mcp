@@ -123,6 +123,7 @@
     ['부채비율(%)', '부채비율', '%', false, '재무·가격'], ['PER(배)', 'PER', '배', false], ['POR(배)', 'POR', '배', false], ['PBR(배)', 'PBR', '배', false]];
   R.peers = function (box, D) {
     var d = D.result || D, pick = D.pick || {}, T = d['회사별 표'] || [], me = T[0] || {}, P = T.slice(1), C = d['지표별 비교'] || {}, out = d['동종 안의 이상값(사분위 범위 밖)'] || {};
+    var fx = d['계산식'] || {}; // 새 서버는 최근 1년 실적으로 계산하고 계산식도 준다
     var html = '<div class="peer-who"><p class="sub">' + esc(pick.method || d['비교 대상'] || '') + '</p><ul class="chips">' +
       P.map(function (p) { return '<li><b>' + esc(p['회사']) + '</b><small class="num">' + eok(p['시가총액(억)']) + '</small></li>'; }).join('') + '</ul>' +
       ((pick.dropped || []).length ? '<p class="ok">업종이 달라 뺀 회사: ' + pick.dropped.map(function (x) { return esc(x.name); }).join(', ') + '</p>' : '') + '</div>';
@@ -146,20 +147,20 @@
       var right = (k[3] ? '높음' : '낮음');
       html += '<div class="prow" style="--i:' + i + '"><div class="pr-h"><b>' + k[1] + '</b><span class="vb ' + tone + '">' + say + '</span></div>' +
         '<div class="pr-t">' + zero + (med != null ? '<span class="md" style="left:' + X(med).toFixed(1) + '%"></span>' : '') + dots +
-        (x != null ? '<em class="' + (X(x) > 66 ? 'r' : X(x) < 20 ? 'l' : '') + (x < 0 && /%/.test(k[2]) ? ' neg' : '') + '" style="--x:' + X(x).toFixed(1) + '%"><span class="num">' + fmt(x, 1) + k[2] + '</span></em>' : '') + '</div>' +
-        '<p class="pr-n">' + (x == null ? '이 회사는 계산 불가(적자·자본잠식) · ' : '') + '동종 중앙값 <b class="num">' + fmt(med, 1) + k[2] + '</b>' + (k[3] ? '' : ' · 낮을수록 부담이 적은 지표') + '</p></div>';
+        (x != null ? '<em class="' + (X(x) > 66 ? 'r' : X(x) < 20 ? 'l' : '') + (x < 0 && /%/.test(k[2]) ? ' neg' : '') + '" style="--x:' + X(x).toFixed(1) + '%"><span class="num">' + fmt(x, k[2] === '배' ? 2 : 1) + k[2] + '</span></em>' : '') + '</div>' +
+        '<p class="pr-n">' + (x == null ? '이 회사는 계산 불가(적자·자본잠식) · ' : '') + '동종 중앙값 <b class="num">' + fmt(med, k[2] === '배' ? 2 : 1) + k[2] + '</b>' + (k[0] === 'ROE(%)' ? ' · 순이익 ÷ 자본' : k[0] === '매출 증가율(%)' && fx[k[0]] ? ' · ' + esc(fx[k[0]]) : '') + (k[3] ? '' : ' · 낮을수록 부담이 적은 지표') + '</p></div>';
     });
     html += '</div>';
     var head = '<div class="ins-verdict"><b>' + P.length + '곳과 견준 8개 지표</b><p><span class="vb good">앞선 지표 ' + cnt.good + '</span> <span class="vb bad">뒤진 지표 ' + cnt.bad + '</span> <span class="vb">비슷·계산 불가 ' + (8 - cnt.good - cnt.bad) + '</span></p></div>';
-    var flags = (d['눈여겨볼 점'] || []).concat(['동종 회사는 대개 업종 대표 대형주라, PER·POR·PBR 차이에는 회사 크기 차이도 섞여 있습니다.']);
+    var flags = (d['눈여겨볼 점'] || []).concat(pick.size ? ['업종 분류가 넓어 하는 일은 서로 다를 수 있습니다. 적자 회사는 PER·POR 중앙값에서 빠집니다.'] : ['업종 대표 대형주가 많아, PER·POR·PBR 차이에는 회사 크기 차이도 섞여 있습니다.']);
     html += '<ul class="list">' + flags.map(function (f) { return '<li>' + say(f) + '</li>'; }).join('') + '</ul>';
-    html += '<p class="ok">' + esc(d['기준'] || '') + '. 점을 누르거나 길게 누르면 회사 이름이 보여요.</p>';
+    html += '<p class="ok">' + esc(d['기준'] || '') + '.' + (d['계산식'] ? ' 위쪽 PER·POR·PBR과 같은 기간이에요.' : ' 위쪽 PER·POR·PBR은 최근 1년 기준이라 숫자가 달라요.') + ' 점을 누르거나 길게 누르면 회사 이름이 보여요.</p>';
     box.innerHTML = head + html; reveal($('.peer-grid', box));
   };
 
   function text(p, x, y, t, cls, anchor) { return el('text', { x: x, y: y, class: cls || 'ax', 'text-anchor': anchor || 'start' }, p, t); }
 
-  // 3) 회계 이상 신호: 점검 칸 + 주의 먼저 + M점수 눈금
+  // 3) 회계 이상 신호: 점검 칸 + 주의 먼저
   R.anomaly = function (box, d) {
     var C = d['점검 결과'] || [], warn = C.filter(function (c) { return c['판정'] === '주의'; }), rest = C.filter(function (c) { return c['판정'] !== '주의'; });
     var gap = C.filter(function (c) { return c['판정'] === '자료 부족'; }).length;
@@ -172,15 +173,9 @@
     }
     html += warn.length ? '<ul class="an-list">' + warn.map(row).join('') + '</ul>' : '<div class="ins-verdict"><b>주의 신호 없음</b><p>점검한 항목이 모두 양호하거나 자료가 부족했습니다.</p></div>';
     if (rest.length) html += '<details class="ins-more"><summary>양호·자료 부족 ' + rest.length + '개 보기</summary><ul class="an-list">' + rest.map(row).join('') + '</ul></details>';
-    var B = d['Beneish M-score'] || {}, m = num(B['M점수']);
-    html += '<div class="fd-card"><h3>이익 조작 가능성 통계 모형 (Beneish M-score)</h3>';
-    if (m != null) {
-      var lo = -4, hi = 0, X = function (v) { return clamp((v - lo) / (hi - lo) * 100, 0, 100); };
-      html += '<div class="mg" role="img" aria-label="M점수 ' + fmt(m, 2) + ', 기준선 -1.78"><span class="mg-z" style="left:' + X(-1.78) + '%"><small>−1.78</small></span><em class="' + (m > -1.78 ? 'w' : '') + '" style="--x:' + X(m).toFixed(1) + '%"><span class="num">' + fmt(m, 2) + '</span></em></div>' +
-        '<div class="pct-l"><span>−4 · 조작 기업과 다른 모양</span><span>0 · 비슷한 모양</span></div><p class="sub">' + esc(B['판정'] || '') + '</p>';
-    } else html += '<p class="sub">' + esc(B['판정'] || '계산하지 못했습니다.') + '</p>';
-    html += '</div><p class="ok">' + esc(d['기준'] || '') + ' · ' + esc(d['참고'] || '') + '</p>';
-    box.innerHTML = html; reveal($('.an-top', box)); reveal($('.mg', box));
+    // 예전 서버 답에 남은 이익 조작 가능성 모형 안내는 보이지 않게 한다
+    html += '<p class="ok">' + esc(d['기준'] || '') + ' · ' + esc(String(d['참고'] || '').replace(/\s*M-score[^.]*\./, '')) + '</p>';
+    box.innerHTML = html; reveal($('.an-top', box));
   };
 
   // 5) 주가 통계
