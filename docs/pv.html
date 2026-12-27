@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#888;display:flex;gap:16px;padding:12px;align-items:flex-start}object{border:0;background:#fff;flex:none}</style><body aria-hidden=true><script>
+const q=new URLSearchParams(location.search),w=+(q.get('w')||375),h=+(q.get('h')||860);
+for(const s of q.get('f').split(',')){const [u,y]=s.split('@');const f=document.createElement('object');f.width=w;f.height=h;f.type='text/html';f.data=u;document.body.append(f);
+f.onload=()=>{const d=f.contentDocument;const go=()=>{if(isNaN(+y)){const e=d.querySelector(y);e&&f.contentDocument.defaultView.scrollTo(0,e.getBoundingClientRect().top+f.contentDocument.defaultView.scrollY-110)}else f.contentDocument.defaultView.scrollTo(0,+y||0)};if(q.get('click')){const b=d.querySelector(q.get('click'));b&&b.click();setTimeout(go,4000)}else{go();setTimeout(go,1500)}}}
+</script>
