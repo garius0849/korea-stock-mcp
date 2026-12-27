@@ -814,7 +814,7 @@ async def profile(request):
 def _quotes(codes):
     """관심 종목 시세: 전 종목 시가총액 목록(5분 캐시)에서 고른다."""
     want = set(codes)
-    return [{k: r[k] for k in ("code", "name", "market", "price", "chg", "cap")}
+    return [{k: r[k] for k in ("code", "name", "market", "price", "chg", "cap", "halt", "day")}
             for r in CACHE.get("naver", 300, _naver_all) if r["code"] in want]
 
 
