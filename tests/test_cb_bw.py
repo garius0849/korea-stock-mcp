@@ -103,6 +103,64 @@ class Parse(unittest.TestCase):
         self.assertEqual((p["회차"], p["취득후 잔액"], p["보고일 전환가액"]), (6, 2010000000, 16762))
 
 
+def split(par, cnt, eff, head=""):
+    return (f"X/주식병합결정 \n {head} 주식병합 결정 \n | 1. 주식병합 내용 \n | 구분 \n | 병합전 \n | 병합후 \n | 1주당 가액 (원) \n | {par[0]} \n | {par[1]} \n"
+            f" | 발행주식총수 \n | 보통주식(주) \n | {cnt[0]} \n | {cnt[1]} \n | 종류주식(주) \n | - \n | - \n | 2. 주식병합 일정 \n | 주주총회예정일 \n"
+            f" | 2026-10-29 \n | 신주의 효력발생일 \n | {eff} \n | 신주권상장예정일 \n | 2026-12-07 \n")
+
+
+# TS트릴리온: 2026년에 5주를 1주로 두 번 합쳤고, 3회차 전환가(244원)는 조정 공시가 없다
+TS1 = split(("100", "500"), ("145,883,557", "29,176,711"), "2026-04-16")
+TS2 = split(("500", "2,500"), ("29,176,711", "5,835,342"), "2026-11-14")
+TS4_ADJ = """전환가액의 조정 | 1. 조정에 관한 사항 | 회차 | 상장여부 | 조정전 전환가액 (원) | 조정후 전환가액 (원) | 4 | 비상장 | 1,216 | 5,550
+ | 2. 전환가능주식수 변동 | 회차 | 미전환사채의 권면(전자등록)총액 (통화단위) | 조정전 전환가능 주식수 (주) | 조정후 전환가능 주식수 (주)
+ | 4 | 1,000,000,000 | KRW : South-Korean Won | 822,368 | 180,180 | 3. 조정사유 | 시가변동 | 5. 조정가액 적용일 | 2026-11-16 | 6. 이사회"""
+HALT, OPEN = "주권매매거래정지 (주식의 병합, 분할 등 전자등록 변경, 말소)", "주권매매거래정지해제 (액면병합 주권 변경상장)"
+TS_DOCS = [("20261204900659", OPEN, ""), ("20261116902345", "전환가액의조정 (제4회차)", TS4_ADJ), ("20261109900447", HALT, ""), ("20261014900374", "주식병합결정", TS2),
+           ("20260506900873", OPEN, ""), ("20260409901131", HALT, ""), ("20260316901620", "주식병합결정", TS1)]
+TS_CB = [cb(3, "244", "4,900,000,000", rcept_no="20251222000001"),
+         cb(4, "1,585", "1,000,000,000", rcept_no="20260507000568", act_mktprcfl_cvprc_lwtrsprc="1,110")]
+
+
+class Split(unittest.TestCase):
+    def test_parse(self):
+        self.assertEqual(ca.parse_split(TS2), {"배율": 5.0, "효력일": date(2026, 11, 14), "전": 29176711, "후": 5835342})
+        fixed = split(("100", "500"), ("39,696,247", "7,939,249"), "2026-08-25", "정정신고 | 발행주식총수 보통주식(주)(병합전) | 39,904,404 | 39,696,247 |")
+        self.assertEqual((ca.parse_split(fixed)["전"], ca.parse_split(fixed)["후"]), (39696247, 7939249))
+        for bad in ("표가 없음", split(("100", "500"), ("100", "50"), "2026-08-25"), split(("-", "-"), ("100", "20"), "2026-08-25")):
+            self.assertIsNone(ca.parse_split(bad))
+
+    def test_price_follows_merges(self):
+        r = {x["회차"]: x for x in Status.run_with(self, ca.get_cb_status, TS_CB, TS_DOCS, "cvbdIsDecsn.json")["회차별"]}
+        self.assertEqual((r[3]["현재 전환가(원)"], r[3]["전환 가능 주식 수"]), (6100, 803278))  # 244 × 5 × 5
+        self.assertEqual((r[4]["현재 전환가(원)"], r[4]["리픽싱 하한(원)"]), (5550, 5550))  # 이미 병합 뒤 가격이라 그대로
+        self.assertIn("2026-11-14 주식병합(5주를 1주로)", r[3]["전환가 기준"])
+        self.assertNotIn("병합", r[4]["전환가 기준"])
+
+    def test_dilution_uses_shares_after_merge(self):
+        with mock.patch.object(ca, "_issued_shares", lambda c: (29176711, "2026년 3분기")):
+            d = Status.run_with(self, ca.calc_dilution, TS_CB, TS_DOCS, "cvbdIsDecsn.json")
+        self.assertEqual((d["현재 발행주식"], d["현재 대비 배수"]), (5835342, 1.17))
+        after = lambda n, src: ca._shares_after_splits(n, src, [ca.parse_split(TS1), ca.parse_split(TS2)])[0]
+        self.assertEqual((after(145883557, "2025년 사업보고서(연간)"), after(29176711, "2026년 반기"), after(5835342, "2026년 3분기")), (5835342, 5835342, 5835342))
+        self.assertEqual(after(None, None), None)
+
+    def test_not_applied_without_proof(self):
+        """주주총회에서 부결되거나 철회한 병합은 셈에 넣지 않는다. 확인할 수 없으면 그렇다고 적는다."""
+        run = lambda docs: Status.run_with(self, ca.get_cb_status, TS_CB[:1], docs, "cvbdIsDecsn.json")["회차별"][0]
+        r = run([TS_DOCS[3]])
+        self.assertEqual(r["현재 전환가(원)"], 244)
+        self.assertIn("확인하지 못해", r["주의"])
+        r = run([("20261101900001", "주식병합결정 (철회)", ""), TS_DOCS[3]])
+        self.assertEqual((r["현재 전환가(원)"], r.get("주의")), (244, None))
+
+    def test_price_told_just_before(self):
+        s = [ca.parse_split(TS2)]
+        self.assertEqual(ca._after_splits(5550, date(2026, 11, 10), s, 1216)[0], 5550)
+        self.assertEqual(ca._after_splits(1000, date(2026, 11, 10), s, 1216)[0], 5000)
+        self.assertEqual(ca._after_splits(5000, date(2026, 1, 1), [{"배율": 0.2, "효력일": date(2026, 5, 1)}])[0], 1000)
+
+
 class Status(unittest.TestCase):
     def run_with(self, fn, issues, docs, path):
         def dart(p, **k):

@@ -12,15 +12,22 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
    한꺼번에 많이 읽으면 DART가 응답을 붙잡아 느려지므로 모두 다시 읽기(`--all`)는 꼭 필요할 때만 한다.
    최근 1년 = 지난 사업보고서 1년치 − 작년 같은 기간 누적 + 올해 누적. 자본·부채는 가장 최근 보고서의 잔액.
 2. `python site/update_rank.py status`: KIND 관리종목 목록과 거래소의 관리종목 지정 우려 공지를 `data/status.json`에 둔다.
-3. `python site/update_rank.py rank`: 네이버 시세와 1·2번으로 순위 30곳을 계산해 `site/data/ranking.json`에 둔다.
-4. `python site/update_rank.py cb`: 남은 전환사채가 모두 주식이 되면 주식 수가 몇 배가 되는지(`calc_dilution`)를 순위권부터 하루에 일부씩 계산해 `data/status.json`에 더하고, 3번을 다시 한다.
-5. `python site/update_rank.py fin`: 새로 순위에 오른 종목의 3년 실적을 `site/data/fin.json`에 더한다.
-6. `python site/update_rates.py`: CB·신주인수권 이론가에 쓰는 국고채 3년, 회사채 BBB- 3년 금리를 한국은행 ECOS에서 받아 `site/data/rates.json`에 둔다.
+3. `python site/update_rank.py rank`: 네이버 시세와 1·2번, 남은 CB(`data/cb.json`)로 순위 30곳을 계산해 `site/data/ranking.json`에 둔다.
+4. `python site/update_rank.py fin`: 새로 순위에 오른 종목의 3년 실적을 `site/data/fin.json`에 더한다.
+5. `python site/update_rates.py`: CB·신주인수권 이론가에 쓰는 국고채 3년, 회사채 BBB- 3년 금리를 한국은행 ECOS에서 받아 `site/data/rates.json`에 둔다.
    GitHub 저장소의 Actions 비밀값 `ECOS_API_KEY`가 있어야 받는다. 없거나 실패하면 지난 금리가 날짜와 함께 그대로 남고, 열흘이 넘으면 화면과 PDF에 안내가 붙는다. 인증키는 2년마다 연장한다.
-7. `python site/build.py`: docs/ 를 다시 만든다. 바뀐 것이 있으면 main에 커밋하고 Pages를 부른다.
+6. `python site/build.py`: docs/ 를 다시 만든다. 바뀐 것이 있으면 main에 커밋하고 Pages를 부른다.
 
 읽은 회사 수가 갑자기 줄거나 DART가 답하지 않으면 저장하지 않고 멈춘다(지난 순위가 그대로 남는다). 며칠째 멈추면 첫 화면에 안내가 뜬다(app.js의 `.stale`).
-조건 검색·종목 리뷰(web_api.py)도 1·2번 파일을 GitHub에서 3시간마다 읽으므로 화면끼리 숫자와 신호가 같다. 신호의 기준은 `fundamentals.py`의 `flags()` 한 곳에 있다.
+
+### 남은 CB는 따로 모은다
+
+GitHub Actions `CB 자료 모으기`(.github/workflows/cb.yml)가 매일 새벽 5시 10분에 `python site/update_cb.py`를 돌려 `data/cb.json`에 둔다.
+조건 검색에 나올 수 있는 회사(영업흑자, 자본 양수)마다 남은 CB가 모두 주식이 되면 주식 수가 몇 배인지 종목 리뷰와 같은 함수로 셈한다.
+DART 하루 한도(2만 번)를 종목 리뷰와 나눠 쓰므로 한 번에 6,000번까지만 묻고, 다 모일 때까지 다음 날 이어서 읽는다. 그 뒤에는 새 CB 공시가 나온 회사와 오래된 기록(CB 있음 14일, 없음 60일)만 다시 읽는다.
+기록이 없는 회사는 'CB 없음'이 아니라 '확인 안 됨'이다. '많은 회사'의 기준(10%)은 `fundamentals.py`의 `CB_LINE` 한 곳에 있다.
+
+조건 검색·종목 리뷰(web_api.py)도 `data/`의 자료를 GitHub에서 3시간마다 읽으므로 화면끼리 숫자와 신호가 같다. 신호의 기준은 `fundamentals.py`의 `flags()` 한 곳에 있다.
 시험: `python -m unittest tests.test_fundamentals tests.test_web_rank -v`
 
 ## 파일

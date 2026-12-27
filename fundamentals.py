@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(HERE, "data", "fin_ttm.json")
 STATUS_PATH = os.path.join(HERE, "data", "status.json")
+CB_PATH = os.path.join(HERE, "data", "cb.json")  # 회사마다 남은 전환사채 (site/update_cb.py)
 KST = timezone(timedelta(hours=9))
 DART = "https://opendart.fss.or.kr/api"
 REPORT = {1: "11013", 2: "11012", 3: "11014", 4: "11011"}
@@ -184,13 +185,26 @@ def flags(rec, cap=None, market=None, status=None, code=None, price=None):
     now, before = (rec["c"]["op"], rec["p"]["op"]) if rec.get("q") else (rec["a"]["op"], rec["b"]["op"])
     if now is not None and before is not None and now < before:
         out.append("영업이익 감소")
-    x = ((st.get("cb") or {}).get(code) or {}).get("x")
-    if x and x >= CB_LINE:
-        out.append("CB 물량 %d%%" % round((x - 1) * 100))
+    if cb_much(st, code):
+        out.append("CB 물량 %d%%" % round(cb_info(st, code)["up"]))
     return out
 
 
-CB_LINE = 1.10  # 전환사채가 모두 주식이 되면 주식 수가 10% 이상 늘어나는 종목부터 표시
+CB_LINE = 10  # 남은 전환사채가 모두 주식이 되면 주식 수가 10% 이상 늘어나는 회사를 'CB가 많이 남은 회사'로 본다
+
+
+def cb_info(status, code):
+    """화면에 적을 남은 CB. 아직 읽지 못한 회사는 None이고, 'CB 없음'(n=0)과 다르다.
+    n 잔액이 남은 회차 수, up 모두 주식이 되면 늘어나는 주식 수(%), held 그중 회사가 들고 있는 몫(%p), d 계산한 날"""
+    r = ((status or {}).get("cb") or {}).get(code)
+    if not r:
+        return None
+    return {"n": r["n"] if "n" in r else int(r["x"] > 1), "up": round((r["x"] - 1) * 100, 1), "held": round(r.get("h", 0) * 100, 1), "d": r["d"]}
+
+
+def cb_much(status, code):
+    """남은 CB가 많은 회사인지. 아직 확인하지 못했으면 False."""
+    return (cb_info(status, code) or {"up": 0})["up"] >= CB_LINE
 
 
 # ------------------------------------------------------------ 상장 유지 기준과 거래소 공지

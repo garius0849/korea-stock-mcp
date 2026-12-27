@@ -629,6 +629,86 @@ _CB_KEYS = ["전환가액의조정", "전환청구권행사", "교환가액의�
 _BW_KEYS = ["신주인수권행사", "신주인수권ㆍ", "신주인수권부사채"]
 
 
+# 주식병합·분할: 주식 수와 전환가가 같은 배율로 바뀌는데, 회사가 전환가 조정 공시를 따로 내지 않는 일이 많다
+_SPLIT_KEYS = ["주식병합결정", "주식분할결정", "주식의 병합", "변경상장"]
+
+
+def parse_split(text):
+    """주식병합·분할 결정 공시 원문 → {배율, 효력일, 전, 후}. 배율 5는 5주가 1주가 되고 1주 값이 5배가 된다는 뜻. 못 읽으면 None"""
+    body = text[text.rfind("1주당 가액"):] if "1주당 가액" in text else ""  # 정정 공시는 앞에 정정전·후 표가 또 있다
+    par = re.search(r"1주당 가액[^|]*\|\s*([\d,.]+)\s*\|\s*([\d,.]+)", body)
+    cnt = re.search(r"보통주식[^|]*\|\s*([\d,]+)\s*\|\s*([\d,]+)", body)
+    day = re.search(r"효력발생일[^|]*\|\s*([\d.\-]+)", body)
+    before, after = (_num(cnt.group(1)), _num(cnt.group(2))) if cnt else (None, None)
+    day = _date(day.group(1)) if day else None
+    if not (par and before and after and day):
+        return None
+    p0, p1 = (float(x.replace(",", "")) for x in par.groups())
+    if not p0 or not p1 or p0 == p1 or abs(before / after / (p1 / p0) - 1) > 0.02:
+        return None
+    return {"배율": p1 / p0, "효력일": day, "전": before, "후": after}
+
+
+def _splits(docs, since):
+    """공시 목록(최신순)에서 since 뒤에 실제로 이뤄진 주식병합·분할. (목록, 읽지 못한 공시 날짜) — 효력일 순서.
+    주주총회에서 부결될 수도 있어 거래소의 거래정지·변경상장 공시가 있을 때만 이뤄진 것으로 본다."""
+    today, marks = date.today(), []
+    for d in docs:
+        if ("병합" in d["제목"] or "변경상장" in d["제목"]) and "결정" not in d["제목"]:
+            marks.append(_date(d["날짜"]))
+    out, bad, off = [], None, None
+    for d in docs:
+        t, day = d["제목"].replace(" ", ""), _date(d["날짜"])
+        if "주식병합결정" not in t and "주식분할결정" not in t:
+            continue
+        if "철회" in t:
+            off = day
+            continue
+        if day < since - timedelta(days=200):
+            break
+        if off and (off - day).days <= 180:
+            continue  # 뒤에 철회한 결정
+        s = parse_split(_safe_doc(d["rcept_no"]))
+        if s is None:
+            if (today - day).days >= 30:
+                bad = bad or d["날짜"]
+            continue
+        if any(abs((x["효력일"] - s["효력일"]).days) <= 120 for x in out) or s["효력일"] > today or s["효력일"] <= since:
+            continue  # 같은 건의 정정 전 공시, 아직 효력이 없거나 이미 반영된 것
+        if any(m and -45 <= (m - s["효력일"]).days <= 90 for m in marks):
+            out.append(s)
+        elif (today - s["효력일"]).days > 5:
+            bad = bad or d["날짜"]
+    return sorted(out, key=lambda s: s["효력일"]), bad
+
+
+def _after_splits(price, day, splits, before=None):
+    """day에 정해진 전환가·행사가를 그 뒤의 주식병합·분할에 맞춘 값과 설명. before는 그 공시의 조정 전 가격."""
+    note = ""
+    for s in splits:
+        k = s["배율"]
+        if not price or not day or day >= s["효력일"]:
+            continue
+        if before and (s["효력일"] - day).days <= 60 and abs(math.log(price / before / k)) < abs(math.log(price / before)):
+            continue  # 병합에 맞춘 가격을 효력일보다 조금 먼저 공시한 것
+        price = math.ceil(price * k - 1e-6)
+        note += f", {s['효력일']} 주식{'병합' if k > 1 else '분할'}({max(k, 1 / k):g}{'주를 1주로' if k > 1 else '배로 나눔'})에 맞춰 계산"
+    return price, note
+
+
+def _shares_after_splits(shares, src, splits):
+    """정기보고서의 주식 수가 주식병합·분할 전의 것이면 지금 주식 수로 바꾼다."""
+    m = re.match(r"(\d{4})년 (.+)", src or "")
+    q = next((k for k, v in REPORTS.items() if m and v[1] == m.group(2)), None)
+    if not shares or not q:
+        return shares, src
+    end = _add_months(date(int(m.group(1)), 1, 1), 3 * q)
+    for s in splits:
+        if s["효력일"] > end - timedelta(days=120) and abs(math.log(shares / s["전"])) < abs(math.log(shares / s["후"])):
+            shares, src = round(shares / s["배율"]), src + f", {s['효력일']} 주식{'병합' if s['배율'] > 1 else '분할'} 반영"
+    return shares, src
+
+
 def _cb_kind(title):
     """CB 잔액에 영향을 주는 공시 종류. 해당 없으면 None"""
     if "철회" in title:
@@ -694,10 +774,11 @@ def _cb_report(corp, with_history=False):
     issues = {tm: r for tm, r in _cb_issues(corp).items()
               if not (_date(r.get("bd_mtd")) and _date(r.get("bd_mtd")) < today)}
     if not issues:
-        return {"rows": [], "retired": [], "events": []}
+        return {"rows": [], "retired": [], "events": [], "splits": []}
     first = min((_date(r.get("rcept_no", "")[:8]) or today) for r in issues.values())
     days = min(max(365, (today - first).days + 31), 3650)
-    docs = _list_disclosures(corp, days, _CB_KEYS, max_pages=10)  # 최신순
+    docs = _list_disclosures(corp, days, _CB_KEYS + _SPLIT_KEYS, max_pages=10)  # 최신순
+    splits, split_bad = _splits(docs, first)
 
     # 1) 잔액 공시(전환가액 조정·전환청구): 최신부터 읽어 회차별 가장 최근 값을 잡음
     snaps, hist, opened = {}, {tm: set() for tm in issues}, 0
@@ -729,7 +810,7 @@ def _cb_report(corp, with_history=False):
                 if day and day >= hist_from:
                     hist[tm].update({a.get("조정전 전환가액"), a.get("조정후 전환가액")})
                 if tm not in snaps and a.get("미전환 권면총액") is not None:
-                    snaps[tm] = {"날짜": day, "잔액": a["미전환 권면총액"], "전환가": a["조정후 전환가액"],
+                    snaps[tm] = {"날짜": day, "잔액": a["미전환 권면총액"], "전환가": a["조정후 전환가액"], "전": a.get("조정전 전환가액"),
                                  "기준": f"{d['날짜']} 전환가액 조정 공시", "적용일": a.get("적용일"), "rcept_no": d["rcept_no"]}
         else:
             c = parse_cb_conversion(text)
@@ -792,6 +873,11 @@ def _cb_report(corp, with_history=False):
             price_src, price_day = "회사 CB 매입·매도 공시의 '보고일 현재 전환가액'", str(bal["전환가 기준일"])
         else:
             price_src, price_day = "발행 결정 공시(이후 조정 공시를 찾지 못함)", None
+        said = price  # 공시에 적힌 전환가
+        by_snap = bool(snap) and bal["전환가 기준일"] == snap["날짜"]
+        set_day = (_date(snap.get("적용일")) if by_snap else None) or bal["전환가 기준일"]
+        price, note = _after_splits(price, set_day, splits, snap.get("전") if by_snap else None)
+        floor, _ = _after_splits(_num(r.get("act_mktprcfl_cvprc_lwtrsprc")), _date(r.get("rcept_no", "")[:8]), splits)
         b, e2 = _date(r.get("cvrqpd_bgd")), _date(r.get("cvrqpd_edd"))
         row = {
             "회차": tm,
@@ -807,23 +893,25 @@ def _cb_report(corp, with_history=False):
             "만기": str(maturity) if maturity else r.get("bd_mtd"),
             "납입일": str(_date(r.get("pymd"))) if _date(r.get("pymd")) else None,
             "표면/만기 이자율(%)": f"{r.get('bd_intr_ex')} / {r.get('bd_intr_sf')}",
-            "리픽싱 하한(원)": _num(r.get("act_mktprcfl_cvprc_lwtrsprc")),
+            "리픽싱 하한(원)": floor,
             "잔액 기준": (snap["기준"] if snap else "발행 결정 공시(이후 잔액 공시를 찾지 못함)")
                        + (f", 소각 예정 매입분 {bal['소각 예정 차감']:,}원 뺌" if bal["소각 예정 차감"] else ""),
-            "전환가 기준": price_src,
+            "전환가 기준": price_src + note,
             "전환가 적용일": price_day,
         }
+        if split_bad:
+            row["주의"] = f"{split_bad} 주식병합·분할 공시가 반영됐는지 확인하지 못해 전환가가 실제와 다를 수 있습니다."
         if log:
             row["매입·매도 이력"] = log
         if with_history:
-            h = hist[tm] | {price, price0}
+            h = hist[tm] | {price, said, price0}
             row["전환가 이력(원)"] = sorted(x for x in h if x)
         rows.append(row)
 
     cut = (today - timedelta(days=365)).strftime("%Y%m%d")
     events = [{k: d[k] for k in ("날짜", "제목", "rcept_no", "제출인")} for d in docs
               if d["날짜"] >= cut and (_cb_kind(d["제목"]) in ("convert", "buy", "sell") or "사채원리금" in d["제목"])]
-    return {"rows": rows, "retired": retired, "events": events}
+    return {"rows": rows, "retired": retired, "events": events, "splits": splits}
 
 
 def _cb_status(corp, with_history=False):
@@ -878,7 +966,8 @@ def _bw_report(corp):
     if not issues:
         return []
     first = min((_date(r.get("rcept_no", "")[:8]) or today) for r in issues.values())
-    docs = _list_disclosures(corp, min(max(365, (today - first).days + 31), 3650), _BW_KEYS, max_pages=10)
+    docs = _list_disclosures(corp, min(max(365, (today - first).days + 31), 3650), _BW_KEYS + _SPLIT_KEYS, max_pages=10)
+    splits, split_bad = _splits(docs, first)
     snaps, broken = {}, {}
     for n, d in enumerate(x for x in docs if _bw_kind(x["제목"])):  # 최신순
         if n >= 40 or all(tm in snaps or tm in broken for tm in issues):
@@ -888,7 +977,7 @@ def _bw_report(corp):
         if "신주인수권부사채" not in text and "신주인수권증권" not in text:
             continue
         if kind == "adjust":
-            rows = [{"회차": r["회차"], "잔액": r["잔액"], "행사가": r["조정후"], "적용일": r["적용일"]} for r in parse_bw_adjustments(text)]
+            rows = [{"회차": r["회차"], "잔액": r["잔액"], "행사가": r["조정후"], "적용일": r["적용일"], "전": r["조정전"]} for r in parse_bw_adjustments(text)]
             other = "미행사증권의 권면" in text and not re.search(r"증권의 종류\s*\|[^|]*신주인수권부사채", text)
         elif kind == "exercise":
             rows = parse_bw_exercise(text)
@@ -921,6 +1010,11 @@ def _bw_report(corp):
             continue
         src = (f"{bad['날짜']} 공시를 읽지 못해 지금 값을 알 수 없음" if bad else s["기준"] if s
                else "발행 결정 공시(이후 조정·행사 공시를 찾지 못함)")
+        issued = _date(r.get("rcept_no", "")[:8])
+        price, note = _after_splits(price, _date((s or {}).get("적용일")) or (s or {}).get("날짜") or issued, splits, (s or {}).get("전"))
+        floor, _ = _after_splits(_num(r.get("act_mktprcfl_cvprc_lwtrsprc")), issued, splits)
+        if split_bad:
+            note += f". {split_bad} 주식병합·분할 공시가 반영됐는지 확인하지 못해 행사가가 실제와 다를 수 있음"
         b, e = _date(r.get("expd_bgd")), _date(r.get("expd_edd"))
         out.append({
             "회차": tm,
@@ -935,8 +1029,8 @@ def _bw_report(corp):
             "만기": str(_date(r.get("bd_mtd"))) if _date(r.get("bd_mtd")) else r.get("bd_mtd"),
             "납입일": str(_date(r.get("pymd"))) if _date(r.get("pymd")) else None,
             "표면/만기 이자율(%)": f"{r.get('bd_intr_ex')} / {r.get('bd_intr_sf')}",
-            "리픽싱 하한(원)": _num(r.get("act_mktprcfl_cvprc_lwtrsprc")),
-            "기준": src,
+            "리픽싱 하한(원)": floor,
+            "기준": src + note,
             "행사가 적용일": (s or {}).get("적용일"),
             "rcept_no": (bad or s or {}).get("rcept_no") or r.get("rcept_no"),
         })
@@ -1043,11 +1137,12 @@ def calc_dilution(company: str, pending_new_shares: int = 0, issued_shares: int 
     if not corp:
         return _not_found(company)
     base_src = "직접 입력"
+    rep = _cb_report(corp)
+    rows = rep["rows"]
     if not issued_shares:
-        issued_shares, base_src = _issued_shares(corp)
+        issued_shares, base_src = _shares_after_splits(*_issued_shares(corp), rep["splits"])
         if not issued_shares:
             return {"error": "발행주식총수를 찾지 못했습니다. issued_shares로 직접 넣어 주세요."}
-    rows, _ = _cb_status(corp)
     cb = sum(r["전환 가능 주식 수"] or 0 for r in rows)
     total = issued_shares + pending_new_shares + cb
     return {
@@ -1083,14 +1178,18 @@ def calc_cb_buy_limits(company: str, my_shares: int = 0, my_cb_shares: int = 0,
     if not corp:
         return _not_found(company)
     src = "직접 입력"
+    rep = _cb_report(corp)
     if not issued_shares:
-        issued_shares, src = _issued_shares(corp)
+        raw, raw_src = _issued_shares(corp)
+        issued_shares, src = _shares_after_splits(raw, raw_src, rep["splits"])
         if not issued_shares:
             return {"error": "발행주식총수를 찾지 못했습니다. issued_shares로 직접 넣어 주세요."}
     holder_src, holder_name = "직접 입력", None
     if not largest_holder_shares:
         largest_holder_shares, holder_name, holder_src = _largest_holder_group(corp)
-    rows, _ = _cb_status(corp)
+        if largest_holder_shares and src != "직접 입력" and raw != issued_shares and holder_src == raw_src:
+            largest_holder_shares, holder_src = round(largest_holder_shares * issued_shares / raw), src  # 병합·분할 전 보고서
+    rows = rep["rows"]
     excluded = {int(x) for x in re.findall(r"\d+", exclude_series or "")}
     rows = [r for r in rows if r["전환 가능 주식 수"] and r["회차"] not in excluded]
     if not rows:

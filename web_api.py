@@ -10,6 +10,7 @@ Render 시작 명령: python web_api.py
   GET /api/ping                     서버 깨우기·상태
   GET /api/screen?...               조건 검색 (전 종목, 시가총액 실시간·실적 최근 1년)
                                     ind=업종 이름(쉼표로 여러 개), q=회사 이름·종목코드 일부
+                                    cb=low 남은 CB가 많은 회사 빼기 | has CB 남은 회사만 | high 많은 회사만
   GET /api/stock/{code}/summary     종목 기본 정보와 지표
   GET /api/stock/{code}/quote       지금 주가 하나만 (CB 이론가가 장중에 따라가는 값)
   GET /api/stock/{code}/price       주가 3년치(일별)
@@ -254,10 +255,13 @@ def _fin_all():
 
 
 def _status():
-    """관리종목 목록, 관리종목 지정 우려 공지, 전환사채 물량."""
-    d = CACHE.get("status", 10800, lambda: _data_file(fu.STATUS_PATH))
-    if not d:
-        CACHE.data.pop("status", None)
+    """관리종목 목록, 관리종목 지정 우려 공지, 회사마다 남은 전환사채."""
+    def read():
+        d = _data_file(fu.STATUS_PATH)
+        return d and {**d, "cb": _data_file(fu.CB_PATH).get("codes") or {}}
+    d = CACHE.get("status", 10800, read)
+    if not d or not d["cb"]:
+        CACHE.data.pop("status", None)  # 못 받은 것이 있으면 다음 요청 때 다시 시도
     return d
 
 
@@ -291,6 +295,7 @@ def universe():
             row["pbr"] = round(cap * 100 / eq, 2)
             row["roe"] = round(op / eq * 100, 1)
         row["flags"] = (["거래정지"] if r["halt"] else []) + fu.flags(f, cap, r["market"], st, r["code"], r["price"])
+        row["cb"] = fu.cb_info(st, r["code"])
         row["holding"] = r["code"] in HOLDING_CODES or any(w in r["name"] for w in HOLDING_WORDS)
         rows.append(row)
     return rows, fin.get("label") or ""
@@ -371,11 +376,13 @@ async def screen(request):
     sort = q.get("sort") or "score"
     inds = {x.strip() for x in (q.get("ind") or "").split(",") if x.strip()}
     word = (q.get("q") or "").strip().replace(" ", "").upper()[:30]
+    # low 많은 회사 빼기, has 남은 회사만, high 많은 회사만. 예전 주소의 exclude=cb는 low와 같다
+    want_cb = q.get("cb") if q.get("cb") in ("low", "has", "high") else "low" if "cb" in excl else ""
     limit = int(max(1, min(_qf(q, "limit", 50), 100)))
 
     def work():
         rows, basis = universe()
-        cand = []
+        cand, unknown = [], 0
         for r in rows:
             if "por" not in r:
                 continue  # 영업적자·자본잠식·시총 없음
@@ -409,8 +416,13 @@ async def screen(request):
                 continue
             if "line" in excl and {"관리종목 지정 우려", "시총 상장 기준 미달", "주가 1,000원 미만"} & set(r["flags"]):
                 continue
-            if "cb" in excl and any(f.startswith("CB 물량") for f in r["flags"]):
-                continue
+            if want_cb:
+                cb = r["cb"]
+                much = bool(cb) and cb["up"] >= fu.CB_LINE
+                unknown += cb is None
+                # 아직 확인하지 못한 회사: 뺄 때는 남겨 두고, 고를 때는 넣지 않는다. 화면이 몇 곳인지 알린다
+                if much if want_cb == "low" else not (cb and cb["n"]) if want_cb == "has" else not much:
+                    continue
             cand.append(dict(r))
         n = len(cand)
         if n:
@@ -426,9 +438,9 @@ async def screen(request):
         for c in cand:
             for k in ("holding", "calc", "halt", "day"):
                 c.pop(k, None)
-        # v: 새 조건(최근 분기 적자, 관리종목, 상장 유지 기준, CB)을 아는 서버라는 표시
-        return {"asof": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "fiscal": basis, "v": 2,
-                "total": n, "results": cand[:limit]}
+        # v: 화면이 새 조건을 아는 서버인지 본다. 2 최근 분기 적자·관리종목·상장 유지 기준, 3 CB 조건(cb)과 회사마다 cb 값
+        return {"asof": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "fiscal": basis, "v": 3,
+                "cb": want_cb, "cb_unknown": unknown, "total": n, "results": cand[:limit]}
 
     data, err = await _run(request, work)
     return err or _ok(data, 120)

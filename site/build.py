@@ -3,7 +3,7 @@ from html import escape as E, unescape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from fundamentals import cap_line
+from fundamentals import CB_LINE, cap_line
 import industry  # 업종 이름 목록(조건 검색 화면의 업종 고르기)
 OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
@@ -518,7 +518,7 @@ def method():
         ("영업이익 감소", "올해 누적 영업이익이 작년 같은 기간보다 적습니다. 올해 보고서가 없으면 지난 두 해를 견줍니다."),
         ("부채비율 200%+", "가장 최근 보고서에서 부채가 자본의 2배를 넘습니다."),
         ("작년 현금흐름 마이너스", "지난 사업연도에 본업에서 현금이 빠져나갔습니다. 순위 종목에만 표시합니다."),
-        ("CB 물량", "남은 전환사채가 지금 전환가로 모두 주식이 되면 주식 수가 10% 이상 늘어납니다. 시가총액 500억 원 미만 종목만 며칠 간격으로 계산합니다."),
+        ("CB 물량", "남은 전환사채가 지금 전환가로 모두 주식이 되면 주식 수가 10% 이상 늘어납니다. 회사가 되사서 들고 있는 CB도 다시 팔 수 있어 함께 셉니다. 새 CB 공시가 나온 회사는 다음 날 새로 계산하고, 아직 확인하지 못한 회사는 조건 검색에 'CB 확인 안 됨'으로 적습니다."),
     ]
     sg = "".join(f"<dt>{E(a)}</dt><dd>{E(b)}</dd>" for a, b in sig)
     terms = [
@@ -622,6 +622,10 @@ def finder():
 {industry_select()}
 <p class="fd-note">DART 표준산업분류 기준. 보안 회사는 대개 '소프트웨어 (시스템·응용·보안)'에 있어요.</p>
 </fieldset>
+<fieldset><legend>남은 전환사채(CB)</legend>
+<div class="chips" id="cbchips" role="group" aria-label="남은 전환사채"><button type="button" data-v="" aria-pressed="true">상관없음</button><button type="button" data-v="low" aria-pressed="false">많은 회사 빼기</button><button type="button" data-v="has" aria-pressed="false">남은 회사만</button><button type="button" data-v="high" aria-pressed="false">많은 회사만</button></div>
+<p class="fd-note">남은 CB가 모두 주식으로 바뀔 때 주식 수가 {CB_LINE}% 이상 늘어나면 '많은 회사'예요. 결과의 'CB 물량 12%'는 주식 수가 12% 늘어난다는 뜻이고, 회사가 되사서 들고 있는 CB도 함께 셉니다.</p>
+</fieldset>
 <fieldset><legend>빼고 보기</legend>
 <div class="checks">
 <label><input type="checkbox" name="ex" value="admin" checked><span>관리종목·거래정지</span></label>
@@ -630,7 +634,6 @@ def finder():
 <label><input type="checkbox" name="ex" value="loss"><span>순손실</span></label>
 <label><input type="checkbox" name="ex" value="debt"><span>부채비율 200% 초과</span></label>
 <label><input type="checkbox" name="ex" value="opdown"><span>영업이익 감소</span></label>
-<label><input type="checkbox" name="ex" value="cb"><span>CB 물량 10% 이상</span></label>
 <label><input type="checkbox" name="holding" checked><span>지주회사</span></label>
 </div>
 </fieldset>

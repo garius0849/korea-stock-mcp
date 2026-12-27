@@ -33,7 +33,11 @@ def rec(op, eq, ni=100, debt=1000, lq=10, q=3):
 FIN = {"label": "최근 1년(2026년 9월까지)", "codes": {
     "000010": rec(5000, 20000), "000020": rec(3000, 10000, lq=-5), "000030": rec(9000, 9000),
     "000040": rec(4000, 30000, debt=70000), "000050": rec(-100, 5000), "000060": rec(8000, 10000)}}
-STATUS = {"admin": {"000030": {"d": "2026-12-03", "why": "시가총액 미달"}}, "warn": {}, "cb": {"000020": {"x": 1.5, "d": "2026-12-27"}}}
+STATUS = {"admin": {"000030": {"d": "2026-12-03", "why": "시가총액 미달"}}, "warn": {}}
+CB = {"codes": {"000020": {"x": 1.5, "h": 0.2, "n": 2, "d": "2026-12-27"}, "000040": {"x": 1.032, "n": 1, "d": "2026-12-27"},
+                "000010": {"x": 1.0, "n": 0, "d": "2026-12-27"}}}
+FULL = {**STATUS, "cb": CB["codes"]}
+FILES = lambda fin=None, st=STATUS, cb=CB: lambda p: {fu.PATH: fin or FIN, fu.STATUS_PATH: st, fu.CB_PATH: cb}[p]
 Q = [{"code": c, "name": "회사" + c, "market": "KOSDAQ", "price": 2000.0, "chg": 0.0, "cap": cap, "halt": c == "000060", "day": "2026-12-24"}
      for c, cap in (("000010", 300.0), ("000020", 250.0), ("000030", 100.0), ("000040", 400.0), ("000050", 90.0), ("000060", 80.0))]
 
@@ -42,7 +46,7 @@ class Same(unittest.TestCase):
     def setUp(self):
         w.CACHE.data.clear()
         for name, val in (("_naver_all", lambda: Q), ("_industry_map", lambda: {"x": "1"}),
-                          ("_data_file", lambda p: FIN if p == fu.PATH else STATUS)):
+                          ("_data_file", FILES())):
             p = mock.patch.object(w, name, val)
             p.start()
             self.addCleanup(p.stop)
@@ -58,7 +62,7 @@ class Same(unittest.TestCase):
         return got
 
     def test_score_and_flags_equal_ranking(self):
-        site = [ur.entry(i, r, STATUS) for i, r in enumerate(ur.candidates(Q, FIN["codes"], STATUS, 500))]
+        site = [ur.entry(i, r, FULL) for i, r in enumerate(ur.candidates(Q, FIN["codes"], FULL, 500))]
         api = self.screen(cap_max=500, roe_min=5, exclude="admin")
         self.assertEqual([(x["코드"], x["POR"], x["PBR"], x["영업ROE(%)"], x["종합점수"], x["신호"]) for x in site],
                          [(x["code"], x["por"], x["pbr"], x["roe"], x["score"], x["flags"]) for x in api["results"]])
@@ -69,9 +73,9 @@ class Same(unittest.TestCase):
         """영업ROE 4.96%는 화면에 5.0%로 적힌다. 순위와 조건 검색이 똑같이 넣어야 점수가 같다."""
         fin = {"label": "", "codes": {**FIN["codes"], "000010": rec(992, 20000)}}
         w.CACHE.data.clear()
-        with mock.patch.object(w, "_data_file", lambda p: fin if p == fu.PATH else STATUS):
+        with mock.patch.object(w, "_data_file", FILES(fin)):
             api = self.screen(cap_max=500, roe_min=5, exclude="admin")
-        site = [ur.entry(i, r, STATUS) for i, r in enumerate(ur.candidates(Q, fin["codes"], STATUS, 500))]
+        site = [ur.entry(i, r, FULL) for i, r in enumerate(ur.candidates(Q, fin["codes"], FULL, 500))]
         self.assertIn("000010", [x["코드"] for x in site])
         self.assertEqual([(x["코드"], x["종합점수"]) for x in site], [(x["code"], x["score"]) for x in api["results"]])
         self.assertEqual({x["코드"]: x["지표순위"]["영업ROE(%)"] for x in site}["000010"], 3)
@@ -82,6 +86,30 @@ class Same(unittest.TestCase):
         self.assertEqual(codes(exclude="qloss,admin"), ["000010", "000040"])
         self.assertEqual(codes(exclude="cb,admin,debt"), ["000010"])
         self.assertEqual(codes(exclude="line,admin"), ["000010", "000020", "000040"])
+
+    def test_cb_condition(self):
+        """000030과 000060은 아직 확인하지 못한 회사: 뺄 때는 남기고, 고를 때는 넣지 않고, 몇 곳인지 알린다."""
+        def ask(**q):
+            d = self.screen(roe_min=5, **q)
+            return sorted(x["code"] for x in d["results"]), d["cb_unknown"]
+        self.assertEqual(ask(), (["000010", "000020", "000030", "000040", "000060"], 0))
+        self.assertEqual(ask(cb="low"), (["000010", "000030", "000040", "000060"], 2))
+        self.assertEqual(ask(exclude="cb"), ask(cb="low"))  # 예전 주소
+        self.assertEqual(ask(cb="has"), (["000020", "000040"], 2))
+        self.assertEqual(ask(cb="high"), (["000020"], 2))
+        self.assertEqual(ask(cb="high", exclude="admin"), (["000020"], 0))
+        self.assertEqual(ask(cb="딴것"), ask())
+        cb = {x["code"]: x["cb"] for x in self.screen(roe_min=5)["results"]}
+        self.assertEqual(cb["000020"], {"n": 2, "up": 50.0, "held": 20.0, "d": "2026-12-27"})
+        self.assertEqual((cb["000040"]["up"], cb["000010"]["n"], cb["000030"]), (3.2, 0, None))
+
+    def test_no_condition_same_as_before(self):
+        """CB 조건을 건드리지 않으면 회사와 순서, 점수가 CB 자료가 있든 없든 같다."""
+        a = self.screen(roe_min=5, exclude="admin")
+        w.CACHE.data.clear()
+        with mock.patch.object(w, "_data_file", FILES(cb={})):
+            b = self.screen(roe_min=5, exclude="admin")
+        self.assertEqual([(x["code"], x["score"]) for x in a["results"]], [(x["code"], x["score"]) for x in b["results"]])
 
     def test_flags(self):
         f = {r["code"]: r["flags"] for r in w.universe()[0]}
@@ -99,7 +127,7 @@ class Same(unittest.TestCase):
         q = [{"code": c, "name": "회사" + c, "market": "KOSDAQ", "price": 2000.0, "chg": 0.0, "cap": 300.0, "halt": False, "day": ""}
              for c in fin["codes"]]
         w.CACHE.data.clear()
-        with mock.patch.object(w, "_naver_all", lambda: q), mock.patch.object(w, "_data_file", lambda p: fin if p == fu.PATH else st):
+        with mock.patch.object(w, "_naver_all", lambda: q), mock.patch.object(w, "_data_file", FILES(fin, st, fu.load(fu.CB_PATH))):
             self.assertEqual(len(w.universe()[0]), len(q))
             self.assertGreater(self.screen(roe_min=5)["total"], 100)
             for code in [c for c, f in fin["codes"].items() if f["op"] is None][:5] + ["005930"]:

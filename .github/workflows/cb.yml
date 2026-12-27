@@ -1,0 +1,43 @@
+name: CB 자료 모으기
+
+on:
+  workflow_dispatch:        # Actions 탭에서 'Run workflow' 버튼으로 실행
+  schedule:
+    - cron: "10 20 * * *"   # 매일 오전 5시 10분(한국 시간): 전날 나온 CB 공시 반영, 아직 못 읽은 회사 이어 읽기
+  push:
+    branches: [main]
+    paths:
+      - site/update_cb.py
+      - .github/workflows/cb.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cb
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 회사마다 남은 CB 읽기
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: python -u site/update_cb.py
+      - name: 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/cb.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "CB 자료 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+          exit 1
