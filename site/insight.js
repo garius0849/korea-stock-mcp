@@ -52,7 +52,6 @@
   var META = {
     position: ['시장 안에서 어디쯤인가', '같은 시장의 흑자 보통주 전체, 그리고 시가총액이 비슷한 종목들 사이에서 몇 번째쯤인지 봅니다. 오른쪽으로 갈수록 POR·PBR은 낮고 영업ROE는 높은 쪽입니다.'],
     peers: ['동종 회사와 나란히', '같은 업종 회사들과 성장·수익성·재무·가격을 견줍니다. 초록 점이 이 회사, 흐린 점이 동종 회사, 세로 눈금이 동종 중앙값입니다.'],
-    trend: ['6년 재무 추세', '여섯 해 사업보고서를 이어 붙여 매출과 영업이익률의 흐름, 성장률, 이익이 얼마나 고른지 봅니다.'],
     anomaly: ['회계 이상 신호 점검', '최근 5년 전체 재무제표로 숫자가 맞는지, 장부 이익이 현금으로 들어왔는지, 매출채권·재고가 매출보다 빨리 느는지 등을 점검합니다. 빨간 칸은 확인해 볼 신호이지 분식의 증거가 아닙니다.'],
     pstats: ['1년 주가 통계', '최근 250거래일 주가의 흔들림, 최대 낙폭, 이동평균, 평소와 다른 날을 통계로 요약합니다.']
   };
@@ -152,64 +151,9 @@
     box.innerHTML = head + html; reveal($('.peer-grid', box));
   };
 
-  // 3) 6년 추세: 합계 줄 + 매출 막대·영업이익률 막대 + 눈여겨볼 점
-  R.trend = function (box, d) {
-    var Y = d['연도별'] || [], S = d['요약'] || {}, dist = S['영업이익률 분포(%)'] || {};
-    var won = String(S['영업흑자 연수'] || '').split('/'), wn = +won[0] || 0, wt = +String(won[1] || '').replace(/\D/g, '') || Y.length;
-    var cagr = num(S['매출 연평균 성장률(CAGR, %)']);
-    var stab = S['이익 안정성'] || '–';
-    var tally = ''; Y.forEach(function (r) { var op = num(r['영업이익']); tally += '<i class="' + (op == null ? '' : op > 0 ? 'p' : 'n') + '" title="' + r['연도'] + '년 영업이익 ' + fmt(op, 1) + '억"></i>'; });
-    var html = '<div class="fd-sum ins-sum">' +
-      '<div><b class="num' + (cagr != null && cagr < 0 ? ' neg' : '') + '">' + (cagr == null ? '–' : sg(cagr, 1) + '%') + '</b><span>매출 연평균 성장률</span></div>' +
-      '<div><b class="num">' + wn + '<small>/' + wt + '년</small></b><span>영업흑자 낸 해</span><span class="tally">' + tally + '</span></div>' +
-      '<div><b class="num' + (num(dist['중앙값']) < 0 ? ' neg' : '') + '">' + fmt(dist['중앙값'], 1) + '%</b><span>영업이익률 중앙값 (±' + fmt(dist['표준편차'], 1) + '%p)</span></div>' +
-      '<div><b class="' + (stab === '들쭉날쭉' ? 'neg' : '') + '">' + esc(stab) + '</b><span>이익 안정성</span></div></div>';
-    html += '<div class="fd-card"><h3>매출과 영업이익률, ' + esc(S['기간'] || '') + '</h3><div class="legend"><span><i class="lg-s"></i>매출액(억)</span><span><i class="lg-op"></i>영업이익률 흑자</span><span><i class="lg-fl"></i>영업이익률 적자</span><span><i class="lg-md"></i>중앙값</span></div><div class="tr-c"></div></div>';
-    var fl = d['눈여겨볼 점'] || [];
-    html += '<h3 class="fd-h3">눈여겨볼 점</h3><ul class="list">' + fl.map(function (f) { return '<li class="' + (/특별히 튀는 값은 없/.test(f) ? '' : 'w') + '">' + esc(f) + '</li>'; }).join('') + '</ul>';
-    var cols = [['매출액', 1], ['영업이익', 1], ['당기순이익', 1], ['영업이익률(%)', 1], ['ROE(%)', 1], ['부채비율(%)', 0]];
-    html += '<details class="ins-more"><summary>연도별 숫자 보기 (억 원, %)</summary><div class="tbl"><table><thead><tr><th class="l">항목</th>' + Y.map(function (r) { return '<th>' + r['연도'] + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      cols.map(function (c) { return '<tr><td class="l">' + c[0] + '</td>' + Y.map(function (r) { var v = num(r[c[0]]); return '<td class="num' + (v != null && v < 0 ? ' neg' : '') + '">' + fmt(v, c[1]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></details>';
-    html += '<p class="ok">' + esc(d['기준'] || '') + ' · ' + esc(d['참고'] || '') + '</p>';
-    box.innerHTML = html;
-    var cb = $('.tr-c', box);
-    function draw() {
-      var W = width(cb), n = Y.length, H = 300, L = 6, Rr = 6, top = 18, mid = 132, bot = 270;
-      var s = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'chart fx trc', role: 'img', 'aria-label': '연도별 매출과 영업이익률' });
-      var gw = (W - L - Rr) / n, bw = Math.min(40, gw * 0.5);
-      var sales = Y.map(function (r) { return num(r['매출액']) || 0; }), smax = Math.max.apply(null, sales) || 1;
-      var mg = Y.map(function (r) { return num(r['영업이익률(%)']); }), ok = mg.filter(function (v) { return v != null; });
-      var mlo = Math.min(0, Math.min.apply(null, ok)), mhi = Math.max(0, Math.max.apply(null, ok)); if (mhi === mlo) mhi = mlo + 1;
-      var mt = 162, mb = bot - 4, MY = function (v) { return mt + (mhi - v) / (mhi - mlo) * (mb - mt); };
-      // 위: 매출 막대
-      el('line', { class: 'zero', x1: L, x2: W - Rr, y1: mid, y2: mid }, s);
-      text(s, L, top - 4, '매출액', 'axt');
-      Y.forEach(function (r, i) {
-        var cx = L + gw * i + gw / 2, h = sales[i] / smax * (mid - top - 18);
-        el('rect', { class: 'gb sal', style: '--i:' + i, x: (cx - bw / 2).toFixed(1), y: (mid - h).toFixed(1), width: bw.toFixed(1), height: Math.max(1.5, h).toFixed(1), rx: 2 }, s);
-        text(s, cx, mid - h - 5, eok(sales[i]).replace('억', ''), 'bv', 'middle');
-      });
-      // 아래: 영업이익률 막대(0 기준) + 중앙값 점선
-      text(s, L, mt - 10, '영업이익률', 'axt');
-      el('line', { class: 'zero', x1: L, x2: W - Rr, y1: MY(0), y2: MY(0) }, s);
-      var md0 = num(dist['중앙값']);
-      if (md0 != null) { el('line', { class: 'mdl', x1: L, x2: W - Rr, y1: MY(md0), y2: MY(md0) }, s); text(s, W - Rr, MY(md0) - 4, '중앙값 ' + fmt(md0, 1) + '%', 'mdt', 'end'); }
-      mg.forEach(function (v, i) {
-        var cx = L + gw * i + gw / 2;
-        if (v != null) {
-          var y0 = MY(0), y1 = MY(v), ya = Math.min(y0, y1), h = Math.max(1.5, Math.abs(y1 - y0));
-          el('rect', { class: 'gb ' + (v < 0 ? 'neg mneg' : 'mpos'), style: '--i:' + (i + n), x: (cx - bw / 2).toFixed(1), y: ya.toFixed(1), width: bw.toFixed(1), height: h.toFixed(1), rx: 2 }, s);
-          text(s, cx, v < 0 ? ya + h + 13 : ya - 5, fmt(v, 1), 'bv' + (v < 0 ? ' n' : ''), 'middle');
-        }
-        text(s, cx, H - 6, String(Y[i]['연도']), 'ax', 'middle');
-      });
-      cb.innerHTML = ''; cb.appendChild(s); reveal(s);
-    }
-    draw(); resizers.push(function () { if (document.body.contains(cb)) draw(); });
-  };
   function text(p, x, y, t, cls, anchor) { return el('text', { x: x, y: y, class: cls || 'ax', 'text-anchor': anchor || 'start' }, p, t); }
 
-  // 4) 회계 이상 신호: 점검 칸 + 주의 먼저 + M점수 눈금
+  // 3) 회계 이상 신호: 점검 칸 + 주의 먼저 + M점수 눈금
   R.anomaly = function (box, d) {
     var C = d['점검 결과'] || [], warn = C.filter(function (c) { return c['판정'] === '주의'; }), rest = C.filter(function (c) { return c['판정'] !== '주의'; });
     var gap = C.filter(function (c) { return c['판정'] === '자료 부족'; }).length;
