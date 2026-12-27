@@ -283,7 +283,7 @@ def universe():
             "debt_ratio": round(debt / eq * 100, 1) if debt is not None and eq and eq > 0 else None,
             "fiscal": fu.label(f),
         })
-        if f.get("q"):  # 최근 1년이 어떻게 나온 값인지: 지난해, 작년 같은 기간, 올해 누적 영업이익(억 원)
+        if f.get("q") and op is not None:  # 최근 1년이 어떻게 나온 값인지: 지난해, 작년 같은 기간, 올해 누적 영업이익(억 원)
             row["calc"] = {"year": f["y"], "q": f["q"], "span": fu.span(f),
                            "a": f["a"]["op"] / 100, "p": f["p"]["op"] / 100, "c": f["c"]["op"] / 100, "t": op / 100}
         if cap and op and op > 0 and eq and eq > 0:
