@@ -81,7 +81,7 @@
   // ---------- 그래프 ----------
   function ticks(lo, hi, n) {
     if (hi === lo) { hi += 1; lo -= 1; }
-    var s = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / s, t = []; s *= e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1;
+    var s = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / s, t = []; s = Math.max(1, s * (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1)); // 주가 눈금은 1원보다 잘게 나누지 않는다
     for (var v = Math.floor(lo / s) * s; v <= Math.ceil(hi / s) * s + s / 2; v += s) t.push(Math.round(v / s) * s);
     return t;
   }
@@ -310,7 +310,7 @@
       }));
       W.cb.concat(W.bw).filter(why).forEach(function (o) { f.para(o.no + '회차 ' + (o.kind === 'cb' ? '전환사채' : '신주인수권') + ': ' + stiff(o.why), { c: MUT }); });
       if (W.cbError || W.bwError) f.note(tidy(W.cbError || W.bwError));
-      if (B.length || S.length) f.note('넣은 값: 주가 ' + won(as.price) + (KV.when(s.traded_at, s.open) ? '(' + KV.when(s.traded_at, s.open, '-') + ')' : '') + ', 최근 1년 변동성 ' + fmt(as.vol, 1) + '%, 무위험 금리 ' + fmt(as.rf, 2) + '%(국고채 3년, ' + KV.RATE.rfDay + ')' + (B.length ? ', 채권 할인율 ' + fmt(as.credit, 2) + '%(회사채 BBB- 3년, ' + KV.RATE.creditDay + ')' : '') + '. 값을 바꾸면 결과도 달라집니다.' + (hal ? ' 최근 1년에 거래가 없던 날이 ' + hal + '일 있어 실제와 더 다를 수 있습니다.' : ''));
+      if (B.length || S.length) f.note('넣은 값: 주가 ' + won(as.price) + (KV.when(s.traded_at, s.open) ? '(' + KV.when(s.traded_at, s.open, '-') + ')' : '') + ', 최근 1년 변동성 ' + fmt(as.vol, 1) + '%, 무위험 금리 ' + fmt(as.rf, 3) + '%(국고채 3년, ' + KV.RATE.day + ')' + (B.length ? ', 채권 할인율 ' + fmt(as.credit, 3) + '%(회사채 BBB- 3년, ' + KV.RATE.day + ')' : '') + '. 금리 출처: ' + KV.RATE_SRC + '.' + (KV.rateNote() ? ' ' + stiff(KV.rateNote()) : '') + ' 값을 바꾸면 결과도 달라집니다.' + (hal ? ' 최근 1년에 거래가 없던 날이 ' + hal + '일 있어 실제와 더 다를 수 있습니다.' : ''));
       f.note('모형으로 계산한 참고용 값입니다. 적정 가격이 아니며 사고팔라는 뜻도 아닙니다. ' + (W.bwOld ? '신주인수권은 서버 업데이트 뒤에 나옵니다.' : W.bw.length ? stiff(KV.SCOPE) : ''));
       if (B.length || S.length) f.sub('이 값에 들어 있지 않은 것', KV.LIMITS.length * 14);
       if (B.length || S.length) KV.LIMITS.forEach(function (x) { f.para(x[0] + ': ' + stiff(x[1]), { z: 8.5, x: 10, dot: EM, gap: 0 }); });
