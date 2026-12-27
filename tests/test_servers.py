@@ -176,19 +176,23 @@ class ListingRule(Base):
         self.assertEqual(self.run_tool(new, 500, -5), "기준 충족")
 
 
-class SiteAnomalies(Base):
-    """사이트에는 이익 조작 가능성 모형(M-score)을 내보내지 않는다. 점검 항목과 개수는 그대로다."""
+class Anomalies(Base):
+    """이익 조작 가능성 모형(M-score)은 뺐다. 결과와 도구 설명 어디에도 나오지 않고, 나머지 점검 12개는 그대로다."""
     def test_model_left_out(self):
         base = {"매출액": 100e8, "매출원가": 60e8, "매출총이익": 40e8, "판관비": 10e8, "영업이익": 30e8, "당기순이익": 20e8, "영업현금흐름": 1e8, "매출채권": 10e8,
-                "재고자산": 5e8, "유동자산": 50e8, "유형자산": 20e8, "_DA": 2e8, "자산총계": 100e8, "부채총계": 40e8, "자본총계": 60e8, "자본금": 10e8}
+                "재고자산": 5e8, "자산총계": 100e8, "부채총계": 40e8, "자본총계": 60e8, "자본금": 10e8, "_현금": 1e8, "_차입금": 1e8}
         years = {2024: base, 2025: {**base, "매출채권": 60e8}}
         with mock.patch.object(ca, "_full_fs", lambda *a: ([1], "연결")), mock.patch.object(ca, "annual_values", lambda r: {}), \
                 mock.patch.object(ca, "merge_years", lambda r: (years, [])):
-            full, site = ca.check_financial_anomalies("디모아"), ca.financial_anomalies("디모아", "자동", False)
-        self.assertIn("M점수", full["Beneish M-score"])
-        self.assertNotRegex(json.dumps(site, ensure_ascii=False), "M-score|M점수|이익 조작")
-        self.assertEqual(site["점검 결과"], full["점검 결과"])
-        self.assertTrue(full["한줄 요약"].startswith(site["한줄 요약"]))
+            out = ca.check_financial_anomalies("디모아")
+        self.assertEqual(len(out["점검 결과"]), 12)
+        self.assertIn("매출채권 증가 vs 매출 증가", out["한줄 요약"])
+        self.assertNotRegex(json.dumps(out, ensure_ascii=False) + ca.check_financial_anomalies.__doc__ + ca.__doc__, "(?i)m-score|M점수|beneish|이익 조작")
+
+    def test_annual_values(self):
+        row = lambda acc, name, v: {"sj_div": "BS", "account_id": acc, "account_nm": name, "thstrm_amount": str(v), "frmtrm_amount": str(v), "bfefrmtrm_amount": str(v)}
+        out = ca.annual_values([row("ifrs-full_Inventories", "재고자산", 500), row("ifrs-full_IssuedCapital", "자본금", 100)])
+        self.assertEqual([(v["재고자산"], v["자본금"]) for v in out], [(500, 100)] * 3)
 
 
 if __name__ == "__main__":
