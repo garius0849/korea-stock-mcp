@@ -376,6 +376,8 @@ html.js .rev.in .sc .labn{opacity:1}
 .ownicon .exitb{display:none!important}
 .rv-x{margin-top:16px;width:100%}
 .rv-xb{margin-top:18px}
+.rv-xb .fd-card,.rv-xb .ins-card{padding:0;margin-top:20px}
+.rv-xb .two{grid-template-columns:minmax(0,1fr)}
 
 /* 화면에 들어올 때 그래프가 그려지는 움직임(그래프에만) */
 html.js .rev .sc .dot{transform:scale(0)}

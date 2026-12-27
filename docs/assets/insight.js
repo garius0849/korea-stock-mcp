@@ -257,7 +257,7 @@
     }).join('') + '</ul><p class="ok">이런 날은 공시와 날짜를 맞춰 보세요.</p>';
     var chk = (d['데이터 점검'] || []).filter(function (x) { return x !== '이상 없음'; });
     if (chk.length) html += '<ul class="list">' + chk.map(function (x) { return '<li class="w">' + esc(x) + '</li>'; }).join('') + '</ul>';
-    html += '<p class="ok">' + esc(d['기간'] || '') + ' · ' + esc(d['참고'] || '') + '</p>';
+    html += '<p class="ok">' + esc(d['기간'] || '') + ' · ' + esc(String(d['참고'] || '').replace(/\(get_\w+\)/g, '')) + '</p>';
     box.innerHTML = html; $$('.rng, .mab', box).forEach(reveal);
   };
 
