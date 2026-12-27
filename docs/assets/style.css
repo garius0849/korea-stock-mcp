@@ -334,8 +334,6 @@ td.sk{padding-block:8px}td.sk .spark{margin-left:auto}
 .sc .dot{transform-box:fill-box;transform-origin:center;transition:transform .4s cubic-bezier(.3,1.4,.5,1),fill-opacity .2s;cursor:pointer}
 .sc .pt.on .dot,.sc .pt.hl .dot{transform:scale(1.35);fill-opacity:1;stroke:var(--ink);stroke-width:2.5}
 .sc .pt.dim{opacity:.12;pointer-events:none}
-.sc .lab{transform:translateY(var(--l1));transition:transform .8s cubic-bezier(.3,.9,.3,1);pointer-events:none}
-.sc.m-pbr .lab{transform:translateY(var(--l2))}
 .sc .ym{transition:opacity .5s}
 .sc .ym-pbr,.sc.m-pbr .ym-roe{opacity:0}
 .sc.m-pbr .ym-pbr{opacity:1}
@@ -345,12 +343,42 @@ td.sk{padding-block:8px}td.sk .spark{margin-left:auto}
 .tip .w{color:var(--warn);font-weight:600}.tip .g{color:var(--em);font-weight:600}
 .tip a{margin-top:8px;font-weight:700;min-height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--fill);text-decoration:none}
 
+/* 상위 5곳: 점 안에 순위 숫자, 이름은 그래프 아래 */
+.sc .labn{fill:#fff;font-size:17px;font-weight:700;pointer-events:none}
+.sc .pt:has(.labn) .dot{fill-opacity:1}
+.top5{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;font-size:14.5px;align-items:center}
+.top5 span{color:var(--mut);font-size:13.5px;margin-right:4px}
+.top5 a{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px 0 8px;border-radius:20px;background:var(--fill);color:var(--ink);text-decoration:none;font-weight:600}
+.top5 b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--card);font-size:13px}
+html.js .rev .sc .labn{opacity:0;transition:opacity .4s .9s}
+html.js .rev.in .sc .labn{opacity:1}
+
+/* 첫 화면: 제목은 짧게, 바로 아래 순위 */
+.hero.home{padding-bottom:clamp(8px,1.4vw,18px)}
+.hero.home h1{font-size:clamp(23px,4vw,40px);max-width:20em}
+.hero.home .lead{margin-top:10px}
+#ranking{margin-top:clamp(12px,2vw,24px)}
+.rkh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rkh .ok{margin:0}
+.flt{margin-top:12px}
+.flt summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:var(--r2);background:var(--fill);font-weight:600;font-size:15px;cursor:pointer;list-style:none}
+.flt summary::-webkit-details-marker{display:none}
+.flt summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.flt[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+.why{display:block;font-size:13.5px;font-weight:400;color:var(--ink);line-height:1.5;margin-top:4px;white-space:normal}
+.pl{display:block;font-size:12.5px;font-weight:500;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(28px,5vw,64px);align-items:start}
+@media(max-width:880px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.grid2 .panel{background:var(--in)}
+.golive{margin-top:22px}
+.ownicon .exitb{display:none!important}
+.rv-x{margin-top:16px;width:100%}
+.rv-xb{margin-top:18px}
+
 /* 화면에 들어올 때 그래프가 그려지는 움직임(그래프에만) */
 html.js .rev .sc .dot{transform:scale(0)}
 html.js .rev.in .sc .dot{transform:none;transition-delay:calc(var(--i)*30ms)}
 html.js .rev.in .sc .pt.on .dot,html.js .rev.in .sc .pt.hl .dot{transform:scale(1.35);transition-delay:0s}
-html.js .rev .sc .lab{opacity:0;transition:opacity .5s 1.1s,transform .8s cubic-bezier(.3,.9,.3,1)}
-html.js .rev.in .sc .lab{opacity:1}
 html.js .rev .bar .t i,html.js .rev .meter i{transform:scaleX(0);transform-origin:left}
 html.js .rev.in .bar .t i,html.js .rev.in .meter i{transform:none;transition:transform .9s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*60ms)}
 html.js .rev .gb,html.js .rev .sp{transform:scaleY(0);transform-box:fill-box;transform-origin:bottom}
@@ -382,7 +410,6 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
  .scw .chart.sc{min-width:600px}
  .sc .ax,.sc .axt{font-size:19px}
  .sc .medt,.sc .sweet-t{font-size:18px}
- .sc .lab{font-size:20px;stroke-width:6px}
  .tip{width:210px}
  .two .chart:not(.fx) .ax,.two .chart:not(.fx) .bv{font-size:16.5px}
  /* 순위표: 종목마다 한 줄 묶음, 사이는 가는 선 */
@@ -711,7 +738,6 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .ma-t i.p{transform-origin:left}.ma-t i.n{transform-origin:right}
 .mab.in .ma-t i{transition:transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*90ms)}
 .tl-list.days li{grid-template-columns:10px 6.4em minmax(0,1fr)}
-.ins-live{margin-bottom:22px;padding:14px 16px;border-radius:var(--r2);background:var(--bg2)}
 .trc .gb.mneg{fill-opacity:1}
 .tl-list.days i.ku{background:var(--up)}.tl-list.days i.kd{background:var(--dn)}
 
