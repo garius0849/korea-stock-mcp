@@ -1,6 +1,6 @@
 {
-  "name": "소형주 저평가 레이더",
-  "short_name": "저평가레이더",
+  "name": "저평가 주식찾기",
+  "short_name": "저평가 주식찾기",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

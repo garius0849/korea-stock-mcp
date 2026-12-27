@@ -3,54 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>시장 비교 | 소형주 저평가 레이더</title>
+<title>시장 비교 | 저평가 주식찾기</title>
 <meta name="description" content="영업이익 기준 저평가 상위 100개 종목을 시가총액 크기와 시장별로 나눠 POR, PBR, 영업ROE 중앙값을 비교합니다.">
 <link rel="canonical" href="https://garius0849.github.io/korea-stock-mcp/market.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="시장 비교 | 소형주 저평가 레이더">
+<meta property="og:title" content="시장 비교 | 저평가 주식찾기">
 <meta property="og:description" content="영업이익 기준 저평가 상위 100개 종목을 시가총액 크기와 시장별로 나눠 POR, PBR, 영업ROE 중앙값을 비교합니다.">
 <meta property="og:url" content="https://garius0849.github.io/korea-stock-mcp/market.html">
-<meta property="og:site_name" content="소형주 저평가 레이더">
+<meta property="og:site_name" content="저평가 주식찾기">
 <meta name="theme-color" content="#0f3d2e" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c2b20" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="https://garius0849.github.io/korea-stock-mcp/manifest.webmanifest">
 <link rel="apple-touch-icon" href="https://garius0849.github.io/korea-stock-mcp/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="저평가레이더">
+<meta name="apple-mobile-web-app-title" content="저평가 주식찾기">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.6' fill='%23fff' stroke='%2300805a' stroke-width='2.4'/%3E%3Ccircle cx='8' cy='8' r='2.7' fill='%2300805a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<meta name="site-build" content="4bf1bed">
-<link rel="stylesheet" href="assets/style.css?v=4bf1bed">
+<meta name="site-build" content="2715430">
+<link rel="stylesheet" href="assets/style.css?v=2715430">
 <script>document.documentElement.classList.add('js');
 // 예전 화면이 캐시에 남아 있으면(홈 화면 아이콘·사파리) 새 화면으로 다시 연다
-(function(){if(!/github\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='4bf1bed')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}).catch(function(){})})();</script>
-<script src="assets/app.js?v=4bf1bed" defer></script>
-<script src="assets/member.js?v=4bf1bed" data-api="https://korea-stock-web-api.onrender.com" defer></script>
+(function(){if(!/github\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='2715430')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}).catch(function(){})})();</script>
+<script src="assets/app.js?v=2715430" defer></script>
+<script src="assets/member.js?v=2715430" data-api="https://korea-stock-web-api.onrender.com" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-<header class="nav"><div class="wrap"><a class="exitb" href="home/">‹ 나가기</a><a class="logo" href="index.html?v=4bf1bed"><i></i>소형주 저평가 레이더</a><nav class="menu" aria-label="주요 메뉴"><a href="index.html?v=4bf1bed">순위</a><a href="finder.html?v=4bf1bed">종목 찾기</a><a href="review.html?v=4bf1bed">종목 리뷰</a><a href="member.html?v=4bf1bed">내 종목</a><a href="market.html?v=4bf1bed" aria-current="page">시장 비교</a><a href="method.html?v=4bf1bed">기준·용어</a></nav></div></header>
+<header class="nav"><div class="wrap"><button class="menub" type="button" id="menu-open" aria-label="메뉴 열기" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><i></i></button><a class="logo" href="index.html?v=2715430"><i></i>저평가 주식찾기</a></div></header>
+<dialog class="drawer" id="menu" aria-label="메뉴"><div class="dr-in" tabindex="-1" autofocus>
+<div class="dr-h"><button class="menub x" type="button" id="menu-close" aria-label="메뉴 닫기"><i></i></button><a class="logo" href="index.html?v=2715430"><i></i>저평가 주식찾기</a></div>
+<nav class="menu" aria-label="주요 메뉴"><a href="index.html?v=2715430">순위</a><a href="finder.html?v=2715430">조건 검색</a><a href="review.html?v=2715430">종목 리뷰</a><a href="member.html?v=2715430">내 종목</a><a href="market.html?v=2715430" aria-current="page">시장 비교</a><a href="method.html?v=2715430">기준·용어</a></nav>
+<a class="exitb" href="home/">‹ 나가기<small>앱 홈으로</small></a>
+</div></dialog>
 <main id="main">
 <section class="hero"><div class="wrap">
-<dl class="stamp"><div><dt>기준일</dt><dd>2026. 12. 25.</dd></div><div><dt>대상</dt><dd>저평가 점수 상위 100곳</dd></div></dl>
-<h1>저평가 상위 100곳 중 27곳이 시가총액 500억 미만입니다</h1>
-<p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 100개 종목(영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
-<div class="dist" role="img" aria-label="크기별 종목 수 분포"><span class="d0" style="flex:27 1 0;--g:27"><b class="num">27</b></span><span class="d1" style="flex:49 1 0;--g:49"><b class="num">49</b></span><span class="d2" style="flex:19 1 0;--g:19"><b class="num">19</b></span><span class="d3" style="flex:5 1 0;--g:5"><b class="num">5</b></span></div>
+<dl class="stamp"><div><dt>시세</dt><dd>2026. 12. 24. 종가</dd></div><div><dt>대상</dt><dd>저평가 점수 상위 100곳</dd></div></dl>
+<h1>저평가 상위 100곳 중 20곳이 시가총액 500억 미만입니다</h1>
+<p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 100개 종목(최근 1년 영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
+<div class="dist" role="img" aria-label="크기별 종목 수 분포"><span class="d0" style="flex:20 1 0;--g:20"><b class="num">20</b></span><span class="d1" style="flex:50 1 0;--g:50"><b class="num">50</b></span><span class="d2" style="flex:21 1 0;--g:21"><b class="num">21</b></span><span class="d3" style="flex:9 1 0;--g:9"><b class="num">9</b></span></div>
 <div class="kpis">
-<div><b class="num"><i class="dk d0"></i>27곳</b><span>초소형주 · 500억 미만</span></div><div><b class="num"><i class="dk d1"></i>49곳</b><span>소형주 · 500억~2,000억</span></div><div><b class="num"><i class="dk d2"></i>19곳</b><span>중형주 · 2,000억~1조</span></div><div><b class="num"><i class="dk d3"></i>5곳</b><span>대형주 · 1조 이상</span></div>
+<div><b class="num"><i class="dk d0"></i>20곳</b><span>초소형주 · 500억 미만</span></div><div><b class="num"><i class="dk d1"></i>50곳</b><span>소형주 · 500억~2,000억</span></div><div><b class="num"><i class="dk d2"></i>21곳</b><span>중형주 · 2,000억~1조</span></div><div><b class="num"><i class="dk d3"></i>9곳</b><span>대형주 · 1조 이상</span></div>
 </div>
 </div></section>
 
 <section class="band"><div class="wrap">
 <h2>크기별 비교</h2>
-<p class="lead">모두 중앙값입니다. 진한 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 100곳 안에서 POR 중앙값이 가장 낮은 그룹은 소형주입니다. 대형주는 표본이 5곳 이하라 중앙값이 흔들리기 쉽습니다.</p>
+<p class="lead">모두 중앙값입니다. 진한 막대가 이 사이트가 다루는 초소형주(500억 미만)입니다. 상위 100곳 안에서 POR 중앙값이 가장 낮은 그룹은 초소형주입니다.</p>
 <div class="cmp">
-<div><h3>POR (시가총액 ÷ 영업이익, 낮을수록 쌈)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:99.6%"></i></span><span class="v num">2.37배</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 49곳</span><span class="t"><i style="width:83.6%"></i></span><span class="v num">1.99배</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 19곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">2.38배</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:86.6%"></i></span><span class="v num">2.06배</span></div></div></div>
-<div><h3>PBR (시가총액 ÷ 자본, 낮을수록 쌈)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.40배</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 49곳</span><span class="t"><i style="width:80.0%"></i></span><span class="v num">0.32배</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 19곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.40배</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:80.0%"></i></span><span class="v num">0.32배</span></div></div></div>
-<div><h3>영업ROE (영업이익 ÷ 자본, 높을수록 좋음)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 27곳</span><span class="t"><i style="width:83.1%"></i></span><span class="v num">16.2%</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 49곳</span><span class="t"><i style="width:81.0%"></i></span><span class="v num">15.8%</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 19곳</span><span class="t"><i style="width:86.2%"></i></span><span class="v num">16.8%</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 5곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">19.5%</span></div></div></div>
+<div><h3>POR (시가총액 ÷ 영업이익, 낮을수록 쌈)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 20곳</span><span class="t"><i style="width:83.3%"></i></span><span class="v num">1.71배</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:90.0%"></i></span><span class="v num">1.85배</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 21곳</span><span class="t"><i style="width:91.7%"></i></span><span class="v num">1.89배</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 9곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">2.06배</span></div></div></div>
+<div><h3>PBR (시가총액 ÷ 자본, 낮을수록 쌈)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 20곳</span><span class="t"><i style="width:86.5%"></i></span><span class="v num">0.32배</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:86.5%"></i></span><span class="v num">0.32배</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 21곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.37배</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 9곳</span><span class="t"><i style="width:91.9%"></i></span><span class="v num">0.34배</span></div></div></div>
+<div><h3>영업ROE (영업이익 ÷ 자본, 높을수록 좋음)</h3><div class="bars"><div class="bar me" style="--i:0"><span class="n">초소형주 · 20곳</span><span class="t"><i style="width:82.4%"></i></span><span class="v num">17.0%</span></div><div class="bar" style="--i:1"><span class="n">소형주 · 50곳</span><span class="t"><i style="width:85.5%"></i></span><span class="v num">17.7%</span></div><div class="bar" style="--i:2"><span class="n">중형주 · 21곳</span><span class="t"><i style="width:93.2%"></i></span><span class="v num">19.3%</span></div><div class="bar" style="--i:3"><span class="n">대형주 · 9곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">20.7%</span></div></div></div>
 </div>
 </div></section>
 
@@ -58,19 +63,19 @@
 <h2>코스피 vs 코스닥</h2>
 <p class="lead">같은 100개 종목을 시장별로 나눈 중앙값입니다.</p>
 <div class="cmp">
-<div><h3>POR</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 52곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">2.17배</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 48곳</span><span class="t"><i style="width:95.9%"></i></span><span class="v num">2.08배</span></div></div></div>
-<div><h3>PBR</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 52곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.35배</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 48곳</span><span class="t"><i style="width:95.7%"></i></span><span class="v num">0.34배</span></div></div></div>
-<div><h3>영업ROE</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 52곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">16.6%</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 48곳</span><span class="t"><i style="width:92.5%"></i></span><span class="v num">15.3%</span></div></div></div>
+<div><h3>POR</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 52곳</span><span class="t"><i style="width:91.5%"></i></span><span class="v num">1.82배</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 48곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">1.99배</span></div></div></div>
+<div><h3>PBR</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 52곳</span><span class="t"><i style="width:95.6%"></i></span><span class="v num">0.33배</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 48곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">0.34배</span></div></div></div>
+<div><h3>영업ROE</h3><div class="bars"><div class="bar" style="--i:0"><span class="n">코스피 · 52곳</span><span class="t"><i style="width:98.6%"></i></span><span class="v num">17.6%</span></div><div class="bar" style="--i:1"><span class="n">코스닥 · 48곳</span><span class="t"><i style="width:100.0%"></i></span><span class="v num">17.9%</span></div></div></div>
 </div>
-<p class="note">이 비교는 저평가 점수가 높은 100개 종목 안에서만 계산한 값이라 코스피·코스닥 전체 평균과는 다릅니다. 시가총액은 네이버 금융 시세, 영업이익·자본은 2025년 사업보고서 기준입니다.</p>
+<p class="note">이 비교는 저평가 점수가 높은 100개 종목 안에서만 계산한 값이라 코스피·코스닥 전체 평균과는 다릅니다. 시가총액은 네이버 금융 시세, 영업이익·자본은 최근 1년(2026년 3분기까지) 기준입니다.</p>
 </div></section>
 </main>
 <footer class="band"><div class="wrap">
-<b>소형주 저평가 레이더</b>
-<span>시가총액은 네이버 금융 시세(2026년 12월 25일 기준), 재무 수치는 금융감독원 DART 사업보고서에서 가져왔습니다.</span>
+<b>저평가 주식찾기</b>
+<span>시가총액은 네이버 금융 시세(2026년 12월 24일 기준), 재무 수치는 금융감독원 DART의 사업보고서와 분기보고서, 관리종목은 한국거래소에서 가져왔습니다.</span>
 <span>단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않습니다.</span>
 <span><a href="method.html">선정 기준과 용어 설명 보기</a></span>
-<span class="ver">화면 버전 4bf1bed</span>
+<span class="ver">화면 버전 2715430</span>
 </div></footer>
 </body>
 </html>
