@@ -481,14 +481,14 @@ html.js .sc2c:not(.in) .dot{transform:scale(0)}
 html.js .sc2c.in .dot{transition-delay:calc(var(--i)*25ms)}
 .grid.fadein{animation:fi .6s}@keyframes fi{from{opacity:0}}
 /* 여러 공시 종류 색 */
-.chart .k0,.chart .tl.k0,.legend .k0,.tl-list .k0,.disc .k0{fill:var(--em);background:var(--em)}
-.chart .k1,.chart .tl.k1,.legend .k1,.tl-list .k1,.disc .k1{fill:var(--k1);background:var(--k1)}
-.chart .k2,.chart .tl.k2,.legend .k2,.tl-list .k2,.disc .k2{fill:var(--k2);background:var(--k2)}
-.chart .k3,.chart .tl.k3,.legend .k3,.tl-list .k3{fill:var(--k3);background:var(--k3)}
-.chart .k4,.chart .tl.k4{fill:var(--k4)}
-.chart .k5,.chart .tl.k5,.legend .k5,.tl-list .k5,.disc .k5{fill:var(--mut);background:var(--mut)}
-.chart .k6,.chart .tl.k6,.legend .k6,.tl-list .k6,.disc .k6{fill:var(--k6);background:var(--k6)}
-.chart .k7,.chart .tl.k7,.legend .k7,.tl-list .k7{fill:var(--k7);background:var(--k7)}
+.chart .k0,.legend .k0,.tl-list .k0,.disc .k0{fill:var(--em);background:var(--em)}
+.chart .k1,.legend .k1,.tl-list .k1,.disc .k1{fill:var(--k1);background:var(--k1)}
+.chart .k2,.legend .k2,.tl-list .k2,.disc .k2{fill:var(--k2);background:var(--k2)}
+.chart .k3,.legend .k3,.tl-list .k3{fill:var(--k3);background:var(--k3)}
+.chart .k4{fill:var(--k4)}
+.chart .k5,.legend .k5,.tl-list .k5,.disc .k5{fill:var(--mut);background:var(--mut)}
+.chart .k6,.legend .k6,.tl-list .k6,.disc .k6{fill:var(--k6);background:var(--k6)}
+.chart .k7,.legend .k7,.tl-list .k7{fill:var(--k7);background:var(--k7)}
 .legend .k4,.tl-list .k4{background:var(--em2)}
 .legend i.k0,.legend i.k1,.legend i.k2,.legend i.k3,.legend i.k4,.legend i.k5,.legend i.k6,.legend i.k7{border-radius:3.5px}
 .legend i.k4{height:3px;border-radius:2px;width:16px}
@@ -554,8 +554,6 @@ html.js .gauge:not(.in) i{left:0;opacity:0}.gauge.in i{transition:left 1s cubic-
 .steps span:last-of-type{background:var(--pk);color:var(--warn);font-weight:700}
 .steps i{color:var(--mut);font-style:normal}
 html.js .steps:not(.in) span{opacity:0}.steps.in span{transition:opacity .4s calc(var(--i)*250ms)}
-.chart .tl{stroke:var(--card);stroke-width:2}
-html.js .chart.fx:not(.in) .tl-pt{opacity:0}.chart.fx.in .tl-pt{transition:opacity .4s calc(var(--i)*60ms)}
 .tl-list,.disc,.hl{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:0}
 .tl-list li,.disc li{display:grid;grid-template-columns:10px 6.2em minmax(0,1fr);gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .tl-list li i,.disc li i{width:10px;height:10px;border-radius:50%;align-self:center}
@@ -689,6 +687,7 @@ html.js .rng:not(.in) em{left:0;opacity:0}.rng.in em{transition:left 1.1s cubic-
 html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .ma-t i.p{transform-origin:left}.ma-t i.n{transform-origin:right}
 .mab.in .ma-t i{transition:transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*90ms)}
+.tl-list.pl li{grid-template-columns:6.2em minmax(0,1fr)}
 .tl-list.days li{grid-template-columns:10px 6.4em minmax(0,1fr)}
 .tl-list.days i.ku{background:var(--up)}.tl-list.days i.kd{background:var(--dn)}
 

@@ -22,6 +22,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(v) { if (v == null || v === '') return null; var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,%\s]/g, '')); return isNaN(n) ? null : n; }
   function fmt(v, d) { v = num(v); if (v == null) return '–'; return v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  function unit(v, u) { return num(v) == null ? '–' : fmt(v) + u; }
   function eok(v) { v = num(v); if (v == null) return '–'; return Math.abs(v) >= 10000 ? fmt(v / 10000, 2) + '조' : fmt(v) + '억'; }
   function ymd(s) { s = String(s || '').replace(/-/g, ''); return /^\d{8}/.test(s) ? s.slice(0, 4) + '.' + s.slice(4, 6) + '.' + s.slice(6, 8) : s; }
   function el(tag, attrs, parent) {
@@ -212,37 +213,20 @@
           '<p class="ok">전환청구기간 ' + esc(r['전환청구기간'] || '–') + ' · 이자율 ' + esc(r['표면/만기 이자율(%)'] || '–') + '%</p></div>';
       }).join('') + '</div>';
     } else html += '<p class="fd-none">만기가 남은 전환사채가 없습니다.</p>';
-    // 3년 타임라인
-    var items = [], colors = { '전환사채(CB) 발행': 'k6', '신주인수권부사채(BW) 발행': 'k6', '유상증자': 'k7', '무상증자': 'k5', '감자': 'k3', '자기주식 취득': 'k2', '소송': 'k1' };
-    Object.keys(ev).forEach(function (k) { if (Array.isArray(ev[k])) ev[k].forEach(function (x) { var dt = String(x.rcept_no || '').slice(0, 8); if (dt.length === 8) items.push({ d: dt, t: k, link: x['링크'], c: colors[k] || 'k0' }); }); });
-    (ri['건별 이력'] || []).forEach(function (g) { (g['공시 목록'] || []).forEach(function (x) { if (/정정/.test(x['제목'])) items.push({ d: String(x['제출일']), t: '유상증자 정정', link: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=' + x.rcept_no, c: 'k4' }); }); });
+    // 3년 공시 목록
+    var items = [];
+    Object.keys(ev).forEach(function (k) { if (Array.isArray(ev[k])) ev[k].forEach(function (x) { var dt = String(x.rcept_no || '').slice(0, 8); if (dt.length === 8) items.push({ d: dt, t: k, link: x['링크'] }); }); });
+    (ri['건별 이력'] || []).forEach(function (g) { (g['공시 목록'] || []).forEach(function (x) { if (/정정/.test(x['제목'])) items.push({ d: String(x['제출일']), t: '유상증자 정정', link: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=' + x.rcept_no }); }); });
     items.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
-    html += '<div class="fd-card"><h3>최근 3년 자금조달·자본 변동 공시</h3><div id="tl"></div><ul class="tl-list" id="tll"></ul></div>';
+    html += '<div class="fd-card"><h3>최근 3년 자금조달·자본 변동 공시</h3>' + (items.length ? '<ul class="tl-list pl" id="tll"></ul>' : '<p class="fd-none">최근 3년 동안 해당 공시가 없습니다.</p>') + '</div>';
     (ri['건별 이력'] || []).forEach(function (g) {
       var c = g['현재'] || {}, ch = g['변경 이력'] || {};
-      html += '<div class="fd-card ri"><h3>유상증자 · 최초 공시 ' + esc(g['최초 공시일']) + '</h3><div class="cb-k"><div><small>방식</small><b>' + esc(c['증자방식'] || '–') + '</b></div><div><small>신주</small><b class="num">' + esc(c['신주수'] || '–') + '주</b></div><div><small>발행가</small><b class="num">' + esc(c['발행가액'] || '–') + '원</b></div><div><small>납입일</small><b class="num">' + esc(c['납입일'] || '–') + '</b></div></div>' +
+      html += '<div class="fd-card ri"><h3>유상증자 · 최초 공시 ' + esc(g['최초 공시일']) + '</h3><div class="cb-k"><div><small>방식</small><b>' + esc(c['증자방식'] || '–') + '</b></div><div><small>신주</small><b class="num">' + unit(c['신주수'], '주') + '</b></div><div><small>발행가</small><b class="num">' + unit(c['발행가액'], '원') + '</b></div><div><small>납입일</small><b class="num">' + esc(c['납입일'] || '–') + '</b></div></div>' +
         ((ch['납입일'] || []).length > 1 ? '<div class="steps">' + ch['납입일'].map(function (x, i) { return '<span style="--i:' + i + '">' + esc(x) + '</span>'; }).join('<i>→</i>') + '</div><p class="cb-n w">납입일이 ' + (ch['납입일'].length - 1) + '번 미뤄졌어요.</p>' : '') +
         (c['배정대상자'] ? '<p class="ok">배정대상자: ' + esc(c['배정대상자']) + '</p>' : '') + '</div>';
     });
     box.innerHTML = html;
-    function drawTl() {
-      var tb = $('#tl', box); if (!tb) return;
-      if (!items.length) { tb.innerHTML = '<p class="fd-none">최근 3년 동안 해당 공시가 없습니다.</p>'; return; }
-      var W = width(tb), H = 92, L = 10, Rr = 10, now = new Date(), start = new Date(now.getFullYear() - 3, now.getMonth(), now.getDate());
-      var X = function (s) { var t = new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)); return L + (t - start) / (now - start) * (W - L - Rr); };
-      var sv = svg(W, H, '공시 타임라인'); el('line', { class: 'zero', x1: L, x2: W - Rr, y1: 46, y2: 46 }, sv);
-      for (var y = start.getFullYear() + 1; y <= now.getFullYear(); y++) { var xx = X(y + '0101'); el('line', { class: 'gl', x1: xx, x2: xx, y1: 30, y2: 62 }, sv); text(sv, xx, 80, y + '년', 'ax', 'middle'); }
-      var lanes = {};
-      items.forEach(function (it, i) {
-        var x = X(it.d), lane = 0; while (lanes[lane] != null && x - lanes[lane] < 14) lane++; lanes[lane] = x;
-        var a = el('a', { href: it.link || '#', target: '_blank', rel: 'noopener', class: 'tl-pt', style: '--i:' + i }, sv);
-        el('circle', { cx: x, cy: 46 - lane * 13 * (lane % 2 ? -1 : 1) - (lane ? 0 : 0), r: 6, class: 'tl ' + it.c }, a);
-        var t = el('title', {}, a); t.textContent = ymd(it.d) + ' ' + it.t;
-      });
-      tb.innerHTML = ''; tb.appendChild(sv); reveal(sv);
-    }
-    drawTl(); onResize(function () { if (document.body.contains(box)) drawTl(); });
-    var ll = $('#tll', box); if (ll) ll.innerHTML = items.slice().reverse().slice(0, 12).map(function (it) { return '<li><i class="' + it.c + '"></i><span class="num">' + ymd(it.d) + '</span><a href="' + esc(it.link || '#') + '" rel="noopener" target="_blank">' + esc(it.t) + '</a></li>'; }).join('');
+    var ll = $('#tll', box); if (ll) ll.innerHTML = items.slice().reverse().slice(0, 12).map(function (it) { return '<li><span class="num">' + ymd(it.d) + '</span><a href="' + esc(it.link || '#') + '" rel="noopener" target="_blank">' + esc(it.t) + '</a></li>'; }).join('');
     countUp(box); $$('.dil, .gauge, .steps', box).forEach(reveal);
   }
 

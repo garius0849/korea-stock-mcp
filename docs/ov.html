@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><style>object{border:0;display:block}</style><pre id=o>running</pre><script>
+const q=new URLSearchParams(location.search),P=q.get('f').split(','),w=+(q.get('w')||375);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const out=[];for(const u of P){const f=document.createElement('object');f.width=w+15;f.height=700;f.type='text/html';f.data=u;document.body.append(f);await new Promise(r=>f.onload=r);
+const d=f.contentDocument,W=d.defaultView,E=d.documentElement;
+const st=d.createElement('style');st.textContent='html,body{overflow-x:visible!important}';d.head.append(st);
+await wait(/#\d/.test(u)?7000:1500);
+const sweep=async()=>{for(let y=0;y<E.scrollHeight;y+=600){W.scrollTo(0,y);await wait(250)}};
+await sweep();if(/#\d/.test(u)){await wait(9000);[...d.querySelectorAll('button')].filter(b=>/그래프로 보기/.test(b.textContent)).forEach(b=>b.click());await wait(6000);await sweep();await wait(3000)}
+d.querySelectorAll('details').forEach(x=>{if(!x.closest('dialog'))x.open=true});await wait(600);
+const cw=E.clientWidth,bad=[],clip=e=>{for(let p=e.parentElement;p&&p!==d.body;p=p.parentElement){const c=W.getComputedStyle(p).overflowX;if(c!=='visible')return true}return false};
+for(const e of d.body.querySelectorAll('*')){const r=e.getBoundingClientRect();if(r.width&&(r.right>cw+.6||r.left<-.6)&&!clip(e)){const c=[];for(let p=e,i=0;p&&i<4;p=p.parentElement,i++)c.unshift(p.tagName.toLowerCase()+(p.getAttribute('class')?'.'+p.getAttribute('class').replace(/ /g,'.'):''));bad.push(Math.round(r.left)+'~'+Math.round(r.right)+' '+c.join(' > ')+' "'+(e.textContent||'').trim().slice(0,30)+'"')}}
+const T=[];const tw=d.createTreeWalker(d.body,4);while(tw.nextNode()){const t=tw.currentNode.data,p=tw.currentNode.parentElement;if(/^(SCRIPT|STYLE)$/i.test(p.tagName))continue;const m=t.match(/.{0,14}(?<![\d.,])\d{4,}(\.\d+)?(?=\s*(억|원|주|배|%|만|→|;|건|곳)).{0,8}/g)||[];const m2=t.match(/(?<![\d.])20\d{6}(?!\d)/g)||[];if(m.length||m2.length)T.push((p.className||p.tagName)+': '+m.concat(m2).slice(0,4).join(' | '))}
+out.push('## '+u+' client='+cw+' scroll='+E.scrollWidth+' btn='+[...d.querySelectorAll('button')].filter(b=>/그래프로 보기/.test(b.textContent)).length+'\n'+bad.slice(0,14).join('\n')+'\nNUM '+[...new Set(T)].slice(0,14).join('\nNUM '));f.remove();o.textContent=out.join('\n');if(/#\d/.test(u))await wait(12000)}o.textContent+='\nDONE'})();
+</script>
