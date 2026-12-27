@@ -155,6 +155,7 @@
     ['profile', '회사 개요', '업종·대표·설립일 (DART 기업개황)'],
     ['trend', '재무 추세', '사업보고서로 본 매출과 영업이익의 흐름'],
     ['capital', '전환사채·유상증자와 희석', '미전환 CB, 최근 3년 자금조달·자본 변동 공시'],
+    ['value', 'CB·신주인수권 이론가', '블랙숄즈 모형으로 계산한 참고용 값'],
     ['holders', '대주주 지분', '최대주주·5% 대량보유·임원 지분 변동'],
     ['risk', '상장 위험과 이상 신호', '상장 유지 기준, 관리종목 지정 위험, 회계 점검, 1년 주가'],
     ['disc', '최근 주요 공시', '최근 120일 공시 중 자본·지배구조·위험 관련']
@@ -226,7 +227,9 @@
     load('holders', '#c-holders .rv-b', function (box, d) { renderHolders(box, d.holders || {}); more(box, 'holders', d); renderDisc($('#c-disc .rv-b'), d.disclosures); }, false, function (e) {
       $('#c-disc .rv-b').innerHTML = '<p class="fd-none">' + esc(e.message) + '</p>';
     });
-    load('capital', '#c-capital .rv-b', function (box, d) { renderCapital(box, d); more(box, 'capital', d); });
+    load('capital', '#c-capital .rv-b', function (box, d) { facts.capital = d; drawValue(); renderCapital(box, d); more(box, 'capital', d); }, false, function (e) {
+      if (!facts.capital) $('#c-value .rv-b').innerHTML = '<p class="fd-none">' + esc(e.message) + '</p>';
+    });
     load('anomaly', '#r-anom', function (box, d) { renderAnom(box, d); more(box, 'anomaly', d); });
     load('pstats', '#r-px', function (box, d) { renderPx(box, d); more(box, 'pstats', d); });
     if (D.fin) near('#fin', function () { load('fin', '#fin', D.fin); });
@@ -281,7 +284,7 @@
       '<p class="fd-src">' + esc(d.fiscal || '') + (d.sales != null ? ' 매출 ' + eok(d.sales) + ' · 영업이익 ' + eok(op) + ' · 순이익 ' + eok(ni) : '') + (d.traded_at ? ' · 시세 ' + esc(String(d.traded_at).slice(0, 16).replace('T', ' ')) : '') + '</p>' + howLine(d) +
       (d.flags && d.flags.length ? '<div class="tags">' + d.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') + '</div>' : '');
     if (d.calc && /^최근 1년/.test(d.fiscal || '')) { facts.ttm = { sales: num(d.sales), op: op, fs: d.fs, label: d.fiscal }; drawTrend(); }
-    showCap();
+    showCap(); drawValue();
     if (window.KSMember) window.KSMember.scan(box); // 관심 종목 담기(member.js)
     $('#rv-top', box).onclick = function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); input.focus(); };
   }
@@ -383,6 +386,13 @@
     box.innerHTML = html;
   }
 
+  // CB·신주인수권 이론가 (cbvalue.js): 자본 자료가 오면 그리고, 주가와 변동성이 오면 채워 다시 계산한다
+  function drawValue() {
+    var box = $('#c-value .rv-b');
+    if (!facts.capital || !box || !window.KSValue) return;
+    try { window.KSValue.render(box, facts.capital, { price: facts.price, vol: facts.vol, halt: facts.halt }); } catch (e) { box.innerHTML = '<p class="fd-none">계산하지 못했습니다: ' + esc(e.message) + '</p>'; }
+  }
+
   // 대주주 지분 (holders.holders)
   function renderHolders(box, d) {
     if (d.error) { box.innerHTML = '<p class="fd-none">' + esc(d.error) + '</p>'; return; }
@@ -448,6 +458,7 @@
   function renderPx(box, d) {
     var R = d['수익률·위험'] || {}, M = d['최대 낙폭'] || {};
     facts.px = { ret: num(R['기간 수익률(%)']), mdd: num(M['낙폭(%)']) };
+    facts.vol = num(R['연환산 변동성(%)']); facts.halt = +(String(d['데이터 점검'] || '').match(/거래량 0인 날 (\d+)일/) || [])[1] || 0; drawValue();
     var chk = d['데이터 점검'];
     chk = Array.isArray(chk) ? chk : chk ? [chk] : [];
     box.innerHTML = '<h4 class="rv-h4">최근 1년 주가</h4><dl class="rv-dl rv-two">' +
