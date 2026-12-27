@@ -15,7 +15,9 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 3. `python site/update_rank.py rank`: 네이버 시세와 1·2번으로 순위 30곳을 계산해 `site/data/ranking.json`에 둔다.
 4. `python site/update_rank.py cb`: 남은 전환사채가 모두 주식이 되면 주식 수가 몇 배가 되는지(`calc_dilution`)를 순위권부터 하루에 일부씩 계산해 `data/status.json`에 더하고, 3번을 다시 한다.
 5. `python site/update_rank.py fin`: 새로 순위에 오른 종목의 3년 실적을 `site/data/fin.json`에 더한다.
-6. `python site/build.py`: docs/ 를 다시 만든다. 바뀐 것이 있으면 main에 커밋하고 Pages를 부른다.
+6. `python site/update_rates.py`: CB·신주인수권 이론가에 쓰는 국고채 3년, 회사채 BBB- 3년 금리를 한국은행 ECOS에서 받아 `site/data/rates.json`에 둔다.
+   GitHub 저장소의 Actions 비밀값 `ECOS_API_KEY`가 있어야 받는다. 없거나 실패하면 지난 금리가 날짜와 함께 그대로 남고, 열흘이 넘으면 화면과 PDF에 안내가 붙는다. 인증키는 2년마다 연장한다.
+7. `python site/build.py`: docs/ 를 다시 만든다. 바뀐 것이 있으면 main에 커밋하고 Pages를 부른다.
 
 읽은 회사 수가 갑자기 줄거나 DART가 답하지 않으면 저장하지 않고 멈춘다(지난 순위가 그대로 남는다). 며칠째 멈추면 첫 화면에 안내가 뜬다(app.js의 `.stale`).
 조건 검색·종목 리뷰(web_api.py)도 1·2번 파일을 GitHub에서 3시간마다 읽으므로 화면끼리 숫자와 신호가 같다. 신호의 기준은 `fundamentals.py`의 `flags()` 한 곳에 있다.
@@ -26,6 +28,7 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 - `build.py`: ranking.json과 fin.json으로 docs/ 전체(홈, 종목 상세, 기준·용어, sitemap.xml)를 다시 만든다.
 - `data/ranking.json`: 순위 30곳(`결과`), 나머지 후보 코드(`다음`). `site/update_rank.py`가 만든다.
 - `data/fin.json`: 종목코드별 3년 재무 캐시. `y` 행 = [연도, 매출액, 영업이익, 지배주주순이익(없으면 당기순이익), 영업현금흐름, FCF, 영업이익률%, 부채비율%]. `n`은 점검할 점 문장.
+- `data/rates.json`: 이론가에 쓰는 금리와 그 날짜.
 - `data/verify.json`(선택): `{"google": "...", "naver": "..."}` 검색엔진 소유 확인 코드. 홈 페이지 head에 들어간다.
 - `style.css`: 사이트 스타일. build.py가 docs/assets/로 복사한다. 색은 맨 위 `:root`(밝은 화면)와 바로 아래(어두운 화면)에서만 바꾸고, 버튼은 `.btn`(초록)·`.btn.ghost`(회색)·`.seg`·`.chips` 네 가지만 쓴다. 글꼴은 Wanted Sans(jsDelivr).
 - 메뉴: 왼쪽 위 세 줄 버튼을 누르면 왼쪽에서 나온다. 항목은 build.py의 `MENU`, 여닫기는 app.js, 모양은 style.css의 '메뉴 서랍'.
@@ -52,7 +55,7 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 - CB·신주인수권 이론가: `site/cbvalue.js`. `capital` 응답과 주가·변동성(`pstats`)으로 휴대폰에서 블랙숄즈 계산을 한다. 서버는 계산하지 않는다.
   주가는 새 주소 `/api/stock/{code}/quote`(네이버 금융의 지금 주가 하나, 서버 15초 캐시)를 따라간다: 장중 30초, 장이 닫혔으면 3분마다, 화면을 보고 있을 때만. 직접 고친 칸은 덮어쓰지 않는다. PDF는 만들기 직전에 한 번 받는다.
   계산만 쓰려면 `KSValue.calc(capital, {price, vol})`를 부르면 되고(PDF 등), 빠진 조건 안내 글은 `KSValue.LIMITS`, `KSValue.SCOPE`에 있다.
-  처음에 넣어 두는 국고채·회사채 금리는 파일 맨 위 `RATE`의 네 값이다. 자동으로 바뀌지 않으니 가끔 날짜와 함께 고친다.
+  처음에 넣어 두는 국고채·회사채 금리는 `site/data/rates.json`(평일마다 `update_rates.py`가 갱신)을 build.py가 종목 리뷰와 PDF 화면에 함께 넣은 값이다. 이용자가 고친 칸은 건드리지 않는다.
   검증: `node tests/test_cbvalue.js`(교과서 답, 실제 공시의 만기상환율), `python tests/test_cb_bw.py`(공시 읽기).
 - 새 주소가 Render에 아직 없으면: 이름 찾기는 `/api/screen?q=`(흑자 회사만)로 대신하고, 회사 개요·상장 위험 칸은 "서버 업데이트 뒤에 보여요"라고 띄운다.
 

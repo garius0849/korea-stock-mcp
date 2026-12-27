@@ -4,9 +4,19 @@
 //     at 그 주가의 시각, open 장이 열려 있는지(모르면 비움), fail 지금 주가를 못 받았는지(셋 다 화면 안내용) }
 (function (root) {
   'use strict';
-  // 처음 보여 주는 금리. 화면에 날짜와 함께 적고 이용자가 바꿀 수 있다. 새로 고칠 때는 이 네 값만 바꾼다
-  var RATE = { rf: 3.46, rfDay: '2026.12.24', credit: 10.05, creditDay: '2026.12.18' }; // 국고채 3년, 회사채 BBB- 3년(금융투자협회 최종호가)
   var DAY = 864e5;
+  // 처음 보여 주는 금리: 국고채 3년(rf), 회사채 BBB- 3년(credit). 화면에 날짜와 함께 적고 이용자가 바꿀 수 있다.
+  // 평일마다 update_rates.py가 받은 값을 build.py가 화면에 KSRATE로 넣어 준다. 그 값이 없거나 이상할 때만 아래 값을 쓴다
+  var RATE = rate(root.KSRATE) || { rf: 3.456, credit: 9.972, day: '2026.12.24' };
+  var RATE_SRC = '한국은행 경제통계시스템(ECOS) 시장금리(일별)';
+  function rate(r) {
+    var ok = r && typeof r.rf === 'number' && typeof r.credit === 'number' && r.rf > 0 && r.rf < r.credit && r.credit < 40 && /^\d{4}-\d\d-\d\d$/.test(r.day);
+    return ok ? { rf: r.rf, credit: r.credit, day: r.day.replace(/-/g, '.') } : null;
+  }
+  // 금리가 오래됐으면 알린다. 긴 연휴에도 헛알림이 뜨지 않게 열흘을 넘을 때만
+  function rateNote(today) {
+    return (day(today) || day(todayKST())) - day(RATE.day) > 10 * DAY ? '새 금리를 받지 못해 ' + RATE.day + ' 금리를 쓰고 있어요. 지금 금리와 다를 수 있어요.' : '';
+  }
 
   // ---------- 계산 ----------
   // 표준정규분포 누적확률 (Hart 근사, 오차 1e-14 안팎)
@@ -179,7 +189,7 @@
     if (a.fail) return '지금 주가를 받지 못해 ' + p + '으로 계산했어요. 잠시 뒤 다시 받아 볼게요.';
     return p + '으로 계산했어요.' + (a.open === true ? ' 장이 열려 있는 동안 30초마다 현재 주가로 바뀌어요.' : a.open === false ? ' 장이 열리면 현재 주가를 따라 바뀌어요.' : '');
   }
-  var F = [['price', '주가', '원', 0], ['vol', '변동성', '%', 1], ['rf', '무위험 금리', '%', 2], ['credit', '채권 할인율', '%', 2]];
+  var F = [['price', '주가', '원', 0], ['vol', '변동성', '%', 1], ['rf', '무위험 금리', '%', 3], ['credit', '채권 할인율', '%', 3]];
 
   // box에 그린다. a.price·a.vol이 늦게 오면 같은 box로 다시 부르면 되고, 이용자가 고친 칸은 건드리지 않는다
   function render(box, cap, a) {
@@ -219,11 +229,11 @@
       if (st.sig !== sig || st.drawn !== st.cap) { box.querySelector('.kv-out').innerHTML = list(calc(st.cap, x)); st.sig = sig; st.drawn = st.cap; } // 값이 그대로면 다시 그리지 않는다
       box.querySelector('.kv-at').textContent = st.own.price ? atLine(st.a, true) : atLine(st.used, false);
       box.querySelector('.kv-re').hidden = !Object.keys(st.own).length;
-      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 주가 말고 나머지 칸에는 최근 1년 주가 변동성, 국고채 3년 금리(' + RATE.rfDay + '), 회사채 BBB- 3년 금리(' + RATE.creditDay + ')를 넣어 두었어요. 변동성이 클수록 권리 값이 커져요.' + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
+      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 주가 말고 나머지 칸에는 최근 1년 주가 변동성, 국고채 3년 금리와 회사채 BBB- 3년 금리(' + RATE.day + ')를 넣어 두었어요. 변동성이 클수록 권리 값이 커져요. 금리 출처: ' + RATE_SRC + '.' + (rateNote() ? ' ' + rateNote() : '') + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
     }
     fill(); draw();
   }
 
-  var api = { RATE: RATE, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, when: when, atLine: atLine, calc: calc, render: render };
+  var api = { RATE: RATE, RATE_SRC: RATE_SRC, rate: rate, rateNote: rateNote, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, when: when, atLine: atLine, calc: calc, render: render };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KSValue = api;
 })(typeof window !== 'undefined' ? window : this);
