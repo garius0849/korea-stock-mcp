@@ -15,7 +15,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           set -e
-          timeout 300 python -u diag.py
+          for c in "fundamentals.py collect" "site/update_rank.py status" "site/update_rank.py rank" "site/update_rank.py cb 100" "site/update_rank.py rank" "site/update_rank.py fin" "site/build.py"; do date; timeout 600 python -u $c; done; date
       - if: always()
         run: |
           git config user.name x; git config user.email x@users.noreply.github.com

@@ -123,7 +123,7 @@ def pages(start, **kind):
         d = fu.dart("list.json", bgn_de=start.strftime("%Y%m%d"), end_de=today().strftime("%Y%m%d"), page_no=page, page_count=100, **kind)
         return (d or {}).get("list", []), int((d or {}).get("total_page", 0))
     rows, last = one(1)
-    with ThreadPoolExecutor(max_workers=5) as ex:
+    with ThreadPoolExecutor(max_workers=3) as ex:
         for more, _ in ex.map(one, range(2, last + 1)):
             rows += more
     return rows

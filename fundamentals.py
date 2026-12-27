@@ -213,11 +213,17 @@ def warned(status, code, cap, market, price=None):
 
 # ------------------------------------------------------------ DART에서 모으기
 
-def get(url, params=None, timeout=60):
+def get(url, params=None, timeout=20, limit=45):
+    """timeout은 응답이 끊긴 채 기다리는 시간, limit은 조금씩 흘려보내며 끝나지 않는 응답을 끊는 시간(초)."""
     if params:
         url = f"{url}?{urllib.parse.urlencode(params)}"
+    t, buf = time.time(), []
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
-        return r.read()
+        while chunk := r.read(65536):
+            buf.append(chunk)
+            if time.time() - t > limit:
+                raise TimeoutError
+    return b"".join(buf)
 
 
 def dart(path, **params):
@@ -226,11 +232,12 @@ def dart(path, **params):
     why = ""
     for attempt in range(5):
         if attempt:
-            time.sleep((5, 15, 30, 60)[attempt - 1])  # DART가 잠깐 막거나 점검 화면을 줄 때가 있다
+            time.sleep((3, 10, 30, 60)[attempt - 1])  # DART가 잠깐 막거나 점검 화면을 줄 때가 있다
         try:
-            raw = get(f"{DART}/{path}", params, 40)
+            raw = get(f"{DART}/{path}", params)
         except Exception as ex:
             why = type(ex).__name__  # 주소에 인증키가 들어 있어 예외 문장은 남기지 않는다
+            print("  다시 시도", path, params.get("bsns_year", ""), why, flush=True)
             continue
         try:
             d = json.loads(raw)
@@ -292,7 +299,7 @@ def collect():
         t, out = time.time(), {}
         chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
         call = lambda ch: dart("fnlttMultiAcnt.json", corp_code=",".join(ch), bsns_year=str(y), reprt_code=REPORT[q])
-        with ThreadPoolExecutor(max_workers=5) as ex:
+        with ThreadPoolExecutor(max_workers=3) as ex:  # 더 늘리면 DART가 응답을 붙잡아 오히려 느려진다
             for d in ex.map(call, chunks):
                 out.update(parse((d or {}).get("list", []), q))
         print(f"{y}년 {QNAME.get(q, '사업보고서')}: {len(ids)}곳 중 {len(out)}곳, {time.time() - t:.0f}초", flush=True)
