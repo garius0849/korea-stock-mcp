@@ -127,7 +127,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(v, d) { return v == null ? '–' : v.toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
   function won(v) { return v == null ? '–' : v > 0 && v < 0.5 ? '1원 미만' : fmt(Math.round(v)) + '원'; }
-  function eok(v) { return v == null ? '–' : v > 0 && v < 5e6 ? '0.1억 미만' : fmt(v / 1e8, v < 1e10 ? 1 : 0) + '억 원'; }
+  function eok(v) { return v == null ? '–' : v > 0 && v < 5e6 ? '0.1억 미만' : fmt(v / 1e8, v < 1e10 ? 1 : 0).replace(/\.0$/, '') + '억 원'; }
   function dot(t) { return t == null ? '–' : new Date(t).toISOString().slice(0, 10).replace(/-/g, '.'); }
   function long(y) { var m = Math.round(y * 12); return m < 1 ? Math.max(1, Math.round(y * 365)) + '일' : (m >= 12 ? Math.floor(m / 12) + '년 ' : '') + (m % 12 ? m % 12 + '개월' : ''); }
   function src(s) { return esc(s).replace(/(20\d\d)(\d\d)(\d\d)(?!\d)/g, '$1.$2.$3'); }
@@ -144,7 +144,7 @@
     if (isCb) {
       h += '<div class="rv-big"><b class="num">' + won(o.value) + '</b><span>액면 1만 원당 참고용 이론가' + (o.all != null ? '<br><small class="num">남은 ' + eok(o.left) + ' 전체로는 약 ' + eok(o.all) + '</small>' : '') + '</span></div>' +
         bar(o.bond, Math.max(0, o.opt), '채권', '주식으로 바꿀 권리') +
-        '<dl>' + cell('전환가', won(o.strike)) + cell('지금 주식으로 바꾸면', won(o.parity)) + cell('만기에 받는 돈', won(o.redeem)) +
+        '<dl>' + cell('전환가', won(o.strike)) + cell('지금 주식으로 바꾸면', o.state === 'over' ? '바꿀 수 없음' : won(o.parity)) + cell('만기에 받는 돈', won(o.redeem)) +
         cell('남은 전환 기간', o.state === 'over' ? '없음' : long(o.years)) + '</dl>';
       if (o.floor) h += '<p class="ok">지금 주식으로 바꾼 값이 모형 값보다 높아서, 바꾼 값을 그대로 적었어요.</p>';
       if (o.state === 'over') h += '<p class="ok">전환할 수 있는 기간이 ' + dot(o.to) + '에 끝나 채권 가치만 남았어요. 만기는 ' + dot(o.end) + '이에요.</p>';
@@ -195,7 +195,7 @@
       var x = {}; F.forEach(function (f) { var v = n(inp(f[0]).value); x[f[0]] = v == null ? NaN : v; });
       box.querySelector('.kv-out').innerHTML = list(calc(st.cap, x));
       box.querySelector('.kv-re').hidden = !Object.keys(st.own).length;
-      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 처음 값은 지금 주가, 최근 1년 주가 변동성, 국고채 3년 금리(' + RATE.rfDay + '), 회사채 BBB- 3년 금리(' + RATE.creditDay + ')예요. 변동성이 클수록 권리 값이 커져요.' + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
+      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 처음에는 최근 1년 주가 변동성, 국고채 3년 금리(' + RATE.rfDay + '), 회사채 BBB- 3년 금리(' + RATE.creditDay + ')를 넣어 두었어요. 변동성이 클수록 권리 값이 커져요.' + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
     }
     fill(); draw();
   }

@@ -800,6 +800,7 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .kv-in em{font-style:normal;font-size:14px;color:var(--mut)}
 .kv-src{margin:8px 0 0}
 .kv-re{margin-top:8px;min-height:44px}
+.kv-re[hidden]{display:none}
 .kv .rv-big{margin-top:10px}
 .kv .rv-big b{font-size:clamp(26px,7vw,34px)}
 .kv-bar{display:flex;gap:2px;height:10px;margin-top:10px;border-radius:5px;overflow:hidden}
