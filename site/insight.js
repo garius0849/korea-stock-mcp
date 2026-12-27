@@ -160,7 +160,7 @@
 
   function text(p, x, y, t, cls, anchor) { return el('text', { x: x, y: y, class: cls || 'ax', 'text-anchor': anchor || 'start' }, p, t); }
 
-  // 3) 회계 이상 신호: 점검 칸 + 주의 먼저 + M점수 눈금
+  // 3) 회계 이상 신호: 점검 칸 + 주의 먼저
   R.anomaly = function (box, d) {
     var C = d['점검 결과'] || [], warn = C.filter(function (c) { return c['판정'] === '주의'; }), rest = C.filter(function (c) { return c['판정'] !== '주의'; });
     var gap = C.filter(function (c) { return c['판정'] === '자료 부족'; }).length;
@@ -173,15 +173,9 @@
     }
     html += warn.length ? '<ul class="an-list">' + warn.map(row).join('') + '</ul>' : '<div class="ins-verdict"><b>주의 신호 없음</b><p>점검한 항목이 모두 양호하거나 자료가 부족했습니다.</p></div>';
     if (rest.length) html += '<details class="ins-more"><summary>양호·자료 부족 ' + rest.length + '개 보기</summary><ul class="an-list">' + rest.map(row).join('') + '</ul></details>';
-    var B = d['Beneish M-score'] || {}, m = num(B['M점수']);
-    html += '<div class="fd-card"><h3>이익 조작 가능성 통계 모형 (Beneish M-score)</h3>';
-    if (m != null) {
-      var lo = -4, hi = 0, X = function (v) { return clamp((v - lo) / (hi - lo) * 100, 0, 100); };
-      html += '<div class="mg" role="img" aria-label="M점수 ' + fmt(m, 2) + ', 기준선 -1.78"><span class="mg-z" style="left:' + X(-1.78) + '%"><small>−1.78</small></span><em class="' + (m > -1.78 ? 'w' : '') + '" style="--x:' + X(m).toFixed(1) + '%"><span class="num">' + fmt(m, 2) + '</span></em></div>' +
-        '<div class="pct-l"><span>−4 · 조작 기업과 다른 모양</span><span>0 · 비슷한 모양</span></div><p class="sub">' + esc(B['판정'] || '') + '</p>';
-    } else html += '<p class="sub">' + esc(B['판정'] || '계산하지 못했습니다.') + '</p>';
-    html += '</div><p class="ok">' + esc(d['기준'] || '') + ' · ' + esc(d['참고'] || '') + '</p>';
-    box.innerHTML = html; reveal($('.an-top', box)); reveal($('.mg', box));
+    // 예전 서버 답에 남은 이익 조작 가능성 모형 안내는 보이지 않게 한다
+    html += '<p class="ok">' + esc(d['기준'] || '') + ' · ' + esc(String(d['참고'] || '').replace(/\s*M-score[^.]*\./, '')) + '</p>';
+    box.innerHTML = html; reveal($('.an-top', box));
   };
 
   // 5) 주가 통계

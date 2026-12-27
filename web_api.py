@@ -16,7 +16,7 @@ Render 시작 명령: python web_api.py
   GET /api/stock/{code}/capital     CB·유상증자·희석·주요사항 공시
   GET /api/stock/{code}/holders     최대주주·5% 보고·임원 지분 변동·최근 공시
   GET /api/stock/{code}/trend       6년 재무 추세 통계 (get_financial_trend 그대로)
-  GET /api/stock/{code}/anomaly     회계 이상 신호 점검 (check_financial_anomalies 그대로)
+  GET /api/stock/{code}/anomaly     회계 이상 신호 점검 (check_financial_anomalies에서 이익 조작 가능성 모형을 뺀 것)
   GET /api/stock/{code}/peers       동종 회사 비교 (최근 1년 실적과 지금 시가총액 + 동종 고른 방법. 실적 자료에 없는 회사는 compare_peers)
   GET /api/stock/{code}/pstats      1년 주가 통계 (get_price_stats 그대로)
   GET /api/stock/{code}/position    같은 시장 전체·비슷한 시총 사이 POR·PBR·영업ROE 백분위 (compare_to_market과 같은 계산)
@@ -569,7 +569,7 @@ async def trend(request):
 
 
 async def anomaly(request):
-    return await _simple(request, "anom", 43200, lambda c: _tool(ca.check_financial_anomalies, c), 3, 3600)
+    return await _simple(request, "anom", 43200, lambda c: _tool(ca.financial_anomalies, c, "자동", False), 3, 3600)
 
 
 async def pstats(request):
