@@ -65,6 +65,17 @@ class Same(unittest.TestCase):
         self.assertEqual(api["fiscal"], "최근 1년(2026년 9월까지)")
         self.assertEqual(api["total"], 3)
 
+    def test_edge_of_roe_is_the_same(self):
+        """영업ROE 4.96%는 화면에 5.0%로 적힌다. 순위와 조건 검색이 똑같이 넣어야 점수가 같다."""
+        fin = {"label": "", "codes": {**FIN["codes"], "000010": rec(992, 20000)}}
+        w.CACHE.data.clear()
+        with mock.patch.object(w, "_data_file", lambda p: fin if p == fu.PATH else STATUS):
+            api = self.screen(cap_max=500, roe_min=5, exclude="admin")
+        site = [ur.entry(i, r, STATUS) for i, r in enumerate(ur.candidates(Q, fin["codes"], STATUS, 500))]
+        self.assertIn("000010", [x["코드"] for x in site])
+        self.assertEqual([(x["코드"], x["종합점수"]) for x in site], [(x["code"], x["score"]) for x in api["results"]])
+        self.assertEqual({x["코드"]: x["지표순위"]["영업ROE(%)"] for x in site}["000010"], 3)
+
     def test_excludes(self):
         codes = lambda **q: sorted(x["code"] for x in self.screen(roe_min=5, **q)["results"])
         self.assertEqual(codes(), ["000010", "000020", "000030", "000040", "000060"])

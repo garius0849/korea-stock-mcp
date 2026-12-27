@@ -213,14 +213,16 @@ def candidates(rows, fin, st, max_cap=0):
         if r["halt"] or r["code"] in st.get("admin", {}):
             continue
         op, eq = f.get("op"), f.get("eq")
-        if not op or op <= 0 or not eq or eq <= 0 or op / eq * 100 < MIN_ROE:
+        # 화면에 적는 자리까지 맞춘 값으로 거르고 줄 세운다. 조건 검색과 같은 점수가 나오게
+        if not op or op <= 0 or not eq or eq <= 0 or round(op / eq * 100, 1) < MIN_ROE:
             continue
-        out.append({**r, "f": f, "por": r["cap"] * 100 / op, "pbr": r["cap"] * 100 / eq, "roe": op / eq * 100})
+        out.append({**r, "f": f, "por": round(r["cap"] * 100 / op, 2), "pbr": round(r["cap"] * 100 / eq, 2), "roe": round(op / eq * 100, 1)})
     n = len(out)
     for key, rev in (("por", False), ("pbr", False), ("roe", True)):
         for i, r in enumerate(sorted(out, key=lambda r: r[key], reverse=rev)):
             r["s"] = r.get("s", 0) + 100 * (1 - i / max(n - 1, 1)) / 3
-    return sorted(out, key=lambda r: -r["s"])
+            r.setdefault("place", {})[key] = i + 1
+    return sorted(out, key=lambda r: -round(r["s"], 1))
 
 
 def entry(i, r, st):
@@ -229,7 +231,8 @@ def entry(i, r, st):
     return {"순위": i + 1, "종목명": r["name"], "코드": r["code"], "시장": r["market"], "현재가": r["price"],
             "시가총액(억)": r["cap"], "영업이익(억)": e(f["op"]), "순이익(억)": e(f["ni"]), "자본총계(억)": e(f["eq"]),
             "부채총계(억)": e(f["debt"]), "POR": round(r["por"], 2), "PBR": round(r["pbr"], 2), "영업ROE(%)": round(r["roe"], 1),
-            "종합점수": round(r["s"], 1), "신호": fu.flags(f, r["cap"], r["market"], st, r["code"], r["price"]),
+            "종합점수": round(r["s"], 1),
+            "지표순위": {"POR": r["place"]["por"], "PBR": r["place"]["pbr"], "영업ROE(%)": r["place"]["roe"]}, "신호": fu.flags(f, r["cap"], r["market"], st, r["code"], r["price"]),
             "실적": {"기준": fu.label(f), "재무제표": f["fs"], "잔액일": f["end"], "연도": f["y"], "분기": f["q"], "기간": fu.span(f) if f["q"] else "",
                    "작년": e(f["a"]["op"]), "작년누적": e((f.get("p") or {}).get("op")), "올해누적": e((f.get("c") or {}).get("op")),
                    "석달": e(f["lq"].get("op"))},

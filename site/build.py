@@ -8,7 +8,7 @@ OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
 # 파일 주소 뒤에 ?v=버전을 붙여 아이폰(사파리·홈 화면 아이콘)이 예전 파일을 다시 쓰지 않게 하고, 맨 아래에 보여 준다.
 BUILD = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read()
-                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "review.js", "member.js"))).hexdigest()[:7]
+                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "detail.js", "review.js", "member.js"))).hexdigest()[:7]
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "저평가 주식찾기"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
@@ -33,7 +33,7 @@ for r in RAW["결과"]:
     fin = FIN[r["코드"]]
     d = dict(rank=r["순위"], name=r["종목명"], code=r["코드"], mkt=r["시장"], cap=r["시가총액(억)"], op=r["영업이익(억)"], eq=r["자본총계(억)"],
              por=r["POR"], pbr=r["PBR"], roe=r["영업ROE(%)"], score=r["종합점수"], ni=r["순이익(억)"], debt=r["부채총계(억)"],
-             src=r["실적"], warn=r.get("우려공지"), cb=r.get("CB배수"), y=fin["y"], notes=fin["n"], fs=r["실적"]["재무제표"], fs3=fin.get("fs", "연결"))
+             src=r["실적"], place=r.get("지표순위"), pool=RAW.get("후보수"), warn=r.get("우려공지"), cb=r.get("CB배수"), y=fin["y"], notes=fin["n"], fs=r["실적"]["재무제표"], fs3=fin.get("fs", "연결"))
     # 신호는 조건 검색과 같은 것(fundamentals.flags)에, 3년 실적에서만 알 수 있는 현금흐름을 더한다
     d["flags"] = list(r["신호"])
     if d["y"][-1][4] is not None and d["y"][-1][4] < 0:
@@ -91,6 +91,8 @@ def head(title, desc, path, depth=0):
 <meta name="site-build" content="{BUILD}">
 <link rel="stylesheet" href="{pre}assets/style.css?v={BUILD}">
 <script>document.documentElement.classList.add('js');
+// 바탕화면 아이콘으로 바로 열었으면 메뉴의 나가기를 숨긴다. 앱 홈에서 들어왔을 때(viaHome)는 그대로 둔다
+(function(){{var via=false;try{{via=sessionStorage.getItem('viaHome')==='1'}}catch(e){{}}if(!via&&(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))document.documentElement.classList.add('ownicon')}})();
 // 예전 화면이 캐시에 남아 있으면(홈 화면 아이콘·사파리) 새 화면으로 다시 연다
 (function(){{if(!/github\\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{{cache:'no-store'}}).then(function(r){{return r.text()}}).then(function(t){{var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='{BUILD}')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(function(){{}})}})();</script>
 <script src="{pre}assets/app.js?v={BUILD}" defer></script>
@@ -198,34 +200,39 @@ def scatter(rows):
     mp = st.median(r["por"] for r in rows)
     xg.append(f'<line class="med" x1="{X(mp):.1f}" x2="{X(mp):.1f}" y1="{T}" y2="{H-B}"/><text class="medt" x="{X(mp)+6:.1f}" y="{T+12}">POR 중앙값 {f2(mp)}</text>')
     xg.append(f'<text class="axt" x="{W-R}" y="{H-4}" text-anchor="end">POR(배) → 오른쪽이 높음</text>')
-    # 상위 5곳 이름: 두 축 모드 각각 겹치지 않는 위치
+    # 상위 5곳은 점 안에 순위 숫자만 적고, 이름은 그래프 아래에 적는다(점이 몰리면 이름끼리 겹쳐서)
     top = {r["code"] for r in sorted(rows, key=lambda r: r["rank"])[:5]}
-    off = {k: {} for k in modes}
-    for k, (Y, _) in modes.items():
-        boxes = []
-        for r in sorted(rows, key=lambda r: r["rank"])[:5]:
-            x, y = X(r["por"]), Y(r[k])
-            w = (len(r["name"]) + 3) * 13
-            for dy in (-16, 26, -34, 44, -52, 62):
-                bx = (x - w / 2, y + dy - 12, x + w / 2, y + dy + 2)
-                if all(bx[2] < o[0] or bx[0] > o[2] or bx[3] < o[1] or bx[1] > o[3] for o in boxes): break
-            boxes.append(bx); off[k][r["code"]] = dy
     mxcap = max(r["cap"] for r in rows)
     pts = []
-    for i, r in enumerate(sorted(rows, key=lambda r: -r["cap"])):
-        rad = 5 + 9 * math.sqrt(r["cap"] / mxcap)
+    for i, r in enumerate(sorted(rows, key=lambda r: (r["code"] in top, -r["rank"] if r["code"] in top else -r["cap"]))):  # 숫자 적힌 점이 맨 위에
+        rad = 15 if r["code"] in top else 5 + 9 * math.sqrt(r["cap"] / mxcap)
         cls = "dot fl" if r["flags"] else "dot"
         lab = ""
         if r["code"] in top:
-            lab = f'<text class="lab" style="--l1:{off["roe"][r["code"]]}px;--l2:{off["pbr"][r["code"]]}px" text-anchor="middle">{r["rank"]}. {E(r["name"])}</text>'
+            lab = f'<text class="labn num" text-anchor="middle" dy=".36em">{r["rank"]}</text>'
         pts.append(
             f'<g class="pt" style="--x:{X(r["por"]):.1f}px;--y1:{modes["roe"][0](r["roe"]):.1f}px;--y2:{modes["pbr"][0](r["pbr"]):.1f}px;--i:{i}"'
             f' data-code="{r["code"]}" data-m="{r["mkt"]}" data-clean="{0 if r["flags"] else 1}" data-n="{E(r["name"])}" data-rank="{r["rank"]}"'
             f' data-por="{f2(r["por"])}" data-roe="{f1(r["roe"])}" data-pbr="{f2(r["pbr"])}" data-cap="{f0(r["cap"])}" data-fl="{E(" · ".join(r["flags"]) or "특이 신호 없음")}">'
-            f'<a href="stocks/{r["code"]}.html" aria-label="{E(r["name"])}"><circle class="{cls}" r="{rad:.1f}"/></a>{lab}</g>')
+            f'<a href="stocks/{r["code"]}.html" aria-label="{E(r["name"])}"><circle class="{cls}" r="{rad:.1f}"/>{lab}</a></g>')
     return (f'<svg class="chart sc" id="sc" viewBox="0 0 {W} {H}" role="img" aria-label="POR과 영업ROE 산점도">'
             + "".join(xg) + f'<g class="ym ym-roe">{modes["roe"][1]}</g><g class="ym ym-pbr">{modes["pbr"][1]}</g>'
             + "".join(pts) + "</svg>")
+
+def why_line(s):
+    """왜 이 순위인지 한 줄."""
+    return f'시가총액이 1년 영업이익의 {f2(s["por"])}배, 순자산의 {s["pbr"]*100:.0f}%'
+
+def place(s, key):
+    """그 지표만으로 줄 세웠을 때의 순위(update_rank.py가 적어 둔 것)."""
+    p = (s["place"] or {}).get(key)
+    return f'<small class="pl">{p}위</small>' if p else ""
+
+def place_line(s):
+    p = s["place"]
+    if not p: return ""
+    return (f'<p class="lead">시가총액 500억 원 미만 {s["pool"]}곳 가운데 POR은 {p["POR"]}번째, PBR은 {p["PBR"]}번째로 낮고 영업ROE는 {p["영업ROE(%)"]}번째로 높아서'
+            f' 종합 {s["rank"]}위입니다.</p>')
 
 def spark(vals):
     """3년 영업이익 미니 막대."""
@@ -306,25 +313,47 @@ def home():
         rows.append(
             f'<tr data-code="{s["code"]}" data-m="{s["mkt"]}" data-score="{s["score"]}" data-por="{s["por"]}" data-pbr="{s["pbr"]}" data-roe="{s["roe"]}" data-clean="{0 if s["flags"] else 1}">'
             f'<td class="l rk num" data-l="순위">{s["rank"]}</td>'
-            f'<td class="l nm"><a href="stocks/{s["code"]}.html">{E(s["name"])}</a><small class="num">{s["code"]} · {mk(s["mkt"])}</small></td>'
-            f'<td class="num c-cap" data-l="시가총액(억)">{f0(s["cap"])}</td>'
-            f'<td class="num c-op" data-l="영업이익(억)">{f0(s["op"])}</td>'
+            f'<td class="l nm"><a href="stocks/{s["code"]}.html">{E(s["name"])}</a><small class="num">{s["code"]} · {mk(s["mkt"])}</small><span class="why">{why_line(s)}</span></td>'
+            f'<td class="num c-cap" data-l="시가총액">{f0(s["cap"])}<i class="u">억</i></td>'
+            f'<td class="num c-op" data-l="1년 영업이익">{f0(s["op"])}<i class="u">억</i></td>'
             f'<td class="sk" data-l="3년 영업이익">{spark([r[2] for r in s["y"]])}</td>'
-            f'<td class="num c-por" data-l="POR">{f2(s["por"])}</td>'
-            f'<td class="num c-pbr" data-l="PBR">{f2(s["pbr"])}</td>'
-            f'<td class="num c-roe" data-l="영업ROE">{f1(s["roe"])}%</td>'
+            f'<td class="num c-por" data-l="POR">{f2(s["por"])}{place(s, "POR")}</td>'
+            f'<td class="num c-pbr" data-l="PBR">{f2(s["pbr"])}{place(s, "PBR")}</td>'
+            f'<td class="num c-roe" data-l="영업ROE">{f1(s["roe"])}%{place(s, "영업ROE(%)")}</td>'
             f'<td class="num c-score" data-l="종합점수"><span class="meter"><i style="width:{s["score"]:.0f}%"></i></span>{f1(s["score"])}</td>'
             f'<td class="l fl" data-l="점검할 신호">{fl}</td></tr>')
     desc = f"저평가 주식찾기 — 코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. 최근 1년 실적으로 계산한 POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
     h = head(SITE, desc, "")
     h += nav("home")
     h += f'''<main id="main">
-<section class="hero"><div class="wrap grid">
-<div>
+<section class="hero home"><div class="wrap">
 <p class="stale" data-day="{DAY}" hidden></p>
 {stamp([("시세", f"{_y}. {_m}. {_d}. 종가"), ("실적", E(FISCAL))])}
 <h1>영업이익 {math.ceil(max(x["por"] for x in S))}년치도 안&nbsp;되는 값에 거래되는 시총 500억 미만 {len(S)}곳</h1>
-<p class="lead">시가총액 500억 원 미만인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤고, 올해 분기 실적까지 넣은 <a href="method.html#ttm">최근 1년 숫자</a>로 계산합니다.</p>
+<p class="lead">올해 분기 실적까지 넣은 <a href="method.html#ttm">최근 1년 영업이익</a>으로 줄 세웠어요.</p>
+</div></section>
+
+<section class="band alt" id="ranking"><div class="wrap">
+<div class="rkh"><h2>전체 순위</h2><p class="ok" id="cnt" role="status"></p></div>
+<details class="flt" id="flt"><summary>정렬하고 거르기</summary>
+<div class="ctl">
+<div class="grp"><span class="lbl" aria-hidden="true">시장</span><div class="seg" role="group" aria-label="시장"><button id="m-ALL" aria-pressed="true">전체</button><button id="m-KOSPI" aria-pressed="false">코스피</button><button id="m-KOSDAQ" aria-pressed="false">코스닥</button></div></div>
+<div class="grp"><span class="lbl" aria-hidden="true">정렬</span><div class="seg" role="group" aria-label="정렬"><button id="s-score" aria-pressed="true">종합점수</button><button id="s-por" aria-pressed="false">POR 낮은순</button><button id="s-pbr" aria-pressed="false">PBR 낮은순</button><button id="s-roe" aria-pressed="false">영업ROE 높은순</button></div></div>
+<div class="grp"><span class="lbl" aria-hidden="true">신호</span><div class="seg" role="group" aria-label="신호"><button id="c-all" aria-pressed="true">모두</button><button id="c-clean" aria-pressed="false">신호 없는 종목만</button></div></div>
+</div>
+</details>
+<div class="tbl"><table class="stack rank">
+<thead><tr><th class="l">순위</th><th class="l">종목</th><th>시가총액(억)</th><th>1년 영업이익(억)</th><th>3년 영업이익</th><th>POR</th><th>PBR</th><th>영업ROE</th><th>점수</th><th class="l">점검할 신호</th></tr></thead>
+<tbody id="rows">
+{"".join(rows)}
+</tbody></table></div>
+<p class="note">{"지표 밑의 작은 숫자는 " + str(S[0]["pool"]) + "곳을 그 지표만으로 줄 세웠을 때의 순위이고, 셋을 평균한 것이 종합점수입니다. " if S[0]["place"] else ""}점검할 신호의 <a href="method.html#flags">기준은 여기</a>에 있습니다. 관리종목과 거래정지 종목은 순위에서 뺍니다.</p>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+<div>
+<h2>30곳의 평균 모습</h2>
+<p class="lead">일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봅니다.</p>
 <div class="figs">
 <div><b class="num">{f2(med_por)}배</b><span>POR 중앙값(시가총액 ÷ 영업이익)</span></div>
 <div><b class="num">{f2(avg("pbr"))}배</b><span>평균 PBR, 장부가치의 {avg("pbr")*100:.0f}% 값</span></div>
@@ -344,27 +373,12 @@ def home():
 <p class="lead">왼쪽일수록 영업이익에 비해 시가총액이 작습니다(POR이 낮음). 점이 클수록 시가총액이 크고, 빨간 점은 점검할 신호가 있는 종목입니다. 점을 누르면 종목 정보가 뜹니다.</p>
 <div class="ctl">
 <div class="seg" role="group" aria-label="세로축"><button id="y-roe" aria-pressed="true">세로축 영업ROE</button><button id="y-pbr" aria-pressed="false">세로축 PBR</button></div>
-<div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span><span>종합점수 상위 5곳 이름 표시</span></div>
+<div class="legend"><span><i class="lg-ok"></i>신호 없음</span><span><i class="lg-fl"></i>신호 있음</span></div>
 </div>
 <p class="swipe" aria-hidden="true">← 그래프를 옆으로 밀어 볼 수 있어요 →</p>
 <div class="scw">{scatter(S)}<div class="tip" id="tip" hidden></div></div>
-<p class="ok">아래 순위표에서 시장·신호 필터를 바꾸면 점도 함께 걸러집니다. 표의 종목에 손가락이나 마우스를 올리면 해당 점이 표시됩니다.</p>
-</div></section>
-
-<section class="band alt" id="ranking"><div class="wrap">
-<h2>전체 순위</h2>
-<p class="lead">종목 이름을 누르면 3년 실적과 점검할 신호를 볼 수 있어요. "점검할 신호"는 최근 분기 적자, 순손실, 영업이익 감소, 부채비율, 현금흐름, 상장 유지 기준, 전환사채(CB) 물량을 본 것이고 <a href="method.html#flags">기준은 여기</a>에 있습니다. 관리종목과 거래정지 종목은 순위에서 뺍니다.</p>
-<div class="ctl">
-<div class="grp"><span class="lbl" aria-hidden="true">시장</span><div class="seg" role="group" aria-label="시장"><button id="m-ALL" aria-pressed="true">전체</button><button id="m-KOSPI" aria-pressed="false">코스피</button><button id="m-KOSDAQ" aria-pressed="false">코스닥</button></div></div>
-<div class="grp"><span class="lbl" aria-hidden="true">정렬</span><div class="seg" role="group" aria-label="정렬"><button id="s-score" aria-pressed="true">종합점수</button><button id="s-por" aria-pressed="false">POR 낮은순</button><button id="s-pbr" aria-pressed="false">PBR 낮은순</button><button id="s-roe" aria-pressed="false">영업ROE 높은순</button></div></div>
-<div class="grp"><span class="lbl" aria-hidden="true">신호</span><div class="seg" role="group" aria-label="신호"><button id="c-all" aria-pressed="true">모두</button><button id="c-clean" aria-pressed="false">신호 없는 종목만</button></div></div>
-</div>
-<div class="tbl"><table class="stack rank">
-<thead><tr><th class="l">순위</th><th class="l">종목</th><th>시가총액(억)</th><th>영업이익(억)</th><th>3년 영업이익</th><th>POR</th><th>PBR</th><th>영업ROE</th><th>점수</th><th class="l">점검할 신호</th></tr></thead>
-<tbody id="rows">
-{"".join(rows)}
-</tbody></table></div>
-<p class="ok" id="cnt" role="status"></p>
+<p class="top5"><span>숫자가 적힌 점</span>{"".join(f'<a href="stocks/{x["code"]}.html"><b class="num">{x["rank"]}</b>{E(x["name"])}</a>' for x in S[:5])}</p>
+<p class="ok">위 순위표에서 시장·신호 필터를 바꾸면 점도 함께 걸러집니다. 표의 종목에 손가락이나 마우스를 올리면 해당 점이 표시됩니다.</p>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -396,6 +410,7 @@ for(const x of ['ALL','KOSPI','KOSDAQ'])document.getElementById('m-'+x).onclick=
 for(const x of ['score','por','pbr','roe'])document.getElementById('s-'+x).onclick=()=>{{s=x;go()}};
 for(const x of ['all','clean'])document.getElementById('c-'+x).onclick=()=>{{c=x;go()}};
 go();
+if(innerWidth>640)document.getElementById('flt').open=true;
 const sc=document.getElementById('sc'),tip=document.getElementById('tip'),wrap=sc.parentNode;
 let cur=null;
 function show(p){{
@@ -497,6 +512,8 @@ def stock(i, s):
 <div><b class="num">{f1(s["roe"])}%</b><span>영업ROE</span></div>
 <div><b class="num">{f1(s["score"])}</b><span>종합점수 · {len(S)}곳 중 {s["rank"]}위</span></div>
 </div>
+{place_line(s)}
+<div class="ctl golive"><a class="btn" href="../review.html?v={BUILD}#{s["code"]}">지금 시세와 자세한 리뷰 보기</a></div>
 </div></section>
 
 <section class="band"><div class="wrap two">
@@ -524,15 +541,6 @@ def stock(i, s):
 </div>
 </div></section>
 
-<section class="band"><div class="wrap">
-<p class="fd-note ins-live" id="ins" data-api="{API_BASE}" data-code="{s["code"]}">여기부터 다섯 묶음은 열 때마다 서버에서 새로 계산합니다. 무료 서버라 처음엔 1분쯤 걸릴 수 있어요.</p>
-<div data-ins="position"></div>
-</div></section>
-<section class="band alt"><div class="wrap" data-ins="peers"></div></section>
-<section class="band"><div class="wrap" data-ins="trend"></div></section>
-<section class="band alt"><div class="wrap" data-ins="anomaly"></div></section>
-<section class="band"><div class="wrap" data-ins="pstats"></div></section>
-
 <section class="band alt"><div class="wrap">
 <h2>3년 재무 요약</h2>
 <p class="lead">단위 억 원. 금융감독원 DART 사업보고서 {s["fs3"]}재무제표 기준입니다.</p>
@@ -540,14 +548,13 @@ def stock(i, s):
 <thead><tr><th class="l">항목</th>{ths}</tr></thead>
 <tbody>{tbl}</tbody></table></div>
 <div class="ctl" style="margin-top:24px">
-<a class="btn" href="https://finance.naver.com/item/main.naver?code={s["code"]}" rel="noopener">네이버 금융에서 보기</a>
-<a class="btn ghost" href="https://dart.fss.or.kr/dsab007/main.do" rel="noopener">DART 공시 검색</a>
+<a class="btn" href="../review.html?v={BUILD}#{s["code"]}">지금 시세와 자세한 리뷰 보기</a>
+<a class="btn ghost" href="https://finance.naver.com/item/main.naver?code={s["code"]}" rel="noopener">네이버 금융</a>
 </div>
 </div></section>
 
 <section class="band"><div class="wrap"><nav aria-label="이전·다음 종목">{pg}</nav></div></section>
 </main>
-<script src="../assets/insight.js?v={BUILD}" defer></script>
 '''
     h += foot(1)
     open(f"{OUT}/stocks/{s['code']}.html", "w", encoding="utf-8").write(h)
@@ -703,14 +710,14 @@ def industry_select():
     return f'<label class="sel"><span>업종</span><select name="ind">{opts}</select></label>'
 
 def finder():
-    desc = "업종·시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다."
+    desc = "업종·시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾아 줍니다."
     h = head("조건 검색", desc, "finder.html")
     h += nav("finder")
-    h += f'''<main id="fd" data-api="{API_BASE}"><span id="main"></span>
+    h += f'''<main id="fd" data-api="{API_BASE}" data-review="review.html?v={BUILD}"><span id="main"></span>
 <section class="hero fd-hero" id="v-search"><div class="wrap">
 {stamp([("범위", "코스피·코스닥 전 종목"), ("시세", "실시간"), ("재무", "최근 1년 실적")])}
 <h1>조건 검색</h1>
-<p class="lead">조건을 고르고 찾기를 누르면 맞는 종목이 아래에 나옵니다. 종목을 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
+<p class="lead">조건을 고르고 찾기를 누르면 맞는 종목이 아래에 나옵니다. 종목을 누르면 종목 리뷰가 열려요.</p>
 <form class="fd-form" id="f" autocomplete="off">
 <fieldset><legend>시장</legend>
 <div class="seg dark" role="group"><button type="button" data-k="market" data-v="ALL" aria-pressed="true">전체</button><button type="button" data-k="market" data-v="KOSPI" aria-pressed="false">코스피</button><button type="button" data-k="market" data-v="KOSDAQ" aria-pressed="false">코스닥</button></div>
@@ -753,9 +760,7 @@ def finder():
 <div id="res"></div>
 </div></section>
 
-<div id="v-detail" hidden></div>
 </main>
-<script src="assets/insight.js?v={BUILD}" defer></script>
 <script src="assets/finder.js?v={BUILD}" defer></script>
 '''
     h += foot()
@@ -766,11 +771,11 @@ def review():
     desc = "회사 이름이나 종목코드를 넣으면 주가·PER·PBR·POR, 6년 재무 추세, 전환사채·유상증자와 희석, 대주주 지분, 상장 위험·회계 이상 신호, 최근 주요 공시를 한 화면에 정리해 보여줍니다. 코스피·코스닥 상장사 전체."
     h = head("종목 리뷰", desc, "review.html")
     h += nav("review")
-    h += f'''<main id="rv" data-api="{API_BASE}" data-finder="finder.html?v={BUILD}"><span id="main"></span>
+    h += f'''<main id="rv" data-api="{API_BASE}"><span id="main"></span>
 <section class="hero fd-hero rv-hero"><div class="wrap">
 {stamp([("범위", "코스피·코스닥 상장사 전체"), ("자료", "DART·네이버 금융")])}
 <h1>종목 리뷰</h1>
-<p class="lead">회사 이름(일부만 넣어도 돼요)이나 종목코드 6자리를 넣고 리뷰 보기를 누르세요. 재무 추세, 전환사채·희석, 대주주, 위험 신호, 주요 공시를 한 화면에 정리해 드려요.</p>
+<p class="lead">회사 이름(일부만 넣어도 돼요)이나 종목코드 6자리를 넣고 리뷰 보기를 누르세요. 주가, 실적, 전환사채·희석, 대주주, 위험 신호, 주요 공시, 동종 회사 비교를 한 화면에 정리해 드려요.</p>
 <form class="fd-form rv-form" id="rf" autocomplete="off" role="search">
 <label class="rv-q"><span>회사</span><input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="이름 또는 종목코드 (예: 삼성전자, 005930)" aria-label="회사 이름 또는 종목코드"></label>
 <button class="btn big-btn" type="submit">리뷰 보기</button>
@@ -779,6 +784,8 @@ def review():
 </div></section>
 <div id="out" hidden></div>
 </main>
+<script src="assets/insight.js?v={BUILD}" defer></script>
+<script src="assets/detail.js?v={BUILD}" defer></script>
 <script src="assets/review.js?v={BUILD}" defer></script>
 '''
     h += foot()
@@ -879,7 +886,7 @@ def gone(code, name):
 <div class="tags"><span class="tag num">{E(code)}</span><span class="tag">지금은 순위 밖</span></div>
 <p class="lead">이 종목은 예전에 순위에 올랐지만 {ASOF} 기준으로는 시가총액 {MAXCAP}억 원 미만 저평가 30위 안에 없습니다. 아래에서 지금 순위나 이 종목의 최신 지표를 볼 수 있습니다.</p>
 <div class="ctl" style="margin-top:24px">
-<a class="btn" href="../finder.html?v={BUILD}#{E(code)}">이 종목 지금 지표 보기</a>
+<a class="btn" href="../review.html?v={BUILD}#{E(code)}">지금 시세와 자세한 리뷰 보기</a>
 <a class="btn ghost" href="../index.html">지금 순위 30곳 보기</a>
 <a class="btn ghost" href="https://finance.naver.com/item/main.naver?code={E(code)}" rel="noopener">네이버 금융에서 보기</a>
 </div>
@@ -925,6 +932,7 @@ json.dump({"name": SITE, "short_name": "저평가 주식찾기", "lang": "ko", "
           open(f"{OUT}/manifest.webmanifest", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 shutil.copy(os.path.join(HERE, "finder.js"), f"{OUT}/assets/finder.js")
 shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
+shutil.copy(os.path.join(HERE, "detail.js"), f"{OUT}/assets/detail.js")
 shutil.copy(os.path.join(HERE, "review.js"), f"{OUT}/assets/review.js")
 shutil.copy(os.path.join(HERE, "member.js"), f"{OUT}/assets/member.js")
 shutil.copy(os.path.join(HERE, "sw.js"), f"{OUT}/sw.js")  # 알림 받기. 사이트 맨 위에 있어야 모든 화면에서 통한다
