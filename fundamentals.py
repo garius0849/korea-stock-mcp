@@ -13,6 +13,7 @@
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -220,15 +221,22 @@ def get(url, params=None, timeout=60):
 
 
 def dart(path, **params):
-    """DART JSON. 자료가 없으면 None. 세 번 안 되면 멈춘다(빠진 채로 저장하지 않으려고)."""
+    """DART JSON. 자료가 없으면 None. 여러 번 안 되면 멈춘다(빠진 채로 저장하지 않으려고)."""
     params["crtfc_key"] = os.environ["DART_API_KEY"].strip()
     why = ""
-    for attempt in range(4):
+    for attempt in range(5):
+        if attempt:
+            time.sleep((5, 15, 30, 60)[attempt - 1])  # DART가 잠깐 막거나 점검 화면을 줄 때가 있다
         try:
-            d = json.loads(get(f"{DART}/{path}", params))
+            raw = get(f"{DART}/{path}", params, 40)
         except Exception as ex:
             why = type(ex).__name__  # 주소에 인증키가 들어 있어 예외 문장은 남기지 않는다
-            time.sleep(2 * (attempt + 1))
+            continue
+        try:
+            d = json.loads(raw)
+        except ValueError:
+            why = "JSON이 아닌 응답: " + " ".join(re.sub(r"<[^>]+>", " ", raw.decode("utf-8", "replace")).split())[:80]
+            print("  다시 시도", path, params.get("bsns_year", ""), why, flush=True)
             continue
         st = d.get("status")
         if st == "000":
@@ -238,7 +246,6 @@ def dart(path, **params):
         why = f"{st} {d.get('message')}"
         if st in ("010", "011", "012", "020", "901"):
             break
-        time.sleep(2 * (attempt + 1))
     raise RuntimeError(f"DART {path} 조회 실패: {why}")
 
 
@@ -285,7 +292,7 @@ def collect():
         t, out = time.time(), {}
         chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
         call = lambda ch: dart("fnlttMultiAcnt.json", corp_code=",".join(ch), bsns_year=str(y), reprt_code=REPORT[q])
-        with ThreadPoolExecutor(max_workers=8) as ex:
+        with ThreadPoolExecutor(max_workers=5) as ex:
             for d in ex.map(call, chunks):
                 out.update(parse((d or {}).get("list", []), q))
         print(f"{y}년 {QNAME.get(q, '사업보고서')}: {len(ids)}곳 중 {len(out)}곳, {time.time() - t:.0f}초", flush=True)

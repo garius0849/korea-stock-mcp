@@ -118,14 +118,15 @@ def warn_kind(title):
 
 
 def pages(start, **kind):
-    """DART 공시 목록을 끝까지."""
-    page, last = 1, 1
-    while page <= last:
+    """DART 공시 목록을 끝까지. 첫 장에서 쪽수를 알고 나머지는 한꺼번에 읽는다."""
+    def one(page):
         d = fu.dart("list.json", bgn_de=start.strftime("%Y%m%d"), end_de=today().strftime("%Y%m%d"), page_no=page, page_count=100, **kind)
-        if not d:
-            return
-        yield from d["list"]
-        last, page = int(d.get("total_page", 1)), page + 1
+        return (d or {}).get("list", []), int((d or {}).get("total_page", 0))
+    rows, last = one(1)
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        for more, _ in ex.map(one, range(2, last + 1)):
+            rows += more
+    return rows
 
 
 def warn_list(old, admin):
