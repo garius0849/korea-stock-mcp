@@ -310,7 +310,7 @@
       }));
       W.cb.concat(W.bw).filter(why).forEach(function (o) { f.para(o.no + '회차 ' + (o.kind === 'cb' ? '전환사채' : '신주인수권') + ': ' + stiff(o.why), { c: MUT }); });
       if (W.cbError || W.bwError) f.note(tidy(W.cbError || W.bwError));
-      if (B.length || S.length) f.note('넣은 값: 주가 ' + won(as.price) + ', 최근 1년 변동성 ' + fmt(as.vol, 1) + '%, 무위험 금리 ' + fmt(as.rf, 2) + '%(국고채 3년, ' + KV.RATE.rfDay + ')' + (B.length ? ', 채권 할인율 ' + fmt(as.credit, 2) + '%(회사채 BBB- 3년, ' + KV.RATE.creditDay + ')' : '') + '. 값을 바꾸면 결과도 달라집니다.' + (hal ? ' 최근 1년에 거래가 없던 날이 ' + hal + '일 있어 실제와 더 다를 수 있습니다.' : ''));
+      if (B.length || S.length) f.note('넣은 값: 주가 ' + won(as.price) + (KV.when(s.traded_at, s.open) ? '(' + KV.when(s.traded_at, s.open, '-') + ')' : '') + ', 최근 1년 변동성 ' + fmt(as.vol, 1) + '%, 무위험 금리 ' + fmt(as.rf, 2) + '%(국고채 3년, ' + KV.RATE.rfDay + ')' + (B.length ? ', 채권 할인율 ' + fmt(as.credit, 2) + '%(회사채 BBB- 3년, ' + KV.RATE.creditDay + ')' : '') + '. 값을 바꾸면 결과도 달라집니다.' + (hal ? ' 최근 1년에 거래가 없던 날이 ' + hal + '일 있어 실제와 더 다를 수 있습니다.' : ''));
       f.note('모형으로 계산한 참고용 값입니다. 적정 가격이 아니며 사고팔라는 뜻도 아닙니다. ' + (W.bwOld ? '신주인수권은 서버 업데이트 뒤에 나옵니다.' : W.bw.length ? stiff(KV.SCOPE) : ''));
       if (B.length || S.length) f.sub('이 값에 들어 있지 않은 것', KV.LIMITS.length * 14);
       if (B.length || S.length) KV.LIMITS.forEach(function (x) { f.para(x[0] + ': ' + stiff(x[1]), { z: 8.5, x: 10, dot: EM, gap: 0 }); });
@@ -406,6 +406,10 @@
     })).then(function () {
       if (my !== turn) return;
       if (!D.summary && !D.profile && !D.price) throw E.summary || new Error('자료를 받지 못했습니다.');
+      // 자료를 모으는 데 1분쯤 걸리기도 하니, 만들기 직전에 지금 주가를 다시 받는다. 못 받으면 앞서 받은 시세를 쓴다
+      return D.summary && K.api ? K.api('/api/stock/' + code + '/quote').then(function (q) { D.summary = Object.assign({}, D.summary, q); }, function () {}) : null;
+    }).then(function () {
+      if (my !== turn) return;
       return font.then(function (f) { return build(f, code, D, E); }).then(function (r) { if (my === turn) show(code, r, D, E); });
     }).catch(function (e) {
       if (my !== turn) return;
