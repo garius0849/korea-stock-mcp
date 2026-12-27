@@ -203,6 +203,7 @@
     out.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
 
     load('summary', '#rv-h', renderHead, true);
+    if (D.price) load('price', '#px', D.price);
     load('profile', '#c-profile .rv-b', function (box, d) {
       var lc = num((d.listing || {})['시가총액(억 원)']); facts.capAlt = lc > 0 ? lc : null; showCap();
       renderProfile(box, d); renderListing($('#r-listing'), d);
@@ -217,7 +218,6 @@
     load('capital', '#c-capital .rv-b', function (box, d) { renderCapital(box, d); more(box, 'capital', d); });
     load('anomaly', '#r-anom', function (box, d) { renderAnom(box, d); more(box, 'anomaly', d); });
     load('pstats', '#r-px', function (box, d) { renderPx(box, d); more(box, 'pstats', d); });
-    if (D.price) near('#px', function () { load('price', '#px', D.price); });
     if (D.fin) near('#fin', function () { load('fin', '#fin', D.fin); });
     if (window.KSInsight) window.KSInsight.mount(out, code, API); // 시장 안 위치, 동종 비교(insight.js)
   }
