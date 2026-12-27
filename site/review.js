@@ -6,7 +6,6 @@
   var root = document.getElementById('rv');
   if (!root) return;
   var API = (window.REVIEW_API || root.dataset.api || '').replace(/\/$/, '');
-  var FINDER = root.dataset.finder || 'finder.html';
   var $ = function (s, e) { return (e || document).querySelector(s); };
   var $$ = function (s, e) { return Array.prototype.slice.call((e || document).querySelectorAll(s)); };
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -153,6 +152,31 @@
     ['risk', '상장 위험과 이상 신호', '상장 유지 기준, 관리종목 지정 위험, 회계 점검, 1년 주가'],
     ['disc', '최근 주요 공시', '최근 120일 공시 중 자본·지배구조·위험 관련']
   ];
+  // 카드에서 [그래프로 보기]를 누르면 같은 자료를 그래프로 펼친다. 이미 받은 자료를 쓰므로 서버에 다시 묻지 않는다
+  var I = window.KSInsight ? window.KSInsight.render : {}, D = window.KSDetail || {};
+  var MORE = {
+    trend: I.trend, anomaly: I.anomaly, pstats: I.pstats,
+    capital: D.capital && function (b, d) { D.capital(b, d, facts.price); }, holders: D.holders
+  };
+  function more(box, kind, d) {
+    var fn = MORE[kind];
+    if (!fn || $('.fd-none:only-child', box)) return;
+    var b = document.createElement('button'), x = document.createElement('div');
+    b.type = 'button'; b.className = 'btn ghost rv-x'; b.textContent = '그래프로 보기'; b.setAttribute('aria-expanded', 'false');
+    x.className = 'rv-xb'; x.hidden = true;
+    b.onclick = function () {
+      x.hidden = !x.hidden; b.textContent = x.hidden ? '그래프로 보기' : '그래프 접기'; b.setAttribute('aria-expanded', !x.hidden);
+      if (!x.hidden && !x.innerHTML) try { fn(x, d); } catch (e) { x.innerHTML = '<p class="fd-none">그래프를 그리지 못했습니다: ' + esc(e.message) + '</p>'; }
+    };
+    box.appendChild(b); box.appendChild(x);
+  }
+  // 화면 가까이 왔을 때만 부른다(무료 서버·DART 한도 아끼기)
+  function near(sel, fn) {
+    var box = $(sel);
+    if (!('IntersectionObserver' in window)) return fn();
+    var o = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { o.disconnect(); fn(); } }, { rootMargin: '500px 0px' });
+    o.observe(box);
+  }
 
   function show(code) {
     if (cur === code && out.innerHTML) { out.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); return; }
@@ -167,8 +191,12 @@
           (c[0] === 'risk' ? '<div id="r-listing">' + skel(1) + '</div><div id="r-anom">' + skel(1) + '</div><div id="r-px">' + skel(1) + '</div>' : skel(3)) + '</div></article>';
       }).join('') +
       '</div>' +
-      '<div class="ctl rv-more"><a class="btn" href="' + FINDER + '#' + esc(code) + '">그래프로 자세히 보기</a>' +
-      '<a class="btn ghost" href="https://finance.naver.com/item/main.naver?code=' + esc(code) + '" rel="noopener">네이버 금융</a>' +
+      '</div></section>' +
+      '<section class="band"><div class="wrap"><div class="fd-ch"><h2>주가</h2><div class="seg sm" id="per"></div></div><div id="px">' + skel(3) + '</div></div></section>' +
+      '<section class="band"><div class="wrap"><h2>최근 5년 실적과 현금</h2><p class="lead" id="finb">DART 사업보고서 기준, 단위 억 원</p><div id="fin">' + skel(4) + '</div></div></section>' +
+      '<section class="band"><div class="wrap" data-ins="position"></div></section>' +
+      '<section class="band"><div class="wrap" data-ins="peers"></div></section>' +
+      '<section class="band"><div class="wrap"><div class="ctl rv-more"><a class="btn ghost" href="https://finance.naver.com/item/main.naver?code=' + esc(code) + '" rel="noopener">네이버 금융</a>' +
       '<a class="btn ghost" href="https://dart.fss.or.kr/dsab007/main.do" rel="noopener">DART 공시 검색</a></div>' +
       '<p class="note">DART·네이버 금융 자료를 자동으로 읽어 정리한 화면입니다. 숫자는 원자료 그대로이며 틀린 값이 있을 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다.</p>' +
       '</div></section>';
@@ -182,13 +210,16 @@
       var m = notDeployed(e) ? '서버 업데이트 뒤에 보여요.' : e.message;
       $('#r-listing').innerHTML = '<p class="fd-none">상장 유지 기준·관리종목 위험: ' + esc(m) + '</p>';
     });
-    load('trend', '#c-trend .rv-b', renderTrend);
-    load('holders', '#c-holders .rv-b', function (box, d) { renderHolders(box, d.holders || {}); renderDisc($('#c-disc .rv-b'), d.disclosures); }, false, function (e) {
+    load('trend', '#c-trend .rv-b', function (box, d) { renderTrend(box, d); more(box, 'trend', d); });
+    load('holders', '#c-holders .rv-b', function (box, d) { renderHolders(box, d.holders || {}); more(box, 'holders', d); renderDisc($('#c-disc .rv-b'), d.disclosures); }, false, function (e) {
       $('#c-disc .rv-b').innerHTML = '<p class="fd-none">' + esc(e.message) + '</p>';
     });
-    load('capital', '#c-capital .rv-b', renderCapital);
-    load('anomaly', '#r-anom', renderAnom);
-    load('pstats', '#r-px', renderPx);
+    load('capital', '#c-capital .rv-b', function (box, d) { renderCapital(box, d); more(box, 'capital', d); });
+    load('anomaly', '#r-anom', function (box, d) { renderAnom(box, d); more(box, 'anomaly', d); });
+    load('pstats', '#r-px', function (box, d) { renderPx(box, d); more(box, 'pstats', d); });
+    if (D.price) near('#px', function () { load('price', '#px', D.price); });
+    if (D.fin) near('#fin', function () { load('fin', '#fin', D.fin); });
+    if (window.KSInsight) window.KSInsight.mount(out, code, API); // 시장 안 위치, 동종 비교(insight.js)
   }
 
   function load(kind, sel, fn, slow, onFail) {
@@ -224,7 +255,7 @@
     document.title = d.name + ' 종목 리뷰 | 저평가 주식찾기';
     var cap = num(d.cap), op = num(d.op), ni = num(d.ni), eq = num(d.eq), up = num(d.chg);
     if (!(cap > 0)) cap = null; // 0이나 빈 값은 '없음'으로
-    facts.name = d.name; facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
+    facts.name = d.name; facts.price = num(d.price); facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
     var ratio = function (base, bad) { return cap == null || base == null ? { v: null, t: '–' } : base > 0 ? { v: cap / base } : { v: null, t: bad }; };
     var per = ratio(ni, '적자'), pbr = ratio(eq, '자본잠식'), por = ratio(op, '영업적자');
     var roe = op != null && eq > 0 ? op / eq * 100 : null;

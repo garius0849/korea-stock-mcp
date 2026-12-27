@@ -1,6 +1,6 @@
 // 종목 상세 '깊이 보기': 시장 안 위치 · 동종 비교 · 6년 재무 추세 · 회계 이상 신호 · 1년 주가 통계
 // web_api.py의 /api/stock/{code}/position|peers|trend|anomaly|pstats 를 화면에 들어올 때 하나씩 부른다.
-// 쓰는 곳: 조건 검색 상세(finder.js)와 순위 종목 상세(stocks/*.html). 자리: [data-ins="종류"] 요소.
+// 쓰는 곳: 종목 리뷰(review.js). 자리: [data-ins="종류"] 요소.
 (function () {
   'use strict';
   var NS = 'http://www.w3.org/2000/svg';
@@ -257,7 +257,7 @@
     }).join('') + '</ul><p class="ok">이런 날은 공시와 날짜를 맞춰 보세요.</p>';
     var chk = (d['데이터 점검'] || []).filter(function (x) { return x !== '이상 없음'; });
     if (chk.length) html += '<ul class="list">' + chk.map(function (x) { return '<li class="w">' + esc(x) + '</li>'; }).join('') + '</ul>';
-    html += '<p class="ok">' + esc(d['기간'] || '') + ' · ' + esc(d['참고'] || '') + '</p>';
+    html += '<p class="ok">' + esc(d['기간'] || '') + ' · ' + esc(String(d['참고'] || '').replace(/\(get_\w+\)/g, '')) + '</p>';
     box.innerHTML = html; $$('.rng, .mab', box).forEach(reveal);
   };
 
@@ -268,7 +268,4 @@
       $$('[data-ins]', root).forEach(function (b) { mount(b, b.getAttribute('data-ins'), code, (base || '').replace(/\/$/, '')); });
     }
   };
-  // 순위 종목 상세(정적 페이지): <div id="ins" data-api data-code>
-  var auto = document.getElementById('ins');
-  if (auto && auto.dataset.code) window.KSInsight.mount(document, auto.dataset.code, auto.dataset.api);
 })();
