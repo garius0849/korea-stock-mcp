@@ -407,7 +407,7 @@ async def screen(request):
                 continue
             if "admin" in excl and ("관리종목" in r["flags"] or r["halt"]):
                 continue
-            if "line" in excl and ("관리종목 지정 우려" in r["flags"] or "시총 상장 기준 미달" in r["flags"]):
+            if "line" in excl and {"관리종목 지정 우려", "시총 상장 기준 미달", "주가 1,000원 미만"} & set(r["flags"]):
                 continue
             if "cb" in excl and any(f.startswith("CB 물량") for f in r["flags"]):
                 continue

@@ -173,6 +173,8 @@ def flags(rec, cap=None, market=None, status=None, code=None, price=None):
         out.append("관리종목 지정 우려")
     elif cap and cap_line(market) and cap < cap_line(market):
         out.append("시총 상장 기준 미달")
+    elif price and price < 1000:
+        out.append("주가 1,000원 미만")
     if (rec["lq"].get("op") or 0) < 0:
         out.append("최근 분기 적자")
     if (rec.get("ni") or 0) < 0:

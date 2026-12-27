@@ -164,6 +164,7 @@ class Flags(unittest.TestCase):
     def test_below_line_without_notice(self):
         self.assertEqual(fu.flags(self.r, 299, "KOSPI", self.st, "444440"), ["시총 상장 기준 미달"])
         self.assertEqual(fu.flags(self.r, 300, "KOSPI", self.st, "444440"), [])
+        self.assertEqual(fu.flags(self.r, 300, "KOSPI", self.st, "444440", 999), ["주가 1,000원 미만"])
 
     def test_price_notice_hidden_when_recovered(self):
         self.assertEqual(fu.flags(self.r, 900, "KOSDAQ", self.st, "222220", 1200), [])
