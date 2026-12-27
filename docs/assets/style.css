@@ -688,7 +688,7 @@ html.js .rng:not(.in) em{left:0;opacity:0}.rng.in em{transition:left 1.1s cubic-
 html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .ma-t i.p{transform-origin:left}.ma-t i.n{transform-origin:right}
 .mab.in .ma-t i{transition:transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*90ms)}
-.tl-list.pl li{grid-template-columns:6.2em minmax(0,1fr)}
+.tl-list.nodot li{grid-template-columns:6.2em minmax(0,1fr)}
 .tl-list.days li{grid-template-columns:10px 6.4em minmax(0,1fr)}
 .tl-list.days i.ku{background:var(--up)}.tl-list.days i.kd{background:var(--dn)}
 

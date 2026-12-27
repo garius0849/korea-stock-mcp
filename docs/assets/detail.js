@@ -218,7 +218,7 @@
     Object.keys(ev).forEach(function (k) { if (Array.isArray(ev[k])) ev[k].forEach(function (x) { var dt = String(x.rcept_no || '').slice(0, 8); if (dt.length === 8) items.push({ d: dt, t: k, link: x['링크'] }); }); });
     (ri['건별 이력'] || []).forEach(function (g) { (g['공시 목록'] || []).forEach(function (x) { if (/정정/.test(x['제목'])) items.push({ d: String(x['제출일']), t: '유상증자 정정', link: 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=' + x.rcept_no }); }); });
     items.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
-    html += '<div class="fd-card"><h3>최근 3년 자금조달·자본 변동 공시</h3>' + (items.length ? '<ul class="tl-list pl" id="tll"></ul>' : '<p class="fd-none">최근 3년 동안 해당 공시가 없습니다.</p>') + '</div>';
+    html += '<div class="fd-card"><h3>최근 3년 자금조달·자본 변동 공시</h3>' + (items.length ? '<ul class="tl-list nodot" id="tll"></ul>' : '<p class="fd-none">최근 3년 동안 해당 공시가 없습니다.</p>') + '</div>';
     (ri['건별 이력'] || []).forEach(function (g) {
       var c = g['현재'] || {}, ch = g['변경 이력'] || {};
       html += '<div class="fd-card ri"><h3>유상증자 · 최초 공시 ' + esc(g['최초 공시일']) + '</h3><div class="cb-k"><div><small>방식</small><b>' + esc(c['증자방식'] || '–') + '</b></div><div><small>신주</small><b class="num">' + unit(c['신주수'], '주') + '</b></div><div><small>발행가</small><b class="num">' + unit(c['발행가액'], '원') + '</b></div><div><small>납입일</small><b class="num">' + esc(c['납입일'] || '–') + '</b></div></div>' +
