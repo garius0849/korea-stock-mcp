@@ -3,50 +3,52 @@ from html import escape as E, unescape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-import industry  # 업종 이름 목록(종목 찾기 화면의 업종 고르기)
+import industry  # 업종 이름 목록(조건 검색 화면의 업종 고르기)
 OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
 # 파일 주소 뒤에 ?v=버전을 붙여 아이폰(사파리·홈 화면 아이콘)이 예전 파일을 다시 쓰지 않게 하고, 맨 아래에 보여 준다.
 BUILD = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read()
                              for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "review.js", "member.js"))).hexdigest()[:7]
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
-SITE = "소형주 저평가 레이더"
+SITE = "저평가 주식찾기"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
-API_BASE = "https://korea-stock-web-api.onrender.com"  # 종목 찾기 페이지가 부르는 web_api.py(Render) 주소
+API_BASE = "https://korea-stock-web-api.onrender.com"  # 조건 검색 화면이 부르는 web_api.py(Render) 주소
 
-RAW = json.load(open(os.path.join(HERE, "data", "rank.json"), encoding="utf-8"))
-UNIV_RAW = json.load(open(os.path.join(HERE, "data", "universe.json"), encoding="utf-8"))
+RAW = json.load(open(os.path.join(HERE, "data", "ranking.json"), encoding="utf-8"))  # site/update_rank.py가 만든다
 FIN = json.load(open(os.path.join(HERE, "data", "fin.json"), encoding="utf-8"))
 VER_P = os.path.join(HERE, "data", "verify.json")
 VER = json.load(open(VER_P, encoding="utf-8")) if os.path.exists(VER_P) else {}
-_t = RAW["조회시각"]  # "2026-12-13 04:17"
-_y, _m, _d = (int(x) for x in _t[:10].split("-"))
+DAY = RAW["시세일"]  # 마지막 거래일. 휴장일에 다시 만들어도 이 날짜는 그대로다
+_y, _m, _d = (int(x) for x in DAY.split("-"))
 ASOF = f"{_y}년 {_m}월 {_d}일"
-LASTMOD = _t[:10]
-FISCAL = RAW.get("재무기준", "최근 사업보고서")
-UNIV = UNIV_RAW["결과"]
-RANK = []
-for r in RAW["결과"]:
-    if r["시가총액(억)"] < MAXCAP and len(RANK) < 30:
-        RANK.append([r["종목명"], r["코드"], r["시장"], r["시가총액(억)"], r["영업이익(억)"], r["자본총계(억)"], r["POR"], r["PBR"], r["영업ROE(%)"], r["종합점수"]])
-missing = [f"{r[0]}({r[1]})" for r in RANK if r[1] not in FIN or FIN[r[1]].get("basis") != FISCAL]
+LASTMOD = RAW["갱신시각"][:10]
+FISCAL = RAW["재무기준"]  # 예: 최근 1년(2026년 3분기까지)
+UNIV = RAW["시장비교"]
+missing = [f'{r["종목명"]}({r["코드"]})' for r in RAW["결과"] if r["코드"] not in FIN]
 if missing:
-    print("MISSING_FIN:", ", ".join(missing)); sys.exit(2)
+    print("MISSING_FIN:", ", ".join(missing), "→ python site/update_rank.py fin"); sys.exit(2)
 
 S = []
-for i, r in enumerate(RANK):
-    d = dict(rank=i+1, name=r[0], code=r[1], mkt=r[2], cap=r[3], op=r[4], eq=r[5],
-             por=r[6], pbr=r[7], roe=r[8], score=r[9])
-    fin = FIN[d["code"]]
-    d["y"] = fin["y"]; d["notes"] = fin["n"]; d["fs"] = fin.get("fs", "연결")
-    last, prev = d["y"][-1], d["y"][-2]
-    fl = []
-    if last[3] is not None and last[3] < 0: fl.append("순손실")
-    if last[4] is not None and last[4] < 0: fl.append("영업현금흐름 마이너스")
-    if last[7] is not None and last[7] > 200: fl.append("부채비율 200%+")
-    if last[2] < prev[2]: fl.append("영업이익 감소")
-    d["flags"] = fl
+for r in RAW["결과"]:
+    fin = FIN[r["코드"]]
+    d = dict(rank=r["순위"], name=r["종목명"], code=r["코드"], mkt=r["시장"], cap=r["시가총액(억)"], op=r["영업이익(억)"], eq=r["자본총계(억)"],
+             por=r["POR"], pbr=r["PBR"], roe=r["영업ROE(%)"], score=r["종합점수"], ni=r["순이익(억)"], debt=r["부채총계(억)"],
+             src=r["실적"], warn=r.get("우려공지"), cb=r.get("CB배수"), y=fin["y"], notes=fin["n"], fs=r["실적"]["재무제표"], fs3=fin.get("fs", "연결"))
+    # 신호는 조건 검색과 같은 것(fundamentals.flags)에, 3년 실적에서만 알 수 있는 현금흐름을 더한다
+    d["flags"] = list(r["신호"])
+    if d["y"][-1][4] is not None and d["y"][-1][4] < 0:
+        d["flags"].append("작년 현금흐름 마이너스")
     S.append(d)
+
+QN = {1: ("1분기", "1~3월"), 2: ("상반기", "1~6월"), 3: ("3분기", "1~9월")}
+def calc(s):
+    """최근 1년 영업이익이 나온 과정. 이번 해 분기 보고서가 없으면 빈 글."""
+    e = s["src"]
+    if not e["분기"]:
+        return f'{e["연도"]}년 사업보고서의 영업이익 {f1(s["op"])}억 원을 그대로 썼습니다. 그 뒤에 나온 분기 보고서가 없거나 이어 붙일 수 없는 종목입니다.'
+    m = QN[e["분기"]][1]
+    return (f'{e["연도"]}년 전체 {f1(e["작년"])}억 − {e["연도"]}년 {m} {f1(e["작년누적"])}억 + {e["연도"]+1}년 {m} {f1(e["올해누적"])}억'
+            f' = 최근 1년 {f1(s["op"])}억 원')
 
 def f0(n): return f"{n:,.0f}"
 def f1(n): return f"{n:,.1f}"
@@ -82,7 +84,7 @@ def head(title, desc, path, depth=0):
 <link rel="apple-touch-icon" href="{BASE}apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="저평가레이더">
+<meta name="apple-mobile-web-app-title" content="저평가 주식찾기">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 {ver}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.6' fill='%23fff' stroke='%2300805a' stroke-width='2.4'/%3E%3Ccircle cx='8' cy='8' r='2.7' fill='%2300805a'/%3E%3C/svg%3E">
@@ -99,7 +101,7 @@ def head(title, desc, path, depth=0):
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 '''
 
-MENU = [("index.html", "순위", "home"), ("finder.html", "종목 찾기", "finder"), ("review.html", "종목 리뷰", "review"),
+MENU = [("index.html", "순위", "home"), ("finder.html", "조건 검색", "finder"), ("review.html", "종목 리뷰", "review"),
         ("member.html", "내 종목", "member"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
 
 def nav(cur, depth=0):
@@ -120,7 +122,7 @@ def foot(depth=0):
     pre = "../" * depth
     return f'''<footer class="band"><div class="wrap">
 <b>{SITE}</b>
-<span>시가총액은 네이버 금융 시세({ASOF} 기준), 재무 수치는 금융감독원 DART 사업보고서에서 가져왔습니다.</span>
+<span>시가총액은 네이버 금융 시세({ASOF} 기준), 재무 수치는 금융감독원 DART의 사업보고서와 분기보고서, 관리종목은 한국거래소에서 가져왔습니다.</span>
 <span>단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않습니다.</span>
 <span><a href="{pre}method.html">선정 기준과 용어 설명 보기</a></span>
 <span class="ver">화면 버전 {BUILD}</span>
@@ -277,7 +279,7 @@ def grouped(y):
             ty = (y0 - 6) if v >= 0 else (y0 + h + 14)
             out.append(f'<rect class="{c} gb" style="--i:{i*2+j}" x="{x:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="4"/>'
                        f'<text class="bv" x="{x+bw/2:.1f}" y="{ty:.1f}" text-anchor="middle">{f0(v)}</text>')
-        out.append(f'<text class="ax" x="{cx:.1f}" y="{H-8}" text-anchor="middle">{r[0]}년</text>')
+        out.append(f'<text class="ax" x="{cx:.1f}" y="{H-8}" text-anchor="middle">{r[0] if isinstance(r[0], str) else str(r[0]) + "년"}</text>')
     return f'<svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="연도별 영업이익과 영업현금흐름">' + "".join(out) + "</svg>"
 
 # ---------- 홈 ----------
@@ -287,6 +289,18 @@ def home():
     clean = [s for s in S if not s["flags"]]
     nflag = len(S) - len(clean)
     top = sorted(S, key=lambda s: s["por"])[:8]
+    why = [("최근 분기 적자", "가장 최근 석 달은 영업적자", "1년을 합치면 흑자지만 요즘은 본업에서 손실이 난 종목입니다."),
+           ("영업이익 감소", "작년보다 줄어드는 이익", "올해 누적 영업이익이 작년 같은 기간보다 적은 종목입니다."),
+           ("순손실", "영업이익은 흑자, 최종은 순손실", "이자·평가손실 등으로 최종 이익이 마이너스인 종목입니다."),
+           ("작년 현금흐름 마이너스", "장부상 이익, 현금은 유출", "매출채권·재고가 늘면서 작년에 실제로 들어온 현금은 마이너스입니다."),
+           ("부채비율 200%+", "부채가 자본의 2배 이상", "금리와 업황 변화에 실적이 크게 흔들릴 수 있습니다."),
+           (("관리종목 지정 우려", "시총 상장 기준 미달"), "상장 유지 기준에 걸릴 수 있는 종목", "거래소가 관리종목 지정 우려를 알렸거나, 시가총액이 지금 상장 유지 기준보다 작습니다."),
+           ("CB 물량", "전환사채로 늘어날 주식", "아직 주식으로 바뀌지 않은 전환사채가 모두 바뀌면 주식 수가 10% 넘게 늘어납니다.")]
+    cards = []
+    for key, t, p in why:
+        hit = [any(x.startswith(key) for x in s["flags"]) for s in S]
+        if any(hit):
+            cards.append(f'<div class="card"><p class="big num">{sum(hit)}곳</p>{waffle(hit)}<h3>{t}</h3><p>{p}</p></div>')
     rows = []
     for s in S:
         fl = "".join(f'<span class="flag">{E(x)}</span>' for x in s["flags"]) or '<span class="ok">특이 신호 없음</span>'
@@ -302,15 +316,16 @@ def home():
             f'<td class="num c-roe" data-l="영업ROE">{f1(s["roe"])}%</td>'
             f'<td class="num c-score" data-l="종합점수"><span class="meter"><i style="width:{s["score"]:.0f}%"></i></span>{f1(s["score"])}</td>'
             f'<td class="l fl" data-l="점검할 신호">{fl}</td></tr>')
-    desc = f"소형주 레이더 — 코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
+    desc = f"저평가 주식찾기 — 코스피·코스닥 시가총액 500억 원 미만 종목 가운데 영업이익 대비 가장 싸게 거래되는 {len(S)}개 종목 순위. 최근 1년 실적으로 계산한 POR, PBR, 영업ROE와 3년 실적, 점검할 신호를 함께 보여줍니다."
     h = head(SITE, desc, "")
     h += nav("home")
     h += f'''<main id="main">
 <section class="hero"><div class="wrap grid">
 <div>
-{stamp([("기준일", f"{_y}. {_m}. {_d}."), ("실적", E(FISCAL))])}
+<p class="stale" data-day="{DAY}" hidden></p>
+{stamp([("시세", f"{_y}. {_m}. {_d}. 종가"), ("실적", E(FISCAL))])}
 <h1>영업이익 {math.ceil(max(x["por"] for x in S))}년치도 안&nbsp;되는 값에 거래되는 시총 500억 미만 {len(S)}곳</h1>
-<p class="lead">시가총액 500억 원 미만인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤습니다.</p>
+<p class="lead">시가총액 500억 원 미만인 코스피·코스닥 종목을 영업이익 기준으로 줄 세웠습니다. 일회성 이익에 흔들리지 않도록 순이익이 아니라 본업에서 번 영업이익만 봤고, 올해 분기 실적까지 넣은 <a href="method.html#ttm">최근 1년 숫자</a>로 계산합니다.</p>
 <div class="figs">
 <div><b class="num">{f2(med_por)}배</b><span>POR 중앙값(시가총액 ÷ 영업이익)</span></div>
 <div><b class="num">{f2(avg("pbr"))}배</b><span>평균 PBR, 장부가치의 {avg("pbr")*100:.0f}% 값</span></div>
@@ -339,7 +354,7 @@ def home():
 
 <section class="band alt" id="ranking"><div class="wrap">
 <h2>전체 순위</h2>
-<p class="lead">종목 이름을 누르면 3년 실적과 점검할 신호를 볼 수 있어요. "점검할 신호"는 최근 사업연도 기준 순손실, 영업현금흐름 마이너스, 부채비율 200% 초과, 영업이익 감소 여부입니다.</p>
+<p class="lead">종목 이름을 누르면 3년 실적과 점검할 신호를 볼 수 있어요. "점검할 신호"는 최근 분기 적자, 순손실, 영업이익 감소, 부채비율, 현금흐름, 상장 유지 기준, 전환사채(CB) 물량을 본 것이고 <a href="method.html#flags">기준은 여기</a>에 있습니다. 관리종목과 거래정지 종목은 순위에서 뺍니다.</p>
 <div class="ctl">
 <div class="grp"><span class="lbl" aria-hidden="true">시장</span><div class="seg" role="group" aria-label="시장"><button id="m-ALL" aria-pressed="true">전체</button><button id="m-KOSPI" aria-pressed="false">코스피</button><button id="m-KOSDAQ" aria-pressed="false">코스닥</button></div></div>
 <div class="grp"><span class="lbl" aria-hidden="true">정렬</span><div class="seg" role="group" aria-label="정렬"><button id="s-score" aria-pressed="true">종합점수</button><button id="s-por" aria-pressed="false">POR 낮은순</button><button id="s-pbr" aria-pressed="false">PBR 낮은순</button><button id="s-roe" aria-pressed="false">영업ROE 높은순</button></div></div>
@@ -357,10 +372,8 @@ def home():
 <h2>숫자만 보고 사면 안 되는 이유</h2>
 <p class="lead">싸 보이는 데는 대개 이유가 있습니다. 순위표 위쪽에도 아래 같은 경우가 섞여 있어요. 칸 하나가 한 종목이며, 왼쪽 위부터 순위 순서입니다.</p>
 <div class="cards">
-<div class="card"><p class="big num">{sum(1 for s in S if "순손실" in s["flags"])}곳</p>{waffle(["순손실" in s["flags"] for s in S])}<h3>영업이익은 흑자, 최종은 순손실</h3><p>이자·평가손실 등으로 주주 몫 이익이 마이너스인 종목입니다.</p></div>
-<div class="card"><p class="big num">{sum(1 for s in S if "영업현금흐름 마이너스" in s["flags"])}곳</p>{waffle(["영업현금흐름 마이너스" in s["flags"] for s in S])}<h3>장부상 이익, 현금은 유출</h3><p>매출채권·재고가 늘면서 실제로 들어온 현금은 마이너스입니다.</p></div>
-<div class="card"><p class="big num">{sum(1 for s in S if "부채비율 200%+" in s["flags"])}곳</p>{waffle(["부채비율 200%+" in s["flags"] for s in S])}<h3>부채가 자본의 2배 이상</h3><p>금리와 업황 변화에 실적이 크게 흔들릴 수 있습니다.</p></div>
-<div class="card ok-card"><p class="big num">{len(clean)}곳</p>{waffle([not s["flags"] for s in S])}<h3>네 가지 신호가 모두 없는 종목</h3><p>순위표에서 "신호 없는 종목만"을 누르면 따로 볼 수 있어요.</p></div>
+{"".join(cards)}
+<div class="card ok-card"><p class="big num">{len(clean)}곳</p>{waffle([not s["flags"] for s in S])}<h3>신호가 하나도 없는 종목</h3><p>순위표에서 "신호 없는 종목만"을 누르면 따로 볼 수 있어요.</p></div>
 </div>
 </div></section>
 </main>
@@ -415,10 +428,31 @@ R.forEach(r=>{{const p=sc.querySelector('.pt[data-code="'+r.dataset.code+'"]');i
     open(f"{OUT}/index.html", "w", encoding="utf-8").write(h)
 
 # ---------- 종목 상세 ----------
+def flag_lines(s):
+    """신호를 숫자와 함께 한 문장으로."""
+    e, out = s["src"], []
+    for x in s["flags"]:
+        if x == "최근 분기 적자":
+            x = f'가장 최근 석 달은 영업적자 {f1(abs(e["석달"]))}억 원'
+        elif x == "영업이익 감소" and e["분기"]:
+            x = f'올해 {QN[e["분기"]][1]} 영업이익 {f1(e["올해누적"])}억 원으로 작년 같은 기간 {f1(e["작년누적"])}억 원보다 적음'
+        elif x == "순손실":
+            x = f'최근 1년 순손실 {f1(abs(s["ni"]))}억 원'
+        elif x == "부채비율 200%+":
+            x = f'부채비율 {f0(s["debt"] / s["eq"] * 100)}%'
+        elif x == "관리종목 지정 우려" and s["warn"]:
+            x = f'{int(s["warn"]["d"][5:7])}월 {int(s["warn"]["d"][8:])}일 거래소가 관리종목 지정 우려를 알림'
+        elif x == "시총 상장 기준 미달":
+            x = f'시가총액 {f0(s["cap"])}억 원으로 {mk(s["mkt"])} 상장 유지 기준보다 작음. 이 상태가 30거래일 이어지면 관리종목이 될 수 있음'
+        elif x.startswith("CB 물량"):
+            x = f'남은 전환사채가 모두 주식이 되면 주식 수가 {round((s["cb"] - 1) * 100)}% 늘어남'
+        out.append(x)
+    return out
+
 def stock(i, s):
     y = s["y"]; last = y[-1]
     fsn = "별도" if s["fs"] == "별도" else "연결"
-    ni_lbl = "당기순이익" if s["fs"] == "별도" else "지배주주순이익"
+    ni_lbl = "당기순이익" if s["fs3"] == "별도" else "지배주주순이익"
     def cell(v, d=0, pct=False):
         if v is None: return '<td class="num">–</td>'
         t = (f1(v) + "%") if pct else (f0(v) if d == 0 else f1(v))
@@ -434,7 +468,7 @@ def stock(i, s):
     ]
     tbl = "".join(f'<tr><td class="l">{E(k)}</td>{"".join(v)}</tr>' for k, v in trs)
     ths = "".join(f"<th>{r[0]}년</th>" for r in y)
-    notes = "".join(f'<li class="w">{E(x)}</li>' for x in s["flags"])
+    notes = "".join(f'<li class="w">{E(x)}</li>' for x in flag_lines(s))
     notes += "".join(f"<li>{E(x)}</li>" for x in s["notes"])
     if not notes:
         notes = "<li>자동 점검에서 특별히 경고할 만한 신호는 나오지 않았습니다.</li>"
@@ -454,7 +488,7 @@ def stock(i, s):
 <h1>{E(s["name"])}</h1>
 <div class="tags"><span class="tag num">{s["code"]}</span><span class="tag">{mk(s["mkt"])}</span><span class="tag">{fsn}재무제표 기준</span></div>
 <div class="mb-starw" data-star="{s["code"]}"></div>
-<div class="payback"><p>지금 시가총액은 영업이익 <b class="num">{f2(s["por"])}년치</b>입니다.</p>{cells(s["por"])}</div>
+<div class="payback"><p>지금 시가총액은 최근 1년 영업이익의 <b class="num">{f2(s["por"])}년치</b>입니다.</p>{cells(s["por"])}</div>
 <div class="kpis">
 <div><b class="num">{f0(s["cap"])}억</b><span>시가총액</span></div>
 <div><b class="num">{f2(s["por"])}배</b><span>POR</span></div>
@@ -467,9 +501,10 @@ def stock(i, s):
 <section class="band"><div class="wrap two">
 <div>
 <h2>영업이익과 현금, 3년 흐름</h2>
-<p class="lead">단위 억 원. 장부상 영업이익만큼 현금이 실제로 들어왔는지 나란히 봅니다. 순위 계산에는 {FISCAL}의 영업이익 {f0(s["op"])}억 원을 썼습니다.</p>
+<p class="lead">단위 억 원. 장부상 영업이익만큼 현금이 실제로 들어왔는지 나란히 봅니다. 최근 1년의 현금흐름은 아직 더하지 않아 비어 있어요.</p>
 <div class="legend"><span><i class="lg-op"></i>영업이익</span><span><i class="lg-cf"></i>영업현금흐름</span><span><i class="lg-fl"></i>마이너스</span></div>
-{grouped(y)}
+{grouped(y + ([["최근 1년", None, s["op"], None, None]] if s["src"]["분기"] else []))}
+<div class="how"><h3>순위에 쓴 숫자</h3><p>{calc(s)}</p><p>자본총계 {f1(s["eq"])}억 원은 {s["src"]["잔액일"].replace("-", ". ")} 기준, 시가총액은 {ASOF} 종가 기준입니다.</p></div>
 </div>
 <div>
 <h2>점검할 점</h2>
@@ -499,7 +534,7 @@ def stock(i, s):
 
 <section class="band alt"><div class="wrap">
 <h2>3년 재무 요약</h2>
-<p class="lead">단위 억 원. 금융감독원 DART 사업보고서 {fsn}재무제표 기준입니다.</p>
+<p class="lead">단위 억 원. 금융감독원 DART 사업보고서 {s["fs3"]}재무제표 기준입니다.</p>
 <div class="tbl"><table>
 <thead><tr><th class="l">항목</th>{ths}</tr></thead>
 <tbody>{tbl}</tbody></table></div>
@@ -542,9 +577,9 @@ def market():
     h += nav("market")
     h += f'''<main id="main">
 <section class="hero"><div class="wrap">
-{stamp([("기준일", f"{_y}. {_m}. {_d}."), ("대상", f"저평가 점수 상위 {len(U)}곳")])}
+{stamp([("시세", f"{_y}. {_m}. {_d}. 종가"), ("대상", f"저평가 점수 상위 {len(U)}곳")])}
 <h1>저평가 상위 {len(U)}곳 중 {nmicro}곳이 시가총액 500억 미만입니다</h1>
-<p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 {len(U)}개 종목(영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
+<p class="lead">시가총액 제한 없이 뽑은 저평가 점수 상위 {len(U)}개 종목(최근 1년 영업흑자, 영업ROE 5% 이상)을 크기별로 나눴습니다. 영업이익에 비해 싸게 거래되는 종목이 작은 회사에 얼마나 몰려 있는지 보여줍니다.</p>
 <div class="dist" role="img" aria-label="크기별 종목 수 분포">{"".join(f'<span class="d{i}" style="flex:{len(g)} 1 0;--g:{len(g)}"><b class="num">{len(g)}</b></span>' for i, (n, g, _) in enumerate(bands))}</div>
 <div class="kpis">
 {"".join(f'<div><b class="num"><i class="dk d{i}"></i>{len(g)}곳</b><span>{n} · {rng[n]}</span></div>' for i, (n, g, _) in enumerate(bands))}
@@ -579,6 +614,18 @@ def market():
 # ---------- 기준·용어 ----------
 def method():
     desc = "소형주 저평가 순위의 선정 기준, 종합점수 계산 방식, POR·PBR·영업ROE·FCF 등 용어 설명과 데이터 출처."
+    ex = next((s for s in S if s["src"]["분기"]), None)
+    sig = [
+        ("관리종목 지정 우려", "거래소가 최근 90일 안에 지정 우려를 알렸고, 그 사유(시가총액이나 주가 미달)가 아직 풀리지 않은 종목입니다."),
+        ("시총 상장 기준 미달", "공지는 없지만 지금 시가총액이 상장 유지 기준(코스피 300억, 코스닥 200억 원)보다 작습니다."),
+        ("최근 분기 적자", "가장 최근 석 달의 영업이익이 마이너스입니다."),
+        ("순손실", "최근 1년 순이익이 마이너스입니다."),
+        ("영업이익 감소", "올해 누적 영업이익이 작년 같은 기간보다 적습니다. 올해 보고서가 없으면 지난 두 해를 견줍니다."),
+        ("부채비율 200%+", "가장 최근 보고서에서 부채가 자본의 2배를 넘습니다."),
+        ("작년 현금흐름 마이너스", "지난 사업연도에 본업에서 현금이 빠져나갔습니다. 순위 종목에만 표시합니다."),
+        ("CB 물량", "남은 전환사채가 지금 전환가로 모두 주식이 되면 주식 수가 10% 이상 늘어납니다. 시가총액 500억 원 미만 종목만 며칠 간격으로 계산합니다."),
+    ]
+    sg = "".join(f"<dt>{E(a)}</dt><dd>{E(b)}</dd>" for a, b in sig)
     terms = [
         ("POR", "시가총액 ÷ 영업이익. 지금 주가로 회사를 통째로 살 때 영업이익 몇 년치를 치르는지 보여줍니다.", "PER과 비슷하지만 순이익 대신 영업이익을 써서 일회성 이익·손실의 영향을 줄입니다."),
         ("PBR", "시가총액 ÷ 자본총계. 1보다 낮으면 장부상 순자산보다 싸게 거래된다는 뜻입니다.", "자산의 질(재고, 매출채권, 부동산 평가)에 따라 실제 가치는 다를 수 있습니다."),
@@ -604,9 +651,22 @@ def method():
 <div class="cards">
 <div class="card"><p class="big">500억 미만</p><h3>시가총액</h3><p>코스피·코스닥의 아주 작은 회사만 봅니다.</p></div>
 <div class="card"><p class="big">5% 이상</p><h3>영업ROE</h3><p>자본 대비 본업 수익성이 너무 낮은 종목은 뺍니다.</p></div>
+<div class="card"><p class="big">제외</p><h3>관리종목·거래정지</h3><p>한국거래소 관리종목 목록에 있거나 거래가 멈춘 종목은 뺍니다.</p></div>
 <div class="card"><p class="big">제외</p><h3>영업적자·자본잠식</h3><p>ETF, 우선주, 스팩, 이름에 홀딩스·지주가 들어간 회사와 주요 지주회사도 뺍니다.</p></div>
 <div class="card"><p class="big">점수순 30곳</p><h3>정렬</h3><p>POR·PBR이 낮고 영업ROE가 높을수록 위로 올라갑니다.</p></div>
 </div>
+</div></section>
+
+<section class="band alt" id="ttm"><div class="wrap">
+<h2>최근 1년 실적으로 계산하는 법</h2>
+<p class="lead">작년 숫자만 쓰면 올해 이익이 꺾인 회사도 싸 보입니다. 그래서 새 분기 보고서가 나올 때마다 가장 가까운 1년을 다시 더합니다.</p>
+<div class="how"><p>지난해 전체 − 지난해 같은 기간 + 올해 같은 기간 = 최근 1년</p>{f'<p>예) {E(ex["name"])}: {calc(ex)}</p>' if ex else ""}</div>
+<p class="note">자본과 부채는 가장 최근 보고서의 잔액입니다. 분기 보고서의 재무제표 종류(연결·별도)가 사업보고서와 다르면 섞지 않고 사업보고서만 씁니다. 종목마다 쓴 숫자는 종목 화면에 적혀 있습니다.</p>
+</div></section>
+
+<section class="band" id="flags"><div class="wrap">
+<h2>점검할 신호</h2>
+<dl class="terms">{sg}</dl>
 </div></section>
 
 <section class="band alt"><div class="wrap">
@@ -617,10 +677,11 @@ def method():
 <section class="band"><div class="wrap">
 <h2>데이터 출처와 한계</h2>
 <div class="cards">
-<div class="card"><h3>시가총액</h3><p>네이버 금융 시세, {ASOF} 조회.</p></div>
-<div class="card"><h3>재무 수치</h3><p>금융감독원 DART {FISCAL}. 결산월이 다른 회사는 가장 최근 사업보고서를 함께 보여줍니다.</p></div>
+<div class="card"><h3>시가총액</h3><p>네이버 금융 시세, {ASOF} 종가.</p></div>
+<div class="card"><h3>재무 수치</h3><p>금융감독원 DART의 사업보고서와 분기·반기보고서. 지금은 대부분 {FISCAL} 숫자입니다.</p></div>
+<div class="card"><h3>관리종목</h3><p>한국거래소 KIND의 관리종목 목록과 거래소 공시.</p></div>
 <div class="card"><h3>작은 회사의 위험</h3><p>시가총액이 작으면 거래량이 적어 원하는 가격에 사고팔기 어렵고, 주가가 크게 흔들립니다. 시가총액이 상장 유지 기준 근처면 관리종목 지정 위험도 있습니다.</p></div>
-<div class="card"><h3>시차</h3><p>작년 실적 기준이라 올해 실적이 꺾였으면 실제로는 싸지 않을 수 있습니다.</p></div>
+<div class="card"><h3>시차</h3><p>분기 보고서는 석 달이 끝나고 한 달 반쯤 뒤에 나옵니다. 그사이 실적이 바뀌었으면 순위에는 아직 보이지 않습니다.</p></div>
 <div class="card"><h3>지주회사 성격</h3><p>이름으로 거르지 못한 지주회사 성격의 회사가 남아 있을 수 있습니다. 확인된 경우 상세 페이지의 점검할 점에 적었습니다.</p></div>
 </div>
 <p class="note">이 사이트는 단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않으며 유료 회원제나 상담을 운영하지 않습니다.</p>
@@ -631,7 +692,7 @@ def method():
     open(f"{OUT}/method.html", "w", encoding="utf-8").write(h)
 
 
-# ---------- 종목 찾기 ----------
+# ---------- 조건 검색 ----------
 def industry_select():
     opts = '<option value="">전체 업종</option>'
     for sec, names in industry.options():
@@ -641,12 +702,12 @@ def industry_select():
 
 def finder():
     desc = "업종·시가총액·POR·PBR·영업ROE 조건을 넣으면 코스피·코스닥 전 종목에서 맞는 회사를 실시간으로 찾고, 주가·5년 실적·CB·유상증자·대주주 지분을 그래프로 보여줍니다."
-    h = head("조건으로 종목 찾기", desc, "finder.html")
+    h = head("조건 검색", desc, "finder.html")
     h += nav("finder")
     h += f'''<main id="fd" data-api="{API_BASE}"><span id="main"></span>
 <section class="hero fd-hero" id="v-search"><div class="wrap">
-{stamp([("범위", "코스피·코스닥 전 종목"), ("시세", "실시간"), ("재무", "최근 사업보고서")])}
-<h1>조건으로 종목 찾기</h1>
+{stamp([("범위", "코스피·코스닥 전 종목"), ("시세", "실시간"), ("재무", "최근 1년 실적")])}
+<h1>조건 검색</h1>
 <p class="lead">조건을 고르고 찾기를 누르면 맞는 종목이 아래에 나옵니다. 종목을 누르면 주가, 5년 실적, 전환사채·유상증자, 대주주 지분을 그래프로 볼 수 있어요.</p>
 <form class="fd-form" id="f" autocomplete="off">
 <fieldset><legend>시장</legend>
@@ -667,9 +728,13 @@ def finder():
 </fieldset>
 <fieldset><legend>빼고 보기</legend>
 <div class="checks">
+<label><input type="checkbox" name="ex" value="admin" checked><span>관리종목·거래정지</span></label>
+<label><input type="checkbox" name="ex" value="line"><span>상장 유지 기준 우려</span></label>
+<label><input type="checkbox" name="ex" value="qloss"><span>최근 분기 적자</span></label>
 <label><input type="checkbox" name="ex" value="loss"><span>순손실</span></label>
 <label><input type="checkbox" name="ex" value="debt"><span>부채비율 200% 초과</span></label>
 <label><input type="checkbox" name="ex" value="opdown"><span>영업이익 감소</span></label>
+<label><input type="checkbox" name="ex" value="cb"><span>CB 물량 10% 이상</span></label>
 <label><input type="checkbox" name="holding" checked><span>지주회사</span></label>
 </div>
 </fieldset>
@@ -677,7 +742,7 @@ def finder():
 <label class="sel"><span>정렬</span><select name="sort"><option value="score">종합점수 높은순</option><option value="por">POR 낮은순</option><option value="pbr">PBR 낮은순</option><option value="roe">영업ROE 높은순</option><option value="cap">시가총액 작은순</option><option value="cap_desc">시가총액 큰순</option></select></label>
 <button class="btn big-btn" type="submit" id="go">찾기</button>
 </div>
-<p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다.</p>
+<p class="fd-note">영업적자·자본잠식·우선주·스팩·ETF는 늘 빠집니다. 신호의 뜻은 <a href="method.html#flags">선정 기준</a>에 있어요.</p>
 </form>
 </div></section>
 
@@ -752,7 +817,7 @@ def gone_names():
     return names
 
 def gone(code, name):
-    desc = f"{name}({code}) 종목은 {ASOF} 기준 소형주 저평가 순위 30위 안에 없습니다. 지금 순위와 이 종목의 최신 지표는 순위 페이지와 종목 찾기에서 볼 수 있습니다."
+    desc = f"{name}({code}) 종목은 {ASOF} 기준 소형주 저평가 순위 30위 안에 없습니다. 지금 순위와 이 종목의 최신 지표는 순위 화면과 조건 검색에서 볼 수 있습니다."
     h = head(f"{name} 저평가 분석", desc, f"stocks/{code}.html", 1)
     h += nav("home", 1)
     h += f'''<main id="main">
@@ -773,7 +838,7 @@ def gone(code, name):
     open(f"{OUT}/stocks/{code}.html", "w", encoding="utf-8").write(h)
 
 def notfound():
-    h = head("페이지를 찾을 수 없습니다", "찾는 페이지가 없습니다. 소형주 저평가 순위나 종목 찾기로 이동하세요.", "404.html")
+    h = head("페이지를 찾을 수 없습니다", "찾는 페이지가 없습니다. 저평가 순위나 조건 검색으로 이동하세요.", "404.html")
     h = h.replace('href="assets/', f'href="{BASE}assets/').replace('src="assets/', f'src="{BASE}assets/')
     h = re.sub(r'<link rel="canonical"[^>]*>\n|<meta property="og:url"[^>]*>\n', '', h)
     h = h.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1)
@@ -781,10 +846,10 @@ def notfound():
     h += f'''<main id="main">
 <section class="hero"><div class="wrap">
 <h1>페이지를 찾을 수 없습니다</h1>
-<p class="lead">주소가 바뀌었거나 없어진 페이지입니다. 지금 순위나 종목 찾기에서 다시 찾아보세요.</p>
+<p class="lead">주소가 바뀌었거나 없어진 페이지입니다. 지금 순위나 조건 검색에서 다시 찾아보세요.</p>
 <div class="ctl" style="margin-top:24px">
 <a class="btn" href="{BASE}">지금 순위 보기</a>
-<a class="btn ghost" href="{BASE}finder.html?v={BUILD}">종목 찾기</a>
+<a class="btn ghost" href="{BASE}finder.html?v={BUILD}">조건 검색</a>
 </div>
 </div></section>
 </main>
@@ -800,7 +865,7 @@ shutil.copy(os.path.join(HERE, "app.js"), f"{OUT}/assets/app.js")
 # 홈 화면 아이콘: 아이폰에서 홈 화면에 추가하면 앱처럼 주소창 없이 열린다
 for _ic in ("apple-touch-icon.png", "icon-192.png", "icon-512.png"):
     shutil.copy(os.path.join(HERE, "icons", _ic), f"{OUT}/{_ic}")
-json.dump({"name": SITE, "short_name": "저평가레이더", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone",
+json.dump({"name": SITE, "short_name": "저평가 주식찾기", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone",
            "background_color": "#e6eeea", "theme_color": "#0f3d2e",
            "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
                      {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},

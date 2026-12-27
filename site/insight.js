@@ -1,6 +1,6 @@
 // 종목 상세 '깊이 보기': 시장 안 위치 · 동종 비교 · 6년 재무 추세 · 회계 이상 신호 · 1년 주가 통계
 // web_api.py의 /api/stock/{code}/position|peers|trend|anomaly|pstats 를 화면에 들어올 때 하나씩 부른다.
-// 쓰는 곳: 종목 찾기 상세(finder.js)와 순위 종목 상세(stocks/*.html). 자리: [data-ins="종류"] 요소.
+// 쓰는 곳: 조건 검색 상세(finder.js)와 순위 종목 상세(stocks/*.html). 자리: [data-ins="종류"] 요소.
 (function () {
   'use strict';
   var NS = 'http://www.w3.org/2000/svg';

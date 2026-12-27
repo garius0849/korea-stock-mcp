@@ -37,6 +37,28 @@ HOLDING_CODES = {
 HOLDING_WORDS = ("홀딩스", "지주", "Holdings", "HOLDINGS")
 
 
+def company_server():
+    """저장소의 분석 함수(calc_dilution, get_profitability)를 그대로 쓴다. 서버로 켜는 데만 필요한 mcp 패키지는
+    설치하지 않아도 되게 빈 껍데기로 대신한다(GitHub Actions에서 따로 설치할 것이 없다)."""
+    try:
+        import mcp.server.fastmcp  # noqa: F401
+    except ImportError:
+        import types
+
+        class FastMCP:
+            def __init__(self, *a, **k):
+                pass
+
+            def tool(self, *a, **k):
+                return lambda fn: fn
+
+        for n in ("mcp", "mcp.server", "mcp.server.fastmcp"):
+            sys.modules[n] = types.ModuleType(n)
+        sys.modules["mcp.server.fastmcp"].FastMCP = FastMCP
+    import company_server as ca
+    return ca
+
+
 def today():
     return datetime.now(fu.KST).date()
 
@@ -119,8 +141,7 @@ def warn_list(old, admin):
         if w["why"] == "other" and c not in admin and not w.get("read"):
             w["read"] = 1
             try:
-                import company_server as ca
-                t = ca._doc_text(w["no"])
+                t = company_server()._doc_text(w["no"])
                 w["why"] = "cap" if "시가총액" in t else "price" if "1,000원" in t or "동전주" in t else "other"
             except Exception as ex:
                 print("공지 본문을 못 읽음", c, type(ex).__name__)
@@ -214,7 +235,7 @@ def rank():
 
 def cb(limit=60):
     """후보(500억 미만) 가운데 순위 40위까지는 3일마다, 나머지는 오래된 것부터 하루 limit곳씩 다시 계산."""
-    import company_server as ca
+    ca = company_server()
     d, st = fu.load(RANKING), fu.load(fu.STATUS_PATH)
     top = [x["코드"] for x in d["결과"]] + d["다음"][:10]
     rest = d["다음"][10:]
@@ -249,7 +270,7 @@ def cb(limit=60):
 
 def fin():
     """순위 30곳의 3년 실적(종목 화면의 그래프와 표). 새 사업보고서가 나왔거나 처음 오른 종목만 읽는다."""
-    import company_server as ca
+    ca = company_server()
     from add_fin import convert
     d = fu.load(RANKING)
     have = json.load(open(FIN, encoding="utf-8"))

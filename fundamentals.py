@@ -226,33 +226,46 @@ def dart(path, **params):
     raise RuntimeError(f"DART {path} 조회 실패: {why}")
 
 
-def periods(today):
-    """지금 읽어야 하는 보고서 목록 (연도, 분기)."""
-    y = today.year
-    out = [(y - 1, 4), (y - 2, 4), (y, 1), (y, 2), (y, 3), (y - 1, 3)]
-    if today.month < 6:  # 작년 사업보고서가 아직 안 나온 회사는 작년 분기로 이어 붙인다
-        out += [(y - 1, 2), (y - 1, 1)]
-    return out
+def gather(ids, today, fetch):
+    """회사마다 꼭 필요한 보고서만 읽는다 → {corp_code: {(연도, 분기): parse() 한 곳 몫}}.
+    fetch(ids, 연도, 분기) → parse() 결과. 가장 새 사업보고서를 찾고, 그다음 해 분기를 3 → 2 → 1 순서로 찾는다."""
+    y, by = today.year, {}
+
+    def take(want, yy, q):
+        """want 가운데 (yy, q) 보고서가 있는 회사 것을 담고, 없는 회사를 돌려준다."""
+        got = fetch(want, yy, q) if want else {}
+        for c, v in got.items():
+            by.setdefault(c, {})[(yy, q)] = v
+        return [c for c in want if c not in got]
+
+    left = take(ids, y - 1, 4)
+    take(left, y - 2, 4)
+    first = {3: 10, 2: 7, 1: 4}  # 그 해 분기 보고서가 나올 수 있는 달
+    for base in (y - 1, y - 2):
+        want = [c for c in ids if (base, 4) in by.get(c, {})]
+        for q in (3, 2, 1):
+            if base + 1 < y or today.month >= first[q]:
+                want = take(want, base + 1, q)
+        take(want, base, 3)  # 이어 붙일 분기가 없는 회사: 사업보고서의 마지막 석 달을 구하려면 9개월 누적이 필요하다
+    return by
 
 
 def collect():
     import industry
     today = datetime.now(KST).date()
     corps = industry._corps(os.environ["DART_API_KEY"].strip())   # {종목코드: corp_code}
-    ids = sorted(set(corps.values()))
-    chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
-    jobs = [(p, ch) for p in periods(today) for ch in chunks]
 
-    def one(job):
-        (y, q), ch = job
-        d = dart("fnlttMultiAcnt.json", corp_code=",".join(ch), bsns_year=str(y), reprt_code=REPORT[q])
-        return (y, q), parse((d or {}).get("list", []), q)
+    def fetch(ids, y, q):
+        t, out = time.time(), {}
+        chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
+        call = lambda ch: dart("fnlttMultiAcnt.json", corp_code=",".join(ch), bsns_year=str(y), reprt_code=REPORT[q])
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            for d in ex.map(call, chunks):
+                out.update(parse((d or {}).get("list", []), q))
+        print(f"{y}년 {QNAME.get(q, '사업보고서')}: {len(ids)}곳 중 {len(out)}곳, {time.time() - t:.0f}초", flush=True)
+        return out
 
-    by = {}
-    with ThreadPoolExecutor(max_workers=5) as ex:
-        for p, part in ex.map(one, jobs):
-            for c, v in part.items():
-                by.setdefault(c, {})[p] = v
+    by = gather(sorted(set(corps.values())), today, fetch)
     codes = {}
     for stock, c in sorted(corps.items()):
         rec = combine(by.get(c) or {})

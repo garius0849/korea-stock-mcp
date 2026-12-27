@@ -15,8 +15,8 @@ def row(acc, fs="CFS", now=None, add=None, prev=None, padd=None, dt="2026.01.01 
 
 
 E8 = 100_000_000
-# 우원개발 실제 공시 숫자(원): 2025년 사업보고서와 2026년 3분기 보고서(연결)
-ANN = [row("영업이익", now=57_000_000_000, prev=20_000_000_000, dt="2025.01.01 ~ 2025.12.31"),
+# 영업이익과 자본은 우원개발의 실제 공시(연간은 억 원 단위로 반올림), 나머지는 시험용 숫자
+ANN = [row("영업이익", now=67_190_000_000, prev=20_000_000_000, dt="2025.01.01 ~ 2025.12.31"),
        row("자본총계", now=156_744_707_848, dt="2025.12.31 현재"), row("부채총계", now=90 * E8, dt="2025.12.31 현재"),
        row("당기순이익", now=100 * E8, prev=50 * E8), row("매출액", now=3500 * E8, prev=3000 * E8)]
 Q3 = [row("영업이익", now=-431_882_830, add=5_169_055_998, prev=26_630_975_663, padd=39_763_289_185),
@@ -33,7 +33,8 @@ class Combine(unittest.TestCase):
     def test_ttm(self):
         r = fu.combine({(2025, 4): one(ANN, 4), (2026, 3): one(Q3, 3), (2026, 1): one(Q3, 3)})
         self.assertEqual((r["y"], r["q"], r["fs"], r["end"]), (2025, 3, "연결", "2026-09-30"))
-        self.assertEqual(r["op"], round((57_000_000_000 - 39_763_289_185 + 5_169_055_998) / 1e6))
+        self.assertEqual(r["op"], round((67_190_000_000 - 39_763_289_185 + 5_169_055_998) / 1e6))
+        self.assertEqual(round(r["op"] / 100, 1), 326.0)  # 671.9 - 397.6 + 51.7억
         self.assertEqual(r["ni"], 5000)      # 100 - 80 + 30억
         self.assertEqual(r["eq"], 158_793)
         self.assertEqual(r["lq"]["op"], -432)
@@ -42,7 +43,7 @@ class Combine(unittest.TestCase):
 
     def test_no_quarter_uses_annual(self):
         r = fu.combine({(2025, 4): one(ANN, 4)})
-        self.assertEqual((r["q"], r["op"], r["eq"]), (0, 57_000, 156_745))
+        self.assertEqual((r["q"], r["op"], r["eq"]), (0, 67_190, 156_745))
         self.assertEqual(fu.label(r), "2025년 사업보고서")
         self.assertEqual(fu.flags(r), [])
 
@@ -50,7 +51,7 @@ class Combine(unittest.TestCase):
         """새 사업보고서가 나오면 분기를 더하지 않고, 마지막 석 달은 1년 - 9개월로 구한다."""
         r = fu.combine({(2026, 4): one(ANN, 4), (2025, 4): one(ANN, 4), (2026, 3): one(Q3, 3)})
         self.assertEqual((r["y"], r["q"]), (2026, 0))
-        self.assertEqual(r["lq"]["op"], round((57_000_000_000 - 5_169_055_998) / 1e6))
+        self.assertEqual(r["lq"]["op"], round((67_190_000_000 - 5_169_055_998) / 1e6))
 
     def test_missing_cumulative_falls_back(self):
         bad = [row("영업이익", now=1 * E8), row("자본총계", now=9 * E8)]
@@ -59,7 +60,7 @@ class Combine(unittest.TestCase):
     def test_first_quarter_without_cumulative_column(self):
         q1 = [row("영업이익", now=2 * E8, prev=1 * E8), row("자본총계", now=1500 * E8)]
         r = fu.combine({(2025, 4): one(ANN, 4), (2026, 1): one(q1, 1)})
-        self.assertEqual((r["q"], r["op"]), (1, 57_100))
+        self.assertEqual((r["q"], r["op"]), (1, 67_290))
 
     def test_never_mixes_consolidated_and_separate(self):
         sep = [dict(x, fs_div="OFS") for x in Q3]
@@ -70,6 +71,34 @@ class Combine(unittest.TestCase):
 
     def test_no_annual(self):
         self.assertIsNone(fu.combine({(2026, 3): one(Q3, 3)}))
+
+
+class Gather(unittest.TestCase):
+    """꼭 필요한 보고서만 읽는지."""
+
+    def run_on(self, day, have):
+        calls = []
+
+        def fetch(ids, y, q):
+            calls.append((y, q, sorted(ids)))
+            return {c: {"연결": {}} for c in ids if (y, q) in have[c]}
+        return fu.gather(sorted(have), day, fetch), calls
+
+    def test_december(self):
+        by, calls = self.run_on(date(2026, 12, 27), {
+            "a": {(2025, 4), (2026, 3), (2026, 2), (2025, 3)}, "b": {(2025, 4), (2026, 1)}, "c": {(2025, 4), (2025, 3)}, "d": set()})
+        self.assertEqual({c: sorted(v) for c, v in by.items()},
+                         {"a": [(2025, 4), (2026, 3)], "b": [(2025, 4), (2026, 1)], "c": [(2025, 3), (2025, 4)]})
+        self.assertEqual(calls, [(2025, 4, ["a", "b", "c", "d"]), (2024, 4, ["d"]), (2026, 3, ["a", "b", "c"]),
+                                 (2026, 2, ["b", "c"]), (2026, 1, ["b", "c"]), (2025, 3, ["c"])])
+
+    def test_march(self):
+        """3월: 새 사업보고서를 낸 회사와 아직 안 낸 회사가 섞여 있다."""
+        by, calls = self.run_on(date(2027, 3, 20), {
+            "new": {(2026, 4), (2026, 3), (2025, 4)}, "old": {(2025, 4), (2026, 3)}})
+        self.assertEqual({c: sorted(v) for c, v in by.items()},
+                         {"new": [(2026, 3), (2026, 4)], "old": [(2025, 4), (2026, 3)]})
+        self.assertNotIn(2027, [c[0] for c in calls])
 
 
 class Flags(unittest.TestCase):
