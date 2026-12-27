@@ -30,7 +30,7 @@ def rec(op, eq, ni=100, debt=1000, lq=10, q=3):
     return f
 
 
-FIN = {"label": "최근 1년(2026년 3분기까지)", "codes": {
+FIN = {"label": "최근 1년(2026년 9월까지)", "codes": {
     "000010": rec(5000, 20000), "000020": rec(3000, 10000, lq=-5), "000030": rec(9000, 9000),
     "000040": rec(4000, 30000, debt=70000), "000050": rec(-100, 5000), "000060": rec(8000, 10000)}}
 STATUS = {"admin": {"000030": {"d": "2026-12-03", "why": "시가총액 미달"}}, "warn": {}, "cb": {"000020": {"x": 1.5, "d": "2026-12-27"}}}
@@ -62,7 +62,7 @@ class Same(unittest.TestCase):
         api = self.screen(cap_max=500, roe_min=5, exclude="admin")
         self.assertEqual([(x["코드"], x["POR"], x["PBR"], x["영업ROE(%)"], x["종합점수"], x["신호"]) for x in site],
                          [(x["code"], x["por"], x["pbr"], x["roe"], x["score"], x["flags"]) for x in api["results"]])
-        self.assertEqual(api["fiscal"], "최근 1년(2026년 3분기까지)")
+        self.assertEqual(api["fiscal"], "최근 1년(2026년 9월까지)")
         self.assertEqual(api["total"], 3)
 
     def test_excludes(self):
@@ -80,11 +80,11 @@ class Same(unittest.TestCase):
 
     def test_calc_adds_up(self):
         r = w.universe()[0][0]
-        self.assertEqual(r["calc"], {"year": 2025, "q": 3, "a": 50.0, "p": 0.4, "c": 0.5})
+        self.assertEqual(r["calc"], {"year": 2025, "q": 3, "span": "1~9월", "a": 50.0, "p": 0.4, "c": 0.5, "t": 50.0})
 
     def test_position(self):
         d = w._position("000010")
-        self.assertEqual((d["재무기준"], d["영업이익(억)"]), ("최근 1년(2026년 3분기까지)", 50))
+        self.assertEqual((d["재무기준"], d["영업이익(억)"]), ("최근 1년(2026년 9월까지)", 50))
 
     def test_missing_data_is_not_cached(self):
         w.CACHE.data.clear()

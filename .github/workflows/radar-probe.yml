@@ -16,7 +16,7 @@ jobs:
       - run: |
           set -e
           python -m unittest tests.test_fundamentals tests.test_web_rank 2>&1 | tail -3
-          for c in "fundamentals.py collect" "site/update_rank.py status" "site/update_rank.py rank" "site/update_rank.py cb" "site/update_rank.py rank" "site/update_rank.py fin" "site/build.py"; do date; python $c; done; date
+          for c in "fundamentals.py collect" "site/update_rank.py status" "site/update_rank.py rank" "site/update_rank.py cb 150" "site/update_rank.py rank" "site/update_rank.py fin" "site/build.py"; do date; python $c; done; date
       - if: always()
         run: |
           git config user.name x; git config user.email x@users.noreply.github.com

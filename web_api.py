@@ -284,7 +284,8 @@ def universe():
             "fiscal": fu.label(f),
         })
         if f.get("q"):  # 최근 1년이 어떻게 나온 값인지: 지난해, 작년 같은 기간, 올해 누적 영업이익(억 원)
-            row["calc"] = {"year": f["y"], "q": f["q"], "a": _eok(f["a"]["op"]), "p": _eok(f["p"]["op"]), "c": _eok(f["c"]["op"])}
+            row["calc"] = {"year": f["y"], "q": f["q"], "span": fu.span(f),
+                           "a": f["a"]["op"] / 100, "p": f["p"]["op"] / 100, "c": f["c"]["op"] / 100, "t": op / 100}
         if cap and op and op > 0 and eq and eq > 0:
             row["por"] = round(cap * 100 / op, 2)
             row["pbr"] = round(cap * 100 / eq, 2)

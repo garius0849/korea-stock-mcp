@@ -117,25 +117,29 @@ def warn_kind(title):
     return "cap" if "시가총액" in t else "price" if "1,000원" in t or "주가" in t else "other"
 
 
+def pages(start, **kind):
+    """DART 공시 목록을 끝까지."""
+    page, last = 1, 1
+    while page <= last:
+        d = fu.dart("list.json", bgn_de=start.strftime("%Y%m%d"), end_de=today().strftime("%Y%m%d"), page_no=page, page_count=100, **kind)
+        if not d:
+            return
+        yield from d["list"]
+        last, page = int(d.get("total_page", 1)), page + 1
+
+
 def warn_list(old, admin):
     """관리종목 지정 우려 공지. 90일 안의 것만 남긴다(시가총액 기준은 30거래일이면 지정되거나 풀린다)."""
     keep = (today() - timedelta(days=90)).strftime("%Y-%m-%d")
     out = {c: w for c, w in old.items() if w["d"] >= keep}
     start = today() - timedelta(days=90 if not old else 10)
-    page = 1
-    while True:
-        d = fu.dart("list.json", bgn_de=start.strftime("%Y%m%d"), end_de=today().strftime("%Y%m%d"),
-                    pblntf_detail_ty="I003", page_no=page, page_count=100)
-        if not d:
-            break
-        for r in d["list"]:
+    # 코스닥 공지는 '시장조치/안내'(I003)에 모이고, 유가증권시장의 투자유의안내는 거래소공시 전체에서 찾아야 나온다
+    for kind in ({"pblntf_detail_ty": "I003"}, {"pblntf_ty": "I", "corp_cls": "Y"}):
+        for r in pages(start, **kind):
             why, code = warn_kind(r["report_nm"]), (r.get("stock_code") or "").strip()
             day = "{0}-{1}-{2}".format(r["rcept_dt"][:4], r["rcept_dt"][4:6], r["rcept_dt"][6:])
             if why and code and day >= out.get(code, {}).get("d", ""):
                 out[code] = {"d": day, "why": why, "no": r["rcept_no"]}
-        if page >= int(d.get("total_page", 1)):
-            break
-        page += 1
     # 유가증권시장 공지는 제목에 사유가 없어 본문에서 찾는다
     for c, w in out.items():
         if w["why"] == "other" and c not in admin and not w.get("read"):
@@ -197,12 +201,12 @@ def candidates(rows, fin, st, max_cap=0):
 
 def entry(i, r, st):
     f = r["f"]
-    e = lambda v: None if v is None else round(v / 100, 1)  # 백만 원 → 억 원
+    e = lambda v: None if v is None else round(v / 100, 2)  # 백만 원 → 억 원
     return {"순위": i + 1, "종목명": r["name"], "코드": r["code"], "시장": r["market"], "현재가": r["price"],
             "시가총액(억)": r["cap"], "영업이익(억)": e(f["op"]), "순이익(억)": e(f["ni"]), "자본총계(억)": e(f["eq"]),
             "부채총계(억)": e(f["debt"]), "POR": round(r["por"], 2), "PBR": round(r["pbr"], 2), "영업ROE(%)": round(r["roe"], 1),
             "종합점수": round(r["s"], 1), "신호": fu.flags(f, r["cap"], r["market"], st, r["code"], r["price"]),
-            "실적": {"기준": fu.label(f), "재무제표": f["fs"], "잔액일": f["end"], "연도": f["y"], "분기": f["q"],
+            "실적": {"기준": fu.label(f), "재무제표": f["fs"], "잔액일": f["end"], "연도": f["y"], "분기": f["q"], "기간": fu.span(f) if f["q"] else "",
                    "작년": e(f["a"]["op"]), "작년누적": e((f.get("p") or {}).get("op")), "올해누적": e((f.get("c") or {}).get("op")),
                    "석달": e(f["lq"].get("op"))},
             "우려공지": fu.warned(st, r["code"], r["cap"], r["market"], r["price"]), "CB배수": (st["cb"].get(r["code"]) or {}).get("x")}

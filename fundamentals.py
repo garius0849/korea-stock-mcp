@@ -58,6 +58,16 @@ def end_day(text):
     return days[-1][:10].replace(".", "-") if days else None
 
 
+def end_of(rep):
+    """parse()의 회사 한 곳 몫에서 잔액 날짜."""
+    return next((d["end"] for d in (rep or {}).values() if d.get("end")), None)
+
+
+def month(day, add=0):
+    """'2025-12-31' → 달 번호. add만큼 옮긴다."""
+    return int(day[:4]) * 12 + int(day[5:7]) + add if day else None
+
+
 def parse(rows, q):
     """다중회사 주요계정 응답 → {corp_code: {연결|별도: {항목: 값 묶음}}}"""
     out = {}
@@ -91,21 +101,20 @@ def combine(reports):
           sales·op·ni 최근 1년, eq·debt 잔액, a 지난 사업연도, b 그 전 사업연도(op),
           c 올해 누적, p 작년 같은 기간 누적, lq 가장 최근 석 달(op·ni)
     """
-    years = sorted({y for (y, q), r in reports.items() if q == 4 and r}, reverse=True)
-    if not years:
+    anns = [(end_of(r), y, r) for (y, q), r in reports.items() if q == 4 and end_of(r)]
+    if not anns:
         return None
-    y = years[0]
-    ann = reports[(y, 4)]
+    end, y, ann = max(anns, key=lambda t: t[:2])
+    # 이어 붙일 분기: 사업보고서 마감에서 꼭 3·6·9개월 뒤에 끝난 것. 3월 결산 회사는 사업연도 번호가 한 해씩 달라 날짜로 맞춘다
     q, rep = 0, {}
-    for n in (3, 2, 1):
-        if reports.get((y + 1, n)):
-            q, rep = n, reports[(y + 1, n)]
-            break
+    for (yy, n), r in reports.items():
+        if n < 4 and n > q and month(end_of(r)) == month(end, 3 * n):
+            q, rep = n, r
     fs = "연결" if ann.get("연결") and (not rep or rep.get("연결")) else "별도" if ann.get("별도") and (not rep or rep.get("별도")) else None
     if fs is None:  # 연결만 있던 회사가 별도로 바뀐 경우처럼 이어 붙일 수 없으면 사업보고서만 쓴다
         fs, q, rep = ("연결" if ann.get("연결") else "별도"), 0, {}
     a, c = ann.get(fs) or {}, rep.get(fs) or {}
-    if q and not (c.get("op") and c["op"]["cum"] is not None and c["op"]["pcum"] is not None and c.get("eq") and c["eq"]["now"] is not None):
+    if q and not (c.get("end") and c.get("op") and c["op"]["cum"] is not None and c["op"]["pcum"] is not None and c.get("eq") and c["eq"]["now"] is not None):
         q, c = 0, {}  # 올해 숫자에서 영업이익 누적이나 자본을 읽지 못함
     m = lambda v: None if v is None else round(v / 1e6)
     now = lambda k: (a.get(k) or {}).get("now")
@@ -115,14 +124,14 @@ def combine(reports):
         for k in FLOWS + STOCKS:
             out[k] = m(now(k))
         # 사업보고서가 가장 최근이면 석 달 값은 1년치에서 9개월 누적을 뺀 것
-        q3 = (reports.get((y, 3)) or {}).get(fs) or {}
+        q3 = next((r.get(fs) for (_, n), r in reports.items() if n == 3 and r.get(fs) and month(end_of(r)) == month(end, -3)), {})
         out["lq"] = {k: m(now(k) - q3[k]["cum"]) if now(k) is not None and (q3.get(k) or {}).get("cum") is not None else None
                      for k in ("op", "ni")}
         return out
     cum = lambda k, w: (c.get(k) or {}).get(w)
     for k in FLOWS:
-        parts = (now(k), cum(k, "pcum"), cum(k, "cum"))
-        out[k] = None if None in parts else m(parts[0] - parts[1] + parts[2])
+        parts = (m(now(k)), m(cum(k, "pcum")), m(cum(k, "cum")))  # 화면에 적은 세 숫자를 더하면 꼭 맞게 백만 원으로 맞춘 뒤 계산
+        out[k] = None if None in parts else parts[0] - parts[1] + parts[2]
     for k in STOCKS:
         out[k] = m((c.get(k) or {}).get("now"))
     out["c"] = {k: m(cum(k, "cum")) for k in FLOWS}
@@ -132,8 +141,15 @@ def combine(reports):
 
 
 def label(rec):
-    """화면에 적는 실적 기준."""
-    return f"최근 1년({rec['y'] + 1}년 {QNAME[rec['q']]}까지)" if rec.get("q") else f"{rec['y']}년 사업보고서"
+    """화면에 적는 실적 기준. 결산월이 12월이 아닌 회사도 있어 분기 이름 대신 달로 적는다."""
+    return f"최근 1년({rec['end'][:4]}년 {int(rec['end'][5:7])}월까지)" if rec.get("q") else f"{rec['y']}년 사업보고서"
+
+
+def span(rec):
+    """올해 더한 기간: '1~9월'. 3월 결산 회사의 반기면 '4~9월'."""
+    b = int(rec["end"][5:7])
+    a = b - 3 * rec["q"] + 1
+    return f"{a}~{b}월" if a > 0 else f"{a + 12}월~{b}월"
 
 
 def common_label(recs):
@@ -238,15 +254,25 @@ def gather(ids, today, fetch):
             by.setdefault(c, {})[(yy, q)] = v
         return [c for c in want if c not in got]
 
-    left = take(ids, y - 1, 4)
-    take(left, y - 2, 4)
+    left = ids
+    for yy in (y, y - 1, y - 2):  # 그해 번호의 사업보고서가 이미 있는 곳은 3월·6월 결산 회사다
+        left = take(left, yy, 4)
+    groups = {}
+    for c, reps in by.items():
+        (yy, _), rep = next(iter(reps.items()))
+        groups.setdefault((yy, (end_of(rep) or "")[5:7] == "12"), []).append(c)
     first = {3: 10, 2: 7, 1: 4}  # 그 해 분기 보고서가 나올 수 있는 달
-    for base in (y - 1, y - 2):
-        want = [c for c in ids if (base, 4) in by.get(c, {})]
-        for q in (3, 2, 1):
-            if base + 1 < y or today.month >= first[q]:
-                want = take(want, base + 1, q)
-        take(want, base, 3)  # 이어 붙일 분기가 없는 회사: 사업보고서의 마지막 석 달을 구하려면 9개월 누적이 필요하다
+    for (base, dec), want in sorted(groups.items()):
+        if dec:
+            for q in (3, 2, 1):
+                if base + 1 < y or today.month >= first[q]:
+                    want = take(want, base + 1, q)
+            take(want, base, 3)  # 이어 붙일 분기가 없는 회사: 사업보고서의 마지막 석 달을 구하려면 9개월 누적이 필요하다
+        else:  # 수십 곳뿐이라 가능한 분기를 모두 읽고 combine()이 날짜로 고른다
+            for yy in (base - 1, base, base + 1):
+                if yy <= y:
+                    for q in (3, 2, 1):
+                        take(want, yy, q)
     return by
 
 
@@ -269,7 +295,7 @@ def collect():
     codes = {}
     for stock, c in sorted(corps.items()):
         rec = combine(by.get(c) or {})
-        if rec and rec["y"] >= today.year - 2:
+        if rec and (rec["end"] or "") >= (today - timedelta(days=400)).isoformat():  # 보고서를 오래 못 낸 회사는 뺀다
             codes[stock] = rec
     old = load(PATH)
     if len(codes) < 1500 or len(codes) < 0.9 * len(old.get("codes") or {}):

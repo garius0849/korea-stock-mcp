@@ -303,8 +303,8 @@
   // 최근 1년 영업이익이 나온 과정 (server: calc). 예전 서버면 아무것도 적지 않는다
   function howLine(d) {
     var c = d.calc; if (!c || c.a == null || c.p == null || c.c == null) return '';
-    var m = { 1: '1~3월', 2: '1~6월', 3: '1~9월' }[c.q];
-    return '<p class="fd-src">영업이익: ' + c.year + '년 ' + fmt(c.a, 1) + '억 − 작년 ' + m + ' ' + fmt(c.p, 1) + '억 + 올해 ' + m + ' ' + fmt(c.c, 1) + '억 = ' + fmt(d.op, 1) + '억</p>';
+    var dec = c.span.indexOf('1~') === 0, w = function (v) { return ' ' + fmt(v, 2) + '억'; }; // 12월 결산이 아니면 연도 대신 사업연도로 적는다
+    return '<p class="fd-src">영업이익: ' + (dec ? c.year + '년 전체' : '지난 사업연도 전체') + w(c.a) + ' − 작년 ' + esc(c.span) + w(c.p) + ' + 올해 ' + esc(c.span) + w(c.c) + ' = 최근 1년' + w(c.t) + '</p>';
   }
 
   function renderHead(box, d) {
