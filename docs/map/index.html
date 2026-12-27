@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>건물 지도</title>
+<meta name="description" content="지역을 찾아 지도를 보고, 건물을 누르면 건축물대장(용도·층수·연면적·사용승인일)과 그 동네 실거래가를 보여 주는 아이폰용 지도예요.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="건물지도">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#12263a">
+<link rel="stylesheet" href="leaflet.css?v=1.9.4">
+<style>
+:root{color-scheme:dark;--bg:#12263a;--panel:#172f47;--panel2:#1f3d5c;--ink:#f1f6fb;--soft:#a9bfd3;--acc:#ffb547;--accd:#b97a1c;--ok:#4fd6a4;--bad:#ff8f8f;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden;overscroll-behavior:none}
+#map{position:fixed;inset:0;background:#dfe6ea;touch-action:none}
+#kmap{position:fixed;inset:0;z-index:0;background:#dfe6ea}
+#kmap[hidden]{display:none}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:10px;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top{position:fixed;left:0;right:0;top:0;z-index:1000;padding:calc(env(safe-area-inset-top) + 8px) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:linear-gradient(var(--bg) 60%,rgba(18,38,58,0));pointer-events:none}
+.top>*{pointer-events:auto}
+.row{display:flex;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 14px;border:0;border-radius:999px;background:var(--panel2);color:var(--ink);font:800 15px system-ui,sans-serif;text-decoration:none;box-shadow:0 3px 0 rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
+.chip:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.chip.acc{background:var(--acc);color:#2a1a00}
+.chip:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.search{flex:1;display:flex;gap:6px;background:var(--panel);border-radius:999px;padding:4px 4px 4px 14px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.search input{flex:1;border:0;background:transparent;color:var(--ink);font-size:16px;outline:none;min-height:38px}
+.search input::placeholder{color:var(--soft)}
+.results{margin-top:8px;background:var(--panel);border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.4);max-height:50vh;overflow:auto;display:none}
+.results.on{display:block}
+.results button{display:block;width:100%;text-align:left;padding:12px 16px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.results button:last-child{border-bottom:0}
+.results small{display:block;color:var(--soft);font-size:13px}
+.recent{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+.recent::-webkit-scrollbar{display:none}
+.recent button{flex:0 0 auto;border:0;border-radius:999px;padding:6px 12px;background:rgba(23,47,71,.92);color:var(--ink);font:700 13px system-ui,sans-serif;cursor:pointer}
+.fab{position:fixed;right:max(12px,env(safe-area-inset-right));z-index:900;display:flex;flex-direction:column;gap:8px;bottom:calc(env(safe-area-inset-bottom) + 24px);transition:bottom .2s}
+.fab button{width:48px;height:48px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);font:800 20px system-ui;box-shadow:0 3px 10px rgba(0,0,0,.4);cursor:pointer}
+.fab button.base{font:800 13px system-ui,sans-serif;letter-spacing:-.3px}
+.fab button.base[aria-pressed="true"]{background:var(--acc);color:#2a1a00}
+.leaflet-gl-layer,.leaflet-gl-layer canvas{pointer-events:none}
+.hint{position:fixed;left:50%;transform:translateX(-50%);z-index:900;bottom:calc(env(safe-area-inset-bottom) + 28px);background:rgba(18,38,58,.92);color:var(--ink);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;transition:opacity .2s;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
+.hint.off{opacity:0}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:1100;max-width:640px;margin:0 auto;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.45);transform:translateY(110%);transition:transform .22s ease;max-height:62vh;display:flex;flex-direction:column}
+.sheet.on{transform:none}
+.sheet.big{max-height:calc(100vh - env(safe-area-inset-top) - 70px);max-height:calc(100dvh - env(safe-area-inset-top) - 70px)}
+.grip{display:flex;align-items:center;gap:8px;padding:8px 10px 4px 16px;cursor:pointer}
+.grip .bar{flex:1;display:flex;justify-content:center}
+.grip .bar i{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.3)}
+.x{width:40px;height:40px;border-radius:50%;border:0;background:var(--panel2);color:var(--ink);font:800 18px system-ui;cursor:pointer}
+.body{overflow:auto;padding:0 16px calc(env(safe-area-inset-bottom) + 18px);-webkit-overflow-scrolling:touch}
+h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
+.sub{color:var(--soft);font-size:14px;margin:0 0 10px}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--panel2);color:var(--soft);font-size:12px;font-weight:800;margin-right:6px;vertical-align:2px}
+.sec{margin:12px 0;padding:12px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.sec h3{margin:0 0 8px;font-size:15px;color:var(--acc)}
+.grid{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}
+.grid dt{color:var(--soft)}
+.grid dd{margin:0;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+.card{padding:10px 0;border-top:1px solid var(--line)}
+.card:first-of-type{border-top:0;padding-top:0}
+.card b{font-size:16px}
+.muted{color:var(--soft);font-size:13px}
+.err{color:var(--bad);font-size:14px;font-weight:700}
+.load{color:var(--soft);font-size:14px}
+.load::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid var(--soft);border-top-color:transparent;border-radius:50%;vertical-align:-2px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.form select,.form input{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;padding:0 10px}
+.form select{flex:1 1 140px}
+.form input{flex:1 1 100px}
+.tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.tr .p{font-weight:800;text-align:right}
+.tr.same{background:rgba(255,181,71,.12);border-radius:8px;padding:7px 6px}
+.kind{margin-top:10px}
+.kind:first-child{margin-top:0}
+.kind h4{margin:0 0 2px;font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.qpin{position:relative;width:30px;height:36px;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));-webkit-tap-highlight-color:transparent}
+.qpin::before{content:"";position:absolute;left:2px;top:1px;width:26px;height:26px;box-sizing:border-box;border-radius:50% 50% 50% 0;background:#e8455a;border:2px solid #fff;transform:rotate(-45deg)}
+.qpin span{position:absolute;left:0;top:5px;width:30px;text-align:center;color:#fff;font:800 13px/18px system-ui,sans-serif}
+.qpin.on::before{background:var(--acc)}
+.qpin.on span{color:#2a1a00}
+.qpin.on{z-index:2;transform:scale(1.15);transform-origin:50% 100%}
+.pnum{min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#e8455a;color:#fff;border:2px solid #fff;font:800 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.pnum.on{background:var(--acc);color:#2a1a00;transform:scale(1.2)}
+.qhead{padding:10px 16px 4px;color:var(--soft);font-size:13px;font-weight:700}
+.results button .n{display:inline-block;min-width:22px;margin-right:6px;border-radius:11px;background:#e8455a;color:#fff;font-size:12px;text-align:center}
+.results button .d{float:right;color:var(--acc);font-size:13px;font-weight:800;margin-left:8px}
+.pin{width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.me{width:16px;height:16px;border-radius:50%;background:#3b8cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,140,255,.25)}
+.ver{color:var(--soft);font-size:11px;text-align:center;margin:14px 0 0}
+@media(prefers-reduced-motion:reduce){.sheet,.fab,.hint{transition:none}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="지도"></div>
+<div id="kmap" role="application" aria-label="카카오 지도" hidden></div>
+<div class="top">
+  <div class="row">
+    <a class="chip" id="exit" href="../home/" hidden>‹ 나가기</a>
+    <form class="search" id="sf" role="search">
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="지역·건물, 또는 미금역 근처 카페" aria-label="지역이나 주소 찾기, 또는 근처 장소 묻기">
+      <button class="chip acc" type="submit">찾기</button>
+    </form>
+  </div>
+  <div class="results" id="res" role="listbox" aria-label="찾은 곳"></div>
+  <div class="recent" id="recent"></div>
+</div>
+<div class="fab" id="fab">
+  <button type="button" class="base" id="base" aria-pressed="false" aria-label="위성사진으로 보기">위성</button>
+  <button type="button" id="locate" aria-label="내 위치로">◎</button>
+</div>
+<div class="hint" id="hint">건물을 누르면 정보가 나와요</div>
+<section class="sheet" id="sheet" aria-live="polite">
+  <div class="grip" id="grip"><div class="bar"><i></i></div><button class="x" type="button" id="close" aria-label="닫기">✕</button></div>
+  <div class="body" id="body"></div>
+</section>
+<script src="leaflet.js?v=1.9.4"></script>
+<script>
+{
+// ===== 기본 =====
+const BUILD = '2026-12-27-10';
+const ONSITE = /github\.io$/.test(location.hostname);
+// 앱 홈을 거쳐 들어왔는지. 바탕화면에 따로 둔 이 앱 아이콘으로 바로 열면 "나가기"를 숨겨요 (다른 앱처럼 위로 쓸어 올려 닫으면 돼요)
+const VIA_HOME = (() => { try { return sessionStorage.getItem('viaHome') === '1'; } catch (e) { return false; } })();
+const OWNICON = !VIA_HOME && typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
+const API = 'https://korea-realestate-mcp-ziny.onrender.com'; // 부동산 서버(Render). 건축물대장·실거래가를 여기서 받아요
+const NOMI = 'https://nominatim.openstreetmap.org';
+const PHOTON = 'https://photon.komoot.io'; // 노미나팀이 안 될 때 쓰는 예비 검색
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const KEY = 'buildingmap.v1';
+// 카카오맵 JavaScript 키. https://garius0849.github.io 에서만 쓰이도록 카카오에 도메인을 등록해 둔 키라 공개돼도 괜찮아요.
+const KAKAO_KEY = '5cbaa53dbfdbabd0462c77a72b8b3aff';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요
+function checkVersion() {
+  if (!ONSITE) return;
+  fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD && !location.search.includes('v=' + m[1])) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(() => {});
+}
+checkVersion();
+addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+if (ONSITE && !OWNICON) $('exit').hidden = false;
+
+const S = (() => {
+  const d = { lat: 37.5665, lon: 126.978, z: 13, recent: [] };
+  try { return Object.assign(d, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return d; }
+})();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+// ===== 지도 =====
+const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 19 }).setView([S.lat, S.lon], S.z);
+map.attributionControl.setPrefix(false);
+
+// ===== 바탕 지도: 지도(깔끔한 지도) / 위성 =====
+// 깔끔한 지도는 OpenFreeMap(키 없음)을 MapLibre로 그려요. 못 그리면 예전 OSM 지도가 그대로 나와요.
+// 위성은 Esri 위성사진(키 없음) 위에 한글 이름표만 얹어요.
+const OFM_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const ATTR_OFM = '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+});
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, maxNativeZoom: 18, attribution: '위성사진 © Esri, Maxar, Earthstar Geographics, GIS User Community'
+});
+map.createPane('glPane');
+map.getPane('glPane').style.zIndex = 250; // 위성사진(200) 위, 건물 모양(400) 아래
+S.base = S.base === 'sat' ? 'sat' : 'map';
+let K = null, kmap = null; // 카카오맵 (아래에서 불러와요)
+let gl = null, glOn = false, glStyle = null, glAttr = false, glWhy = '시작 전';
+const DEBUG = /[?&]debug/.test(location.search);
+const glNote = w => { glWhy = w; if (DEBUG) { hint.textContent = '바탕: ' + w; hint.classList.remove('off'); } };
+function applyBase() {
+  const satOn = S.base === 'sat';
+  if (K) { // 카카오맵: 위성은 위성사진+이름표(스카이뷰)
+    sat.remove(); osm.remove();
+    kmap.setMapTypeId(satOn ? K.MapTypeId.HYBRID : K.MapTypeId.ROADMAP);
+  } else {
+    if (satOn) sat.addTo(map); else sat.remove();
+    if (!satOn && !glOn) osm.addTo(map); else osm.remove();
+  }
+  if (glOn) {
+    const gm = gl.getMaplibreMap();
+    for (const ly of glStyle.layers) if (ly.type !== 'symbol') { try { gm.setLayoutProperty(ly.id, 'visibility', satOn ? 'none' : 'visible'); } catch (e) {} }
+  }
+  if (glOn !== glAttr) { glOn ? map.attributionControl.addAttribution(ATTR_OFM) : map.attributionControl.removeAttribution(ATTR_OFM); glAttr = glOn; }
+  const b = $('base');
+  b.textContent = satOn ? '지도' : '위성';
+  b.setAttribute('aria-pressed', String(satOn));
+  b.setAttribute('aria-label', satOn ? '일반 지도로 보기' : '위성사진으로 보기');
+}
+$('base').onclick = () => { S.base = S.base === 'sat' ? 'map' : 'sat'; save(); applyBase(); };
+applyBase();
+
+function koLabels(style) { // 이름표를 "Gangnam-gu 강남구" 대신 "강남구"로
+  for (const ly of style.layers || []) {
+    const t = ly.layout && ly.layout['text-field'];
+    if (t && JSON.stringify(t).includes('name')) ly.layout['text-field'] = ['coalesce', ['get', 'name:ko'], ['get', 'name:nonlatin'], ['get', 'name']];
+  }
+  return style;
+}
+function hasWebGL() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+}
+function dropGL(why) {
+  glNote('예전 지도 (' + (why && why.message || why || '?') + ')');
+  if (gl) { try { gl.remove(); } catch (e) {} }
+  gl = null; glOn = false; applyBase();
+}
+async function startGL() {
+  if (!hasWebGL()) { glNote('예전 지도 (WebGL 없음)'); return; }
+  glNote('불러오는 중');
+  try {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'maplibre-gl.css?v=5.24.2'; document.head.appendChild(css);
+    const [style] = await Promise.all([
+      getJSON(OFM_STYLE, {}, 15000),
+      loadScript('maplibre-gl.js?v=5.24.2').then(() => loadScript('leaflet-maplibre-gl.js?v=0.1.4')),
+    ]);
+    if (!window.maplibregl || !L.maplibreGL) { glNote('예전 지도 (스크립트 없음)'); return; }
+    glStyle = koLabels(style);
+    gl = L.maplibreGL({ style: glStyle, pane: 'glPane', interactive: false, attributionControl: false,
+      localIdeographFontFamily: '"Apple SD Gothic Neo","Noto Sans KR",sans-serif' }).addTo(map);
+    const gm = gl.getMaplibreMap();
+    const late = setTimeout(() => { if (!glOn) dropGL('15초 넘음'); }, 15000); // 15초 안에 못 그리면 예전 지도로
+    gm.once('load', () => { clearTimeout(late); if (gl) { glOn = true; glNote('깔끔한 지도'); applyBase(); } });
+    if (DEBUG) gm.on('error', e => glNote('오류 ' + ((e && e.error && e.error.message) || '')));
+    gm.on('webglcontextlost', () => dropGL('그림판 꺼짐')); // 아이폰 메모리가 모자라 그림판이 꺼지면 예전 지도로
+  } catch (e) { dropGL(e); }
+}
+
+// ===== 카카오맵 =====
+// 키가 있으면 카카오맵을 먼저 써요. 못 불러오면(키·도메인 문제, 인터넷) 위의 지도가 그대로 나와요.
+const zToLevel = z => Math.min(14, Math.max(1, Math.round(20 - z))); // 카카오 1단계 ≈ 확대 19
+const withTimeout = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(why)), ms))]);
+async function startKakao() {
+  if (!KAKAO_KEY || window.__noKakao) return false;
+  glNote('카카오맵 불러오는 중');
+  try {
+    if (!(window.kakao && window.kakao.maps)) await withTimeout(loadScript(`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(KAKAO_KEY)}&libraries=services&autoload=false`), 10000, '카카오 스크립트 시간 초과');
+    if (!(window.kakao && window.kakao.maps && window.kakao.maps.load)) throw new Error('카카오 스크립트 없음');
+    await withTimeout(new Promise(r => window.kakao.maps.load(r)), 10000, '카카오 준비 시간 초과');
+    const k = window.kakao.maps, c = map.getCenter();
+    $('kmap').hidden = false;
+    const km = new k.Map($('kmap'), { center: new k.LatLng(c.lat, c.lng), level: zToLevel(map.getZoom()) });
+    K = k; kmap = km;
+    $('map').style.visibility = 'hidden';
+    if (gl) { try { gl.remove(); } catch (e) {} gl = null; glOn = false; }
+    K.event.addListener(kmap, 'click', e => emit('click', e.latLng.getLat(), e.latLng.getLng()));
+    K.event.addListener(kmap, 'idle', () => emit('moveend'));
+    K.event.addListener(kmap, 'zoom_changed', () => emit('zoomend'));
+    K.event.addListener(kmap, 'dragstart', () => emit('movestart'));
+    addEventListener('resize', () => kmap && kmap.relayout && kmap.relayout()); // 화면을 돌리면 다시 맞춰요
+    map.attributionControl.remove();
+    live.forEach(o => { o.undo(); draw(o); }); // 이미 그려 둔 표시를 카카오맵으로 옮겨요
+    applyBase(); updHint();
+    glNote('카카오맵');
+    return true;
+  } catch (e) {
+    K = null; kmap = null; $('kmap').hidden = true; $('map').style.visibility = '';
+    glNote('카카오맵 못 씀 (' + (e && e.message || e) + ')');
+    return false;
+  }
+}
+
+// ===== 지도 다루기 (레플릿·카카오 둘 다) =====
+const H = { click: [], moveend: [], zoomend: [], movestart: [] };
+let lastClick = { t: 0, lat: 0, lon: 0 };
+function emit(k, ...a) {
+  if (k === 'click') { // 도형과 지도가 같은 누름을 둘 다 알려도 한 번만
+    const t = Date.now(), L0 = lastClick;
+    if (t - L0.t < 30 && Math.abs(a[0] - L0.lat) < 1e-7 && Math.abs(a[1] - L0.lon) < 1e-7) return;
+    lastClick = { t, lat: a[0], lon: a[1] };
+  }
+  H[k].forEach(f => f(...a));
+}
+map.on('click', e => { if (!K) emit('click', e.latlng.lat, e.latlng.lng); });
+map.on('moveend', () => { if (!K) emit('moveend'); });
+map.on('zoomend', () => { if (!K) emit('zoomend'); });
+map.on('movestart', () => { if (!K) emit('movestart'); });
+const live = new Set(); // 지도에 그려 둔 점·건물 모양
+function draw(o) {
+  if (o.kind === 'pin') { // 번호 핀: 누르면 그 곳 정보
+    const html = `<div class="qpin${o.on ? ' on' : ''}" role="button" aria-label="${esc(o.title || o.label)}"><span>${esc(o.label)}</span></div>`;
+    if (K) {
+      const box = document.createElement('div'); box.innerHTML = html; const el = box.firstChild;
+      el.addEventListener('click', e => { e.stopPropagation(); o.onTap && o.onTap(); });
+      const ov = new K.CustomOverlay({ position: new K.LatLng(o.ll[0], o.ll[1]), content: el, xAnchor: 0.5, yAnchor: 1, clickable: true, zIndex: o.on ? 6 : 4 });
+      ov.setMap(kmap); o.undo = () => ov.setMap(null);
+    } else {
+      const m = L.marker(o.ll, { icon: L.divIcon({ className: '', html, iconSize: [30, 36], iconAnchor: [15, 36] }), interactive: true, zIndexOffset: o.on ? 1000 : 500 });
+      m.on('click', e => { L.DomEvent.stop(e); o.onTap && o.onTap(); });
+      m.addTo(map); o.undo = () => m.remove();
+    }
+    return;
+  }
+  if (K) {
+    if (o.kind === 'dot') {
+      const el = document.createElement('div'); el.innerHTML = o.html;
+      const ov = new K.CustomOverlay({ position: new K.LatLng(o.ll[0], o.ll[1]), content: el.firstChild, xAnchor: 0.5, yAnchor: 0.5, clickable: false, zIndex: 3 });
+      ov.setMap(kmap); o.undo = () => ov.setMap(null);
+    } else {
+      const pgs = o.rings.map(r => {
+        const pg = new K.Polygon({ map: kmap, path: r.map(p => new K.LatLng(p[0], p[1])), strokeWeight: 3, strokeColor: '#ffb547', strokeOpacity: 1, fillColor: '#ffb547', fillOpacity: 0.25 });
+        K.event.addListener(pg, 'click', e => emit('click', e.latLng.getLat(), e.latLng.getLng()));
+        return pg;
+      });
+      o.undo = () => pgs.forEach(pg => pg.setMap(null));
+    }
+  } else {
+    const ly = o.kind === 'dot'
+      ? L.marker(o.ll, { icon: L.divIcon({ className: '', html: o.html, iconSize: [o.size, o.size], iconAnchor: [o.size / 2, o.size / 2] }), interactive: false })
+      : L.polygon(o.rings, { color: '#ffb547', weight: 3, fillOpacity: .25 });
+    ly.addTo(map); o.undo = () => ly.remove();
+  }
+}
+function mark(o) { o.remove = () => { live.delete(o); o.undo(); }; draw(o); live.add(o); return o; }
+const V = {
+  on: (k, f) => H[k].push(f),
+  zoom: () => K ? 20 - kmap.getLevel() : map.getZoom(),
+  center: () => { if (!K) return map.getCenter(); const c = kmap.getCenter(); return { lat: c.getLat(), lng: c.getLng() }; },
+  setView(ll, z) { if (!K) return map.setView(ll, z); kmap.setLevel(zToLevel(z)); kmap.setCenter(new K.LatLng(ll[0], ll[1])); },
+  fitBounds(b, o) {
+    if (!K) return map.fitBounds(b, o);
+    kmap.setBounds(new K.LatLngBounds(new K.LatLng(b[0][0], b[0][1]), new K.LatLng(b[1][0], b[1][1])));
+    if (o && o.maxZoom && kmap.getLevel() < zToLevel(o.maxZoom)) kmap.setLevel(zToLevel(o.maxZoom));
+  },
+  dot: (ll, html, size) => mark({ kind: 'dot', ll, html, size }),
+  pin: (ll, label, onTap, on, title) => mark({ kind: 'pin', ll, label: String(label), onTap, on: !!on, title }),
+  shape: rings => mark({ kind: 'shape', rings }),
+};
+
+let shape = null, pin = null, meDot = null, reqId = 0;
+
+const hint = $('hint');
+function updHint() {
+  const z = V.zoom();
+  hint.textContent = z < 16 ? '건물을 보려면 더 확대해 주세요' : '건물을 누르면 정보가 나와요';
+  hint.classList.toggle('off', $('sheet').classList.contains('on'));
+}
+V.on('moveend', () => { const c = V.center(); S.lat = +c.lat.toFixed(5); S.lon = +c.lng.toFixed(5); S.z = V.zoom(); save(); updHint(); });
+V.on('zoomend', updHint);
+updHint();
+
+// ===== 시트 =====
+const sheet = $('sheet'), body = $('body');
+function openSheet(html) {
+  body.innerHTML = html + `<p class="ver">${K ? '지도 © Kakao · 건물 모양 © OpenStreetMap 기여자' : `지도 © OpenStreetMap 기여자${glOn ? ' · OpenFreeMap' : ''}${S.base === 'sat' ? ' · 위성 © Esri' : ''}`} · 버전 ${BUILD}</p>`;
+  body.scrollTop = 0;
+  sheet.classList.add('on');
+  $('fab').style.bottom = 'calc(env(safe-area-inset-bottom) + 24px + ' + Math.min(sheet.offsetHeight, innerHeight * 0.62) + 'px)';
+  updHint();
+}
+function closeSheet() {
+  sheet.classList.remove('on', 'big');
+  $('fab').style.bottom = '';
+  if (shape) { shape.remove(); shape = null; }
+  if (pin) { pin.remove(); pin = null; }
+  reqId++;
+  updHint();
+}
+$('close').onclick = e => { e.stopPropagation(); closeSheet(); };
+$('grip').onclick = () => sheet.classList.toggle('big');
+L.DomEvent.disableClickPropagation(sheet);
+L.DomEvent.disableScrollPropagation(sheet);
+
+// ===== 계산 =====
+function ringArea(ring) { // ㎡, 작은 건물이라 평면으로 계산
+  if (ring.length < 3) return 0;
+  const lat0 = ring[0][0] * Math.PI / 180, R = 6371008.8;
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [y1, x1] = ring[i], [y2, x2] = ring[(i + 1) % ring.length];
+    a += (x1 * Math.cos(lat0)) * y2 - (x2 * Math.cos(lat0)) * y1;
+  }
+  return Math.abs(a / 2) * (Math.PI / 180) ** 2 * R * R;
+}
+function inRing(pt, ring) {
+  let ins = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i], [yj, xj] = ring[j];
+    if ((yi > pt[0]) !== (yj > pt[0]) && pt[1] < (xj - xi) * (pt[0] - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function dist(a, b) { // m
+  const k = Math.PI / 180, x = (b[1] - a[1]) * k * Math.cos((a[0] + b[0]) / 2 * k), y = (b[0] - a[0]) * k;
+  return Math.sqrt(x * x + y * y) * 6371008.8;
+}
+const pyeong = m2 => m2 / 3.305785;
+const fmtArea = m2 => m2 == null ? '' : `${Math.round(m2).toLocaleString('ko-KR')}㎡ (${Math.round(pyeong(m2)).toLocaleString('ko-KR')}평)`;
+
+// 오버패스 결과 → 건물 목록 [{id,type,tags,rings}]
+function toBuildings(json) {
+  const out = [];
+  for (const el of (json && json.elements) || []) {
+    const tags = el.tags || {};
+    if (!tags.building && !tags['building:part']) continue;
+    let rings = [];
+    if (el.type === 'way' && el.geometry) rings = [el.geometry.map(p => [p.lat, p.lon])];
+    else if (el.type === 'relation' && el.members) rings = el.members.filter(m => m.role !== 'inner' && m.geometry).map(m => m.geometry.map(p => [p.lat, p.lon]));
+    rings = rings.filter(r => r.length >= 3);
+    if (rings.length) out.push({ id: el.id, type: el.type, tags, rings });
+  }
+  return out;
+}
+function pickBuilding(list, pt, strict) { // strict: 누른 자리가 안에 든 건물만 (가까운 건물로 대신하지 않음)
+  const inside = list.filter(b => b.rings.some(r => inRing(pt, r)));
+  const areaOf = b => b.rings.reduce((s, r) => s + ringArea(r), 0);
+  if (inside.length) return inside.sort((a, b) => areaOf(a) - areaOf(b))[0];
+  if (strict) return null;
+  let best = null, bd = 1e9;
+  for (const b of list) for (const r of b.rings) for (const p of r) { const d = dist(pt, p); if (d < bd) { bd = d; best = b; } }
+  return bd <= 12 ? best : null;
+}
+
+const TYPE = { apartments: '아파트', house: '주택', detached: '단독주택', residential: '주거용', commercial: '상업용', retail: '상가', office: '업무용', industrial: '공장', warehouse: '창고', school: '학교', university: '대학교', hospital: '병원', church: '교회', temple: '절', public: '공공건물', government: '관공서', hotel: '호텔', train_station: '역', garage: '차고', garages: '차고', parking: '주차장', construction: '공사 중', kindergarten: '유치원', dormitory: '기숙사', stadium: '경기장', service: '설비', shed: '창고', roof: '지붕', yes: '' };
+const typeName = t => (t in TYPE ? TYPE[t] : t);
+
+// ===== 주소 → 서버용 =====
+function sggOf(a) { // 서울특별시 강남구, 경기도 성남시 분당구, 경기도 양평군
+  return [a.province, a.city, a.county, a.borough || a.city_district].filter(Boolean).filter((v, i, xs) => xs.indexOf(v) === i).join(' ');
+}
+function dongOf(a, tags) {
+  return (tags && (tags['addr:subdistrict'] || tags['addr:village'])) || a.village || a.quarter || a.suburb || a.neighbourhood || a.town || '';
+}
+function ccByBox(lat, lon) { // 주소 서버가 안 될 때 대략 어느 나라인지
+  if (lat > 33 && lat < 38.7 && lon > 124.5 && lon < 131) return 'kr';
+  if (lat > 24 && lat < 45.6 && lon > 129 && lon < 146) return 'jp';
+  return '';
+}
+const JIBUN_RE = /^(산\s*)?\d{1,4}(-\d{1,4})?(번지)?$/;
+function jibunOf(tags) { // 도로 이름 없이 동+번지만 있으면 지번이에요
+  const h = (tags['addr:housenumber'] || '').trim();
+  return (!tags['addr:street'] && (tags['addr:subdistrict'] || tags['addr:place'] || tags['addr:village']) && JIBUN_RE.test(h)) ? h.replace('번지', '') : '';
+}
+
+// ===== 네트워크 =====
+async function getJSON(url, opt = {}, ms = 25000) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, Object.assign({ signal: ctl.signal }, opt));
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) { const e = new Error((j && j.error) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+    return j;
+  } finally { clearTimeout(t); }
+}
+async function overpass(lat, lon) {
+  const q = `[out:json][timeout:20];(way["building"](around:30,${lat},${lon});relation["building"](around:30,${lat},${lon}););out tags geom;`;
+  let last;
+  for (let round = 0; round < 2; round++) { // 공개 서버가 자주 바빠서 세 곳을 두 번까지 돌아요
+    for (const u of OVERPASS) {
+      try { return await getJSON(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 12000); }
+      catch (e) { last = e; }
+    }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  throw last || new Error('지도 자료 서버 응답 없음');
+}
+const nomi = (path, params) => getJSON(`${NOMI}/${path}?` + new URLSearchParams(Object.assign({ format: 'jsonv2', 'accept-language': 'ko', addressdetails: 1 }, params)));
+let woke = false;
+const api = (path, params, ms = 90000) => getJSON(`${API}/api/${path}?` + new URLSearchParams(params), {}, ms).then(j => { woke = true; return j; });
+api('ping', {}).catch(() => {}); // 무료 서버를 미리 깨워 둬요
+startKakao().then(ok => { if (!ok) startGL(); });
+
+function apiErr(e) {
+  const m = (e && e.message) || '';
+  if (/활용신청/.test(m)) return '공공데이터포털에서 "건축HUB 건축물대장정보" 활용신청이 아직 안 됐어요. 신청하면 바로 나와요.';
+  if (e && e.name === 'AbortError') return '서버가 너무 오래 걸려요. 잠시 뒤 다시 눌러 주세요.';
+  if (e && e.status) return m;
+  return '서버에 닿지 못했어요. 부동산 서버가 이 기능이 들어간 새 버전으로 배포돼 있어야 해요.';
+}
+const wakeNote = () => woke ? '' : ' (무료 서버라 처음엔 1분쯤 걸릴 수 있어요)';
+
+// ===== 카카오 주소 (누른 자리의 지번) =====
+// 카카오맵에서 누른 자리를 카카오 주소로 바꿔서, 지도에 보이는 그 땅의 지번으로 건축물대장·실거래가를 찾아요.
+const SIDO = { 서울: '서울특별시', 부산: '부산광역시', 대구: '대구광역시', 인천: '인천광역시', 광주: '광주광역시', 대전: '대전광역시', 울산: '울산광역시',
+  세종: '세종특별자치시', 경기: '경기도', 강원: '강원특별자치도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도', 전남: '전라남도',
+  경북: '경상북도', 경남: '경상남도', 제주: '제주특별자치도' };
+function fromKakao(r) { // 카카오 coord2Address 결과 하나 → {sgg, dong, jibun, ...}
+  const a = r && r.address;
+  if (!a || !a.main_address_no) return null;
+  const sido = SIDO[a.region_1depth_name] || a.region_1depth_name;
+  const no = a.main_address_no + (a.sub_address_no && a.sub_address_no !== '0' ? '-' + a.sub_address_no : '');
+  const ra = r.road_address;
+  return { sgg: [sido, a.region_2depth_name].filter(Boolean).join(' '), dong: a.region_3depth_name, jibun: (a.mountain_yn === 'Y' ? '산 ' : '') + no,
+    jibunAddr: a.address_name, roadAddr: ra ? ra.address_name : '', bname: ra && ra.building_name ? ra.building_name : '' };
+}
+function kakaoAddr(lat, lon) {
+  if (!K || !K.services) return Promise.resolve(null);
+  return withTimeout(new Promise(ok => {
+    try {
+      new K.services.Geocoder().coord2Address(lon, lat, (res, st) => ok(st === K.services.Status.OK && res && res[0] ? fromKakao(res[0]) : null));
+    } catch (e) { ok(null); }
+  }), 8000, '카카오 주소 시간 초과').catch(() => null);
+}
+
+// ===== 건물 누르기 =====
+V.on('click', (lat, lon) => tapAt(lat, lon));
+async function tapAt(lat, lon, preset) {
+  document.activeElement && document.activeElement.blur();
+  $('res').classList.remove('on');
+  if (!preset && V.zoom() < 16) { V.setView([lat, lon], 17); return; }
+  const my = ++reqId;
+  if (shape) { shape.remove(); shape = null; }
+  if (pin) pin.remove();
+  pin = V.dot([lat, lon], '<div class="pin"></div>', 18);
+  openSheet('<p class="load">건물을 찾는 중</p>');
+  let b = null, busy = false, all = null;
+  const kk = preset ? Promise.resolve(null) : kakaoAddr(lat, lon); // 카카오맵이면 누른 자리의 지번을 같이 물어봐요
+  const shapes = preset && preset.jibun ? Promise.resolve(null) // 지번으로 찾은 곳은 위치가 동 가운데라 건물 모양을 고르지 않아요
+    : overpass(lat, lon).then(toBuildings).catch(() => { busy = true; return null; });
+  const ka = await kk;
+  // 카카오 주소가 있으면 건물 모양 서버를 오래 기다리지 않아요. 늦게 오면 모양만 나중에 그려요.
+  all = ka ? await Promise.race([shapes, new Promise(r => setTimeout(() => r(undefined), 3500))]) : await shapes;
+  if (ka && all === undefined) {
+    all = null;
+    shapes.then(list => {
+      const lb = list && pickBuilding(list, [lat, lon], true);
+      if (lb && my === reqId && !shape) { shape = V.shape(lb.rings); if (pin) { pin.remove(); pin = null; } }
+    });
+  }
+  // 카카오 주소가 있으면 누른 자리 안의 건물 모양만 써요. 옆 건물(길 건너 학교 등)을 대신 고르면 정보가 어긋나서요.
+  if (all) b = pickBuilding(all, [lat, lon], !!ka);
+  if (my !== reqId) return;
+  if (b) {
+    shape = V.shape(b.rings);
+    pin.remove(); pin = null;
+  }
+  if (ka) { showBuilding(b, null, lat, lon, null, busy, ka); return; }
+  let addr = null;
+  if (b) {
+    try { const r = await nomi('lookup', { osm_ids: (b.type === 'way' ? 'W' : 'R') + b.id, extratags: 1 }); addr = r && r[0]; } catch (e) { addr = null; }
+  }
+  if (!addr || !addr.address || !addr.address.road) {
+    try { const r = await nomi('reverse', { lat, lon, zoom: 18, extratags: 1 }); if (r && r.address) addr = r; } catch (e) {}
+  }
+  if (my !== reqId) return;
+  showBuilding(b, addr, lat, lon, preset, busy);
+}
+
+function showBuilding(b, place, lat, lon, preset, busy, ka) {
+  const tags = Object.assign({}, (place && place.extratags) || {}, b ? b.tags : {});
+  const a = (place && place.address) || {};
+  const cc = ka ? 'kr' : (a.country_code || '').toLowerCase() || ccByBox(lat, lon);
+  // 건물 모양을 못 받아도 주소 서버가 건물 주소를 주면 그걸로 이어 가요
+  const addrOnly = !b && !(preset && preset.jibun) && !!(a.house_number || (place && (place.category === 'building' || place.addresstype === 'building')));
+  const name = (preset && preset.title) || (ka && ka.bname) || tags.name || tags['name:ko'] || a.building || (place && place.name) || (ka && ka.jibunAddr) || (b || addrOnly ? '이름 없는 건물' : '건물을 못 찾았어요');
+  const road = tags['addr:street'] || a.road || '';
+  const num = (tags['addr:street'] && tags['addr:housenumber']) || a.house_number || '';
+  const pj = !!(preset && preset.jibun);
+  const roadAddr = pj ? preset.sgg : ka ? (ka.roadAddr || ka.jibunAddr) : [a.city || a.province, a.borough || a.county, road, num].filter(Boolean).join(' ');
+  const jibun = (preset && preset.jibun) || (ka && ka.jibun) || jibunOf(tags);
+  const sgg = (preset && preset.sgg) || (ka && ka.sgg) || sggOf(a);
+  const dong = (preset && preset.dong) || (ka && ka.dong) || dongOf(a, tags);
+  const area = b ? b.rings.reduce((s, r) => s + ringArea(r), 0) : null;
+  const lv = tags['building:levels'], ulv = tags['building:levels:underground'];
+  const rows = [];
+  if (b && typeName(tags.building)) rows.push(['종류', esc(typeName(tags.building))]);
+  if (lv) rows.push(['층수', `지상 ${esc(lv)}층` + (ulv ? ` · 지하 ${esc(ulv)}층` : '')]);
+  if (tags.height) rows.push(['높이', `${esc(tags.height)}m`]);
+  if (tags.start_date) rows.push(['지은 해', esc(tags.start_date)]);
+  if (area) rows.push(['바닥 면적', fmtArea(area) + ' <span class="muted">(지도 모양으로 잰 값)</span>']);
+  const ctx = pj || ka ? { sgg, dong, jibun, road: '', num: '', name: '' } : { sgg, dong, jibun, road, num, name: tags.name || '' };
+  let html = `<h2>${esc(name)}</h2>
+    <p class="sub">${b && typeName(tags.building) ? `<span class="badge">${esc(typeName(tags.building))}</span>` : ''}${esc(roadAddr || (place && place.display_name) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`)}${jibun ? ` · ${esc(dong)} ${esc(jibun)}` : ''}</p>`;
+  if (!(preset && preset.jibun) && (cc === 'kr' || ka)) html += `<div class="btns" style="margin:0 0 6px">${routeBtn(name === '건물을 못 찾았어요' ? (ka && ka.jibunAddr) || '도착지' : name, lat, lon)}</div>`;
+  if (preset && preset.jibun) html += `<p class="muted">지번으로 찾았어요. 지도 위치는 그 동의 가운데예요.</p>`;
+  else if (ka) html += `<p class="muted">누른 자리의 카카오 주소 <b>${esc(ka.jibunAddr)}</b>로 찾았어요.</p>`;
+  else if (!b && busy && !ka) html += `<p class="muted">건물 모양 자료 서버가 지금 바빠요.${addrOnly ? ' 주소로 찾은 정보만 보여 줘요.' : ' 잠시 뒤 건물을 다시 눌러 주세요.'}</p>`;
+  else if (!b && !addrOnly && !ka) html += `<p class="muted">누른 자리에서 건물 모양을 찾지 못했어요. 건물 한가운데를 다시 눌러 보세요.</p>`;
+  if (rows.length && !ka) html += `<div class="sec"><h3>지도 정보</h3><dl class="grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
+  if (cc === 'kr' || (!cc && (preset || ka))) {
+    html += `<div class="sec" id="reg"><h3>건축물대장</h3><p class="load">건축물대장을 불러오는 중${wakeNote()}</p></div>
+      <div class="sec" id="near"><h3>이 동네 실거래가</h3><p class="muted">${esc(dong || '이 동네')}의 최근 3개월 아파트·오피스텔·빌라·주택·상가 거래예요.</p><div class="btns"><button class="chip acc" type="button" id="nearBtn">실거래가 보기</button></div></div>`;
+  } else if (cc === 'jp') {
+    html += `<div class="sec"><h3>일본 건물</h3><p class="muted">일본은 건물 공개 자료가 적어서 지도 정보와 주소만 보여 줘요.</p></div>`;
+  } else if (cc) {
+    html += `<div class="sec"><p class="muted">건축물대장과 실거래가는 한국 건물만 보여 줘요.</p></div>`;
+  }
+  openSheet(html);
+  if (cc === 'kr' || (!cc && (preset || ka))) {
+    $('nearBtn').onclick = () => loadNear(ctx);
+    if (!b && !addrOnly && !(preset && preset.jibun) && !ka) regForm(ctx, null, '건물을 먼저 골라 주세요. 지번을 알면 아래에 넣어도 돼요.');
+    else loadReg(ctx);
+  }
+}
+
+async function loadReg(ctx) {
+  const my = reqId, box = () => $('reg');
+  if (!ctx.sgg) { regForm(ctx, null, '이 자리의 시·군·구를 알지 못했어요.'); return; }
+  box().innerHTML = `<h3>건축물대장</h3><p class="load">건축물대장을 불러오는 중${wakeNote()}</p>`;
+  try {
+    const p = { sgg: ctx.sgg, dong: ctx.dong };
+    if (ctx.jibun) p.jibun = ctx.jibun;
+    if (ctx.road && ctx.num) { p.road = ctx.road; p.num = ctx.num; }
+    if (ctx.name) p.name = ctx.name;
+    const r = await api('building', p);
+    if (my !== reqId || !box()) return;
+    if (r.찾음 && r.건물 && r.건물.length) {
+      if (r.법정동) ctx.legal = r.법정동;
+      if (r.지번) ctx.jibun = r.지번;
+      box().innerHTML = `<h3>건축물대장</h3><p class="muted">${esc(r.지역)}${r.지번 ? ' ' + esc(r.지번) : ''} · 건물 ${r.건물.length}개</p>` + r.건물.map(bldCard).join('') +
+        `<p class="muted">출처: 국토교통부 건축물대장(공공데이터포털)</p>`;
+    } else {
+      regForm(ctx, r.동목록 || [], r.찾음 === false && ctx.jibun ? '그 지번에 등록된 건물이 없어요. 법정동과 번지를 확인해 주세요.' : (r.안내 || '건축물대장을 찾지 못했어요.'), r.법정동);
+    }
+  } catch (e) {
+    if (my !== reqId || !box()) return;
+    box().innerHTML = `<h3>건축물대장</h3><p class="err">${esc(apiErr(e))}</p><div class="btns"><button class="chip" type="button" id="regRetry">다시 불러오기</button></div>`;
+    $('regRetry').onclick = () => loadReg(ctx);
+  }
+}
+function bldCard(x) {
+  const t = [x.건물명, x.동].filter(Boolean).join(' ') || '이름 없음';
+  const g = [];
+  const add = (k, v) => { if (v != null && v !== '' && v !== 0) g.push(`<dt>${k}</dt><dd>${v}</dd>`); };
+  add('주용도', esc(x.주용도) + (x.기타용도 && x.기타용도 !== x.주용도 ? ` <span class="muted">(${esc(x.기타용도)})</span>` : ''));
+  add('층수', (x.지상층 != null ? `지상 ${x.지상층}층` : '') + (x.지하층 ? ` · 지하 ${x.지하층}층` : ''));
+  add('연면적', x.연면적 ? fmtArea(x.연면적) : '');
+  add('사용승인', esc(x.사용승인일 || ''));
+  add('구조', esc(x.구조));
+  add('대지면적', x.대지면적 ? fmtArea(x.대지면적) : '');
+  add('건축면적', x.건축면적 ? fmtArea(x.건축면적) : '');
+  add('건폐율·용적률', (x.건폐율 || x.용적률) ? `${x.건폐율 ?? '-'}% · ${x.용적률 ?? '-'}%` : '');
+  add('높이', x.높이m ? `${x.높이m}m` : '');
+  add('세대·가구', (x.세대 || x.가구) ? [x.세대 ? `${x.세대}세대` : '', x.가구 ? `${x.가구}가구` : ''].filter(Boolean).join(' · ') : '');
+  add('승강기', x.승강기 ? `${x.승강기}대` : '');
+  add('지번', esc(x.지번주소));
+  add('도로명', esc(x.도로명주소));
+  return `<div class="card"><b>${esc(t)}</b> ${x.주부속 ? `<span class="badge">${esc(x.주부속)}</span>` : ''}<dl class="grid">${g.join('')}</dl></div>`;
+}
+function regForm(ctx, dongs, msg, guess) {
+  const box = $('reg'); if (!box) return;
+  const list = (dongs || []).filter(Boolean);
+  const pick = guess || ctx.legal || '';
+  box.innerHTML = `<h3>건축물대장</h3><p class="muted">${esc(msg)}</p>
+    <div class="form">${list.length ? `<select id="fDong" aria-label="법정동">${list.map(d => `<option${d === pick ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>`
+      : `<input id="fDong" placeholder="법정동 (예: 역삼동)" value="${esc(pick || ctx.dong || '')}" aria-label="법정동">`}
+    <input id="fJibun" inputmode="text" placeholder="번지 (예: 364-1)" value="${esc(ctx.jibun || '')}" aria-label="번지">
+    <button class="chip acc" type="button" id="fGo">조회</button></div>`;
+  $('fGo').onclick = () => {
+    const j = $('fJibun').value.trim().replace(/\s+/g, ' ');
+    if (!JIBUN_RE.test(j.replace(/^산 /, '산'))) { $('fJibun').focus(); $('fJibun').placeholder = '숫자로 넣어 주세요 (예: 364-1)'; $('fJibun').value = ''; return; }
+    loadReg(Object.assign(ctx, { dong: $('fDong').value.trim(), jibun: j, road: '', num: '' }));
+  };
+}
+
+async function loadNear(ctx) {
+  const box = $('near'), my = reqId;
+  const dong = ctx.legal || ctx.dong;
+  if (!ctx.sgg || !dong) { box.innerHTML = '<h3>이 동네 실거래가</h3><p class="err">동 이름을 알지 못해 실거래가를 찾을 수 없어요.</p>'; return; }
+  box.innerHTML = `<h3>이 동네 실거래가</h3><p class="load">${esc(dong)} 거래를 모으는 중${wakeNote()}</p>`;
+  try {
+    const r = await api('nearby', { sgg: ctx.sgg, dong, months: 3, jibun: ctx.jibun || '' }, 120000);
+    if (my !== reqId || !$('near')) return;
+    let h = `<h3>이 동네 실거래가</h3><p class="muted">${esc(r.지역)} · ${esc(r.기간)}</p>`;
+    if (!r.결과 || !r.결과.length) h += '<p class="muted">이 기간에 신고된 거래가 없어요.</p>';
+    for (const k of r.결과 || []) {
+      h += `<div class="kind"><h4>${esc(k.종류)} <span class="muted">${k.건수}건 · 중간값 ${esc((k.가격 && k.가격.중앙값) || '-')}</span></h4>` +
+        k.최근.map(t => `<div class="tr${t.같은지번 ? ' same' : ''}"><span>${esc(t.이름 || k.종류)}${t.같은지번 ? ' <span class="badge">이 건물</span>' : ''}<br><span class="muted">${esc(t.계약일)} · ${t.면적 ? esc(Math.round(t.면적 * 10) / 10) + '㎡' : ''}${t.층 ? ' · ' + esc(t.층) + '층' : ''}${t.지번 ? ' · ' + esc(t.지번) : ''}</span></span><span class="p">${esc(t.가격)}</span></div>`).join('') + '</div>';
+    }
+    if (r.실패) h += `<p class="muted">못 가져온 종류: ${esc(Object.keys(r.실패).join(', '))}</p>`;
+    h += `<p class="muted">${esc(r.참고 || '')}</p>`;
+    box.innerHTML = h;
+  } catch (e) {
+    if (my !== reqId || !$('near')) return;
+    box.innerHTML = `<h3>이 동네 실거래가</h3><p class="err">${esc(apiErr(e))}</p><div class="btns"><button class="chip" type="button" id="nearRetry">다시 불러오기</button></div>`;
+    $('nearRetry').onclick = () => loadNear(ctx);
+  }
+}
+
+// ===== 찾기 =====
+const JADDR = /^(.*?)([가-힣0-9]+(?:동|리|가))\s+(산\s*)?(\d{1,4}(?:-\d{1,4})?)(?:번지)?$/;
+$('sf').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) { clearMarks(); $('res').classList.remove('on'); return; } // 빈칸으로 찾기를 누르면 핀을 지워요
+  $('q').blur();
+  const box = $('res');
+  box.innerHTML = '<p class="load" style="padding:12px 16px;margin:0">찾는 중</p>';
+  box.classList.add('on');
+  const jm = q.match(JADDR);
+  const ask = parseAsk(q);
+  if (ask) { // "미금역 근처 카페" 같은 질문
+    try { showAsk(await askNearby(ask), box); } catch (err) { box.innerHTML = '<p class="err" style="padding:12px 16px;margin:0">근처 장소를 찾지 못했어요. 잠시 뒤 다시 해 주세요.</p>'; }
+    S.recent = [q].concat(S.recent.filter(v => v !== q)).slice(0, 6); save(); drawRecent();
+    return;
+  }
+  clearMarks();
+  try {
+    let r = await kakaoSearch(q); // 카카오맵이면 카카오 검색 먼저 (아파트·상호도 찾아요)
+    if (r && r.length) {
+      box.innerHTML = r.map((x, i) => `<button type="button" role="option" data-i="${i}"><span class="n">${i + 1}</span>${esc(x.name)}<small>${esc(x.display_name)}</small></button>`).join('');
+      const pick = i => { dropPins(r.map(x => ({ lat: x.lat, lon: x.lon, title: x.name })), pick, i); go(r[i], q, null); };
+      box.querySelectorAll('button').forEach(b => b.onclick = () => pick(+b.dataset.i));
+      dropPins(r.map(x => ({ lat: x.lat, lon: x.lon, title: x.name })), pick);
+      if (r.length === 1) pick(0); // 하나만 나오면 바로 그 곳으로
+      return;
+    }
+    try { r = await nomi('search', { q, countrycodes: 'kr,jp', limit: 6 }); }
+    catch (e1) { r = await photon(q); }
+    if ((!r || !r.length) && jm) r = await nomi('search', { q: (jm[1] + ' ' + jm[2]).trim(), countrycodes: 'kr', limit: 6 });
+    if (!r || !r.length) { box.innerHTML = '<p class="muted" style="padding:12px 16px;margin:0">찾지 못했어요. "강남구 역삼동"처럼 써 보세요.</p>'; return; }
+    box.innerHTML = r.map((x, i) => `<button type="button" role="option" data-i="${i}"><span class="n">${i + 1}</span>${esc(x.name || x.display_name.split(',')[0])}<small>${esc(x.display_name)}</small></button>`).join('');
+    const pts = r.map(x => ({ lat: +x.lat, lon: +x.lon, title: x.name || x.display_name.split(',')[0] }));
+    const pick = i => { dropPins(pts, pick, i); go(r[i], q, jm); };
+    box.querySelectorAll('button').forEach(b => b.onclick = () => pick(+b.dataset.i));
+    dropPins(pts, pick);
+  } catch (err) {
+    box.innerHTML = '<p class="err" style="padding:12px 16px;margin:0">지도 검색 서버에 닿지 못했어요. 잠시 뒤 다시 해 주세요.</p>';
+  }
+};
+// ===== 질문 찾기: "미금역 근처 카페 찾아줘" =====
+const CATS = [ // 카카오 장소 분류 코드
+  [/카페|커피|까페|디저트/, 'CE7', '카페'], [/맛집|음식점|식당|밥집|먹을\s*곳|점심|저녁/, 'FD6', '음식점'], [/편의점/, 'CS2', '편의점'],
+  [/주차/, 'PK6', '주차장'], [/병원|의원|치과|한의원/, 'HP8', '병원'], [/약국/, 'PM9', '약국'], [/은행|atm/i, 'BK9', '은행'],
+  [/지하철|전철역/, 'SW8', '지하철역'], [/마트|슈퍼/, 'MT1', '마트'], [/주유소|충전소/, 'OL7', '주유소·충전소'], [/호텔|숙박|모텔/, 'AD5', '숙박'],
+  [/학원/, 'AC5', '학원'], [/학교/, 'SC4', '학교'], [/부동산|중개/, 'AG2', '부동산 중개'], [/관광|명소/, 'AT4', '관광명소'], [/문화|공연|영화관|미술관|박물관/, 'CT1', '문화시설'],
+];
+function parseAsk(q) { // → {place, what} 또는 null
+  const t = q.replace(/[?？!.]+$/, '').replace(/\s*(좀|를|을)?\s*(찾아\s*줘|찾아\s*주세요|알려\s*줘|알려\s*주세요|추천해\s*줘|추천|보여\s*줘|있어|있나요|어디야|어디)\s*$/, '').trim();
+  const m = t.match(/^(.+?)\s*(?:역\s*)?(근처|주변|부근|인근|앞|옆|가까운)(?:에\s*있는|에|의)?\s+(.+)$/);
+  if (!m) return null;
+  let place = m[1].trim(), what = m[3].replace(/\s*(들|곳)$/, '').trim();
+  if (/역\s*(근처|주변|부근|인근|앞|옆|가까운)/.test(t) && !/역$/.test(place)) place += '역';
+  if (!place || !what) return null;
+  return { place, what, here: /^(내|여기|지금|현재)(\s*위치)?$/.test(place) };
+}
+const qMarks = [];
+function clearMarks() { while (qMarks.length) qMarks.pop().remove(); }
+// 찾은 곳마다 번호 핀을 꽂고, 핀이 다 보이게 지도를 맞춰요
+function dropPins(items, onTap, sel, extra) { // items: [{lat, lon, title}]
+  clearMarks();
+  items.forEach((x, i) => qMarks.push(V.pin([x.lat, x.lon], i + 1, () => onTap(i), i === sel, x.title)));
+  if (sel != null) return;
+  const pts = items.map(x => [x.lat, x.lon]).concat(extra ? [extra] : []);
+  if (pts.length === 1) V.setView(pts[0], 16);
+  else if (pts.length) V.fitBounds([[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]], { maxZoom: 17 });
+}
+function kplaces(fn) {
+  return withTimeout(new Promise(ok => { try { fn(ok); } catch (e) { ok([]); } }), 8000, '카카오 검색 시간 초과').catch(() => []);
+}
+async function askNearby(a) {
+  if (!K || !K.services) return { err: '근처 찾기는 카카오맵이 열려 있을 때만 돼요.' };
+  const P = new K.services.Places(), OK = K.services.Status.OK;
+  let c, placeName;
+  if (a.here) { const v = V.center(); c = { lat: v.lat, lng: v.lng }; placeName = '지도 가운데'; }
+  else {
+    const hits = await kplaces(ok => P.keywordSearch(a.place, (r, st) => ok(st === OK ? r : [])));
+    if (!hits.length) return { err: `"${a.place}"을(를) 찾지 못했어요.` };
+    const h = hits.find(x => x.category_group_code === 'SW8') && /역$/.test(a.place) ? hits.find(x => x.category_group_code === 'SW8') : hits[0];
+    c = { lat: +h.y, lng: +h.x }; placeName = h.place_name;
+  }
+  const cat = CATS.find(([re]) => re.test(a.what));
+  const loc = new K.LatLng(c.lat, c.lng), opt = { location: loc, radius: 1000, sort: K.services.SortBy ? K.services.SortBy.DISTANCE : 'distance', size: 15 };
+  const list = cat
+    ? await kplaces(ok => P.categorySearch(cat[1], (r, st) => ok(st === OK ? r : []), opt))
+    : await kplaces(ok => P.keywordSearch(a.what, (r, st) => ok(st === OK ? r : []), opt));
+  return { placeName, center: c, label: cat ? cat[2] : a.what, list: list.slice(0, 15) };
+}
+// 카카오맵 길찾기 링크: 지금 위치에서 그곳까지 (카카오맵 앱이 있으면 앱으로 열려요)
+const routeUrl = (name, lat, lon) => `https://map.kakao.com/link/to/${encodeURIComponent(String(name || '도착지').replace(/,/g, ' '))},${(+lat).toFixed(6)},${(+lon).toFixed(6)}`;
+const routeBtn = (name, lat, lon) => `<a class="chip acc" id="routeBtn" href="${esc(routeUrl(name, lat, lon))}" target="_blank" rel="noopener">길찾기</a>`;
+const fmtDist = m => { m = +m; return !m && m !== 0 ? '' : m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`; };
+function showAsk(r, box) {
+  clearMarks();
+  if (r.err || !r.list.length) {
+    box.innerHTML = `<p class="muted" style="padding:12px 16px;margin:0">${esc(r.err || `${r.placeName} 1km 안에서 ${r.label}을(를) 찾지 못했어요.`)}</p>`;
+    return;
+  }
+  box.innerHTML = `<p class="qhead">${esc(r.placeName)} 근처 ${esc(r.label)} ${r.list.length}곳 · 가까운 순</p>` +
+    r.list.map((x, i) => `<button type="button" role="option" data-i="${i}"><span class="d">${esc(fmtDist(x.distance))}</span><span class="n">${i + 1}</span>${esc(x.place_name)}<small>${esc((x.category_name || '').split('>').pop().trim())} · ${esc(x.road_address_name || x.address_name)}</small></button>`).join('');
+  dropPins(r.list.map(x => ({ lat: +x.y, lon: +x.x, title: x.place_name })), i => placeSheet(r, i), null, [r.center.lat, r.center.lng]);
+  box.querySelectorAll('button').forEach(b => b.onclick = () => placeSheet(r, +b.dataset.i));
+}
+function placeSheet(r, i) {
+  const x = r.list[i];
+  $('res').classList.remove('on');
+  dropPins(r.list.map(y => ({ lat: +y.y, lon: +y.x, title: y.place_name })), j => placeSheet(r, j), i);
+  V.setView([+x.y, +x.x], 17);
+  if (shape) { shape.remove(); shape = null; }
+  if (pin) { pin.remove(); pin = null; }
+  reqId++;
+  const tel = x.phone ? `<dt>전화</dt><dd><a href="tel:${esc(x.phone.replace(/[^0-9+]/g, ''))}" style="color:var(--acc)">${esc(x.phone)}</a></dd>` : '';
+  const url = /^https?:\/\/place\.map\.kakao\.com\//.test(x.place_url || '') ? x.place_url : '';
+  openSheet(`<h2>${i + 1}. ${esc(x.place_name)}</h2>
+    <p class="sub">${esc((x.category_name || '').split('>').slice(-2).join(' · '))}</p>
+    <div class="sec"><dl class="grid"><dt>거리</dt><dd>${esc(r.placeName)}에서 ${esc(fmtDist(x.distance))}</dd>
+      <dt>주소</dt><dd>${esc(x.road_address_name || x.address_name)}</dd>${tel}</dl>
+      <div class="btns">${routeBtn(x.place_name, x.y, x.x)}${url ? `<a class="chip" href="${esc(url)}" target="_blank" rel="noopener">카카오맵에서 보기</a>` : ''}
+      <button class="chip" type="button" id="bldBtn">이 건물 정보</button>
+      <button class="chip" type="button" id="listBtn">목록</button></div></div>`);
+  $('bldBtn').onclick = () => tapAt(+x.y, +x.x);
+  $('listBtn').onclick = () => { closeSheet(); $('res').classList.add('on'); };
+}
+
+function kakaoSearch(q) {
+  if (!K || !K.services) return Promise.resolve(null);
+  const ask = (fn) => withTimeout(new Promise(ok => { try { fn(ok); } catch (e) { ok([]); } }), 8000, '카카오 검색 시간 초과').catch(() => []);
+  const addr = ask(ok => new K.services.Geocoder().addressSearch(q, (res, st) => ok(st === K.services.Status.OK ? res : [])));
+  const place = ask(ok => new K.services.Places().keywordSearch(q, (res, st) => ok(st === K.services.Status.OK ? res : []), { size: 8 }));
+  return Promise.all([addr, place]).then(([A, P]) => {
+    const out = [];
+    for (const a of A || []) {
+      const point = /ADDR$/.test(a.address_type || '');
+      out.push({ name: a.address_name, display_name: point ? '주소' : '지역', lat: +a.y, lon: +a.x,
+        category: point ? 'building' : 'place', addresstype: point ? 'building' : 'quarter', address: { country_code: 'kr' } });
+    }
+    for (const p of (P || []).slice(0, 8)) {
+      out.push({ name: p.place_name, display_name: p.road_address_name || p.address_name, lat: +p.y, lon: +p.x,
+        category: 'building', addresstype: 'building', address: { country_code: 'kr' } });
+    }
+    return out.slice(0, 10);
+  });
+}
+async function photon(q) { // 예비 검색 결과를 노미나팀 모양으로 바꿔요
+  const j = await getJSON(`${PHOTON}/api/?` + new URLSearchParams({ q, limit: 8, lat: V.center().lat, lon: V.center().lng }), {}, 15000);
+  return ((j && j.features) || []).filter(f => /^(KR|JP)$/i.test((f.properties || {}).countrycode || '')).slice(0, 6).map(f => {
+    const p = f.properties || {}, [lon, lat] = f.geometry.coordinates, ex = p.extent;
+    const parts = [p.name, p.street && [p.street, p.housenumber].filter(Boolean).join(' '), p.district || p.locality, p.city || p.county, p.state, p.country].filter(Boolean);
+    return { name: p.name || parts[0], display_name: parts.filter((v, i, xs) => xs.indexOf(v) === i).join(', '), lat, lon,
+      category: p.osm_key === 'building' ? 'building' : p.osm_key, addresstype: p.type === 'house' ? 'building' : p.type,
+      boundingbox: ex ? [ex[3], ex[1], ex[0], ex[2]] : null,
+      address: { country_code: (p.countrycode || '').toLowerCase(), house_number: p.housenumber } };
+  });
+}
+function go(x, q, jm) {
+  $('res').classList.remove('on');
+  S.recent = [q].concat(S.recent.filter(v => v !== q)).slice(0, 6); save(); drawRecent();
+  const lat = +x.lat, lon = +x.lon;
+  const bb = x.boundingbox && x.boundingbox.map(Number);
+  const isPoint = ['building', 'house'].includes(x.category || x.class) || x.addresstype === 'building' || !!jm || (x.address && x.address.house_number);
+  if (isPoint) {
+    const a = x.address || {};
+    const pre = jm && (a.country_code || '') === 'kr' ? { sgg: sggOf(a), dong: jm[2], jibun: (jm[3] ? '산 ' : '') + jm[4], title: `${jm[2]} ${jm[3] ? '산 ' : ''}${jm[4]}` } : null;
+    V.setView([lat, lon], pre ? 16 : 18);
+    tapAt(lat, lon, pre);
+  } else if (bb) {
+    V.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { maxZoom: 17 });
+    closeSheet();
+  } else V.setView([lat, lon], 16);
+}
+function drawRecent() {
+  $('recent').innerHTML = S.recent.map((v, i) => `<button type="button" data-i="${i}">${esc(v)}</button>`).join('');
+  $('recent').querySelectorAll('button').forEach(b => b.onclick = () => { $('q').value = S.recent[+b.dataset.i]; $('sf').requestSubmit ? $('sf').requestSubmit() : $('sf').onsubmit(new Event('submit')); });
+}
+drawRecent();
+$('q').addEventListener('focus', () => { if ($('res').innerHTML) $('res').classList.add('on'); });
+V.on('movestart', () => $('res').classList.remove('on'));
+
+// ===== 내 위치 =====
+$('locate').onclick = () => {
+  if (!navigator.geolocation) return;
+  hint.textContent = '내 위치를 찾는 중'; hint.classList.remove('off');
+  navigator.geolocation.getCurrentPosition(p => {
+    const ll = [p.coords.latitude, p.coords.longitude];
+    if (meDot) meDot.remove();
+    meDot = V.dot(ll, '<div class="me"></div>', 16);
+    V.setView(ll, 17);
+  }, () => { hint.textContent = '위치를 못 가져왔어요. 설정에서 사파리 위치 허용을 확인해 주세요.'; hint.classList.remove('off'); }, { enableHighAccuracy: true, timeout: 12000 });
+};
+
+// 시험용
+window.__mapapp = { routeUrl, parseAsk, askNearby, qMarks, kakaoSearch, fromKakao, glState: () => glWhy, kakaoOn: () => !!K, V, startKakao, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
+}
+</script>
+</body>
+</html>

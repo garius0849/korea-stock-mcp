@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://garius0849.github.io/korea-stock-mcp/sitemap.xml

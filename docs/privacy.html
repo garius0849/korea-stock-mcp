@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>회원 정보 안내 | 저평가 주식찾기</title>
+<meta name="description" content="회원으로 쓸 때 무엇을 저장하고, 어디에 얼마나 두며, 어떻게 지우는지 안내합니다. 이름, 이메일, 전화번호는 받지 않습니다.">
+<link rel="canonical" href="https://garius0849.github.io/korea-stock-mcp/privacy.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="회원 정보 안내 | 저평가 주식찾기">
+<meta property="og:description" content="회원으로 쓸 때 무엇을 저장하고, 어디에 얼마나 두며, 어떻게 지우는지 안내합니다. 이름, 이메일, 전화번호는 받지 않습니다.">
+<meta property="og:url" content="https://garius0849.github.io/korea-stock-mcp/privacy.html">
+<meta property="og:site_name" content="저평가 주식찾기">
+<meta name="theme-color" content="#0f3d2e" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c2b20" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="https://garius0849.github.io/korea-stock-mcp/manifest.webmanifest">
+<link rel="apple-touch-icon" href="https://garius0849.github.io/korea-stock-mcp/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="저평가 주식찾기">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.6' fill='%23fff' stroke='%2300805a' stroke-width='2.4'/%3E%3Ccircle cx='8' cy='8' r='2.7' fill='%2300805a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<meta name="site-build" content="ae8a4bd">
+<link rel="stylesheet" href="assets/style.css?v=ae8a4bd">
+<script>document.documentElement.classList.add('js');
+// 바탕화면 아이콘으로 바로 열었으면 메뉴의 나가기를 숨긴다. 앱 홈에서 들어왔을 때(viaHome)는 그대로 둔다
+(function(){var via=false;try{via=sessionStorage.getItem('viaHome')==='1'}catch(e){}if(!via&&(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))document.documentElement.classList.add('ownicon')})();
+// 예전 화면이 캐시에 남아 있으면(홈 화면 아이콘·사파리) 새 화면으로 다시 연다
+(function(){if(!/github\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='ae8a4bd')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}).catch(function(){})})();</script>
+<script src="assets/app.js?v=ae8a4bd" defer></script>
+<script src="assets/member.js?v=ae8a4bd" data-api="https://korea-stock-web-api.onrender.com" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="nav"><div class="wrap"><button class="menub" type="button" id="menu-open" aria-label="메뉴 열기" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><i></i></button><a class="logo" href="index.html?v=ae8a4bd"><i></i>저평가 주식찾기</a></div></header>
+<dialog class="drawer" id="menu" aria-label="메뉴"><div class="dr-in" tabindex="-1" autofocus>
+<div class="dr-h"><button class="menub x" type="button" id="menu-close" aria-label="메뉴 닫기"><i></i></button><a class="logo" href="index.html?v=ae8a4bd"><i></i>저평가 주식찾기</a></div>
+<nav class="menu" aria-label="주요 메뉴"><a href="index.html?v=ae8a4bd">순위</a><a href="finder.html?v=ae8a4bd">조건 검색</a><a href="review.html?v=ae8a4bd">종목 리뷰</a><a href="report.html?v=ae8a4bd">PDF 리포트</a><a href="member.html?v=ae8a4bd" aria-current="page">내 종목</a><a href="method.html?v=ae8a4bd">기준·용어</a></nav>
+<a class="exitb" href="home/">‹ 나가기<small>앱 홈으로</small></a>
+</div></dialog>
+<main id="main">
+<section class="hero"><div class="wrap">
+<h1>회원 정보 안내</h1>
+<p class="lead">이름, 이메일, 전화번호, 비밀번호는 받지 않습니다. 내 종목과 알림에 꼭 필요한 것만 저장하고, 탈퇴하면 바로 지웁니다.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>저장하는 것</h2>
+<dl class="terms"><dt>회원 코드</dt><dd>알아볼 수 없게 바꾼 값(해시)만 저장합니다. 원래 코드는 운영자도 볼 수 없어서, 잃어버리면 찾아 드릴 수 없습니다.<small>두는 기간: 탈퇴할 때까지</small></dd><dt>로그인 기록</dt><dd>로그인한 기기를 알아보는 값을 알아볼 수 없게 바꿔(해시) 저장합니다.<small>두는 기간: 로그아웃하거나 마지막으로 쓰고 180일이 지날 때까지</small></dd><dt>관심 종목과 알림 설정</dt><dd>담은 종목, 어떤 공시를 알림으로 받을지.<small>두는 기간: 탈퇴할 때까지</small></dd><dt>알림 받을 기기 주소</dt><dd>알림을 켰을 때 아이폰(애플)이나 브라우저가 만들어 준 주소와 암호 열쇠. 기기 이름이나 전화번호는 들어 있지 않습니다.<small>두는 기간: 알림을 끄거나 탈퇴할 때까지</small></dd><dt>보낸 알림 기록</dt><dd>어떤 종목의 어떤 공시를 알려 드렸는지.<small>두는 기간: 180일</small></dd><dt>가입한 날과 마지막으로 쓴 날</dt><dd>가입만 하고 아무것도 담지 않은 자리는 7일 뒤에 비웁니다.<small>두는 기간: 탈퇴할 때까지</small></dd></dl>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>어디에 두고 누구에게 가나</h2>
+<ul class="list">
+<li>회원 자료는 해외 업체인 Neon의 데이터베이스(미국)에 두고, 서버는 해외 업체인 Render를 씁니다.</li>
+<li>알림은 애플, 구글 같은 기기 회사의 알림 서비스를 거쳐 갑니다. 내용은 암호로 바꿔 보냅니다.</li>
+<li>접속 주소(IP)는 장난 가입과 지나친 요청을 막으려고 서버 메모리에서 잠깐 쓰고 회원 자료에는 저장하지 않습니다. Render 같은 업체의 접속 기록에는 남을 수 있습니다.</li>
+<li>회원 자료를 팔거나 광고에 쓰지 않습니다.</li>
+<li>쓰는 기기에는 로그인 상태, 회원 코드, 관심 종목이 저장됩니다. 로그아웃하거나 브라우저 자료를 지우면 사라집니다.</li>
+</ul>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>보고, 고치고, 지우기</h2>
+<ul class="list">
+<li>저장된 관심 종목과 알림 기록은 <a href="member.html?v=ae8a4bd">내 종목</a>에서 볼 수 있습니다.</li>
+<li>관심 종목과 알림 설정은 같은 화면에서 바로 바꿉니다.</li>
+<li>맨 아래의 회원 탈퇴를 누르면 위 자료가 모두 바로 지워집니다.</li>
+</ul>
+</div></section>
+</main>
+<footer class="band"><div class="wrap">
+<b>저평가 주식찾기</b>
+<span>시가총액은 네이버 금융 시세(2026년 12월 24일 기준), 재무 수치는 금융감독원 DART의 사업보고서와 분기보고서, 관리종목은 한국거래소에서 가져왔습니다.</span>
+<span>단순 지표 순위이며 특정 종목의 매수·매도를 권유하지 않습니다. 투자 판단과 책임은 본인에게 있습니다. 운영자는 이 사이트로 어떤 대가도 받지 않습니다.</span>
+<span><a href="method.html">선정 기준과 용어 설명</a> · <a href="privacy.html">회원 정보 안내</a></span>
+<span class="ver">화면 버전 ae8a4bd</span>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>상황별 필수회화게임</title>
+<meta name="description" content="비즈니스, 일상생활, 여행 상황별로 꼭 필요한 영어 회화를 단어 퀴즈와 회화 연습으로 익히는 게임입니다.">
+<!-- 홈 화면 아이콘: 아이폰에서 앱처럼 전체 화면으로 열려요 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="회화게임">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#160f38">
+<meta http-equiv="Cache-Control" content="no-cache">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Figtree:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#160f38;--bg2:#1d1548;--card:#261c5e;--card2:#30257a;--ink:#ffffff;--soft:#bdb6ec;--line:#3d3290;--chip:#352a80;--gold:#ffcc33;--gold2:#d99a00;--biz:#4f8dff;--life:#2fd27c;--trip:#ff6f5b;--ok:#3ee08c;--okbg:#123d33;--no:#ff6a78;--nobg:#4a1a3a;--dark:#1a1238}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% -10%,#3a2a9a 0%,transparent 60%),radial-gradient(80% 40% at 100% 30%,rgba(255,111,91,.14),transparent 70%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.55 "Figtree","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.jua,.stats b,.qk b,.big,.rtitle,.lvl b,.sno,.qcount,.meter b,.qlabel{font-family:"Jua","Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-align:inherit}
+button[disabled]{cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.in{max-width:620px;margin:0 auto}
+main{padding:14px max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 48px) max(16px,env(safe-area-inset-left))}
+/* HUD */
+.hud{display:flex;align-items:center;gap:10px;background:rgba(10,6,34,.45);border:2px solid var(--line);border-radius:999px;padding:6px 14px 6px 6px}
+.lvl{flex:none;width:52px;height:52px;border-radius:50%;background:linear-gradient(160deg,#ffe07a,var(--gold) 50%,var(--gold2));color:var(--dark);display:grid;place-items:center;line-height:1;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.lvl small{font-size:9px;font-weight:900;letter-spacing:.06em;margin-top:6px}.lvl b{font-size:24px;margin-top:-6px}
+.xpw{flex:1;display:flex;flex-direction:column;gap:4px}
+.xpt{font-size:13px;color:var(--soft)}.xpt b{color:var(--ink)}
+.xpb{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.xpb i{display:block;height:100%;background:linear-gradient(90deg,#7c6bff,#c46bff);border-radius:6px}
+.tot{flex:none;color:var(--gold);font-weight:900;font-size:16px}.tot small{color:var(--soft);font-weight:700}
+/* 메인 */
+.hero{padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+.hero.slim{padding-bottom:0}
+.hero h1{margin:18px 0 0;font-size:clamp(40px,12vw,58px);line-height:1;text-shadow:0 4px 0 #0b0726,0 0 30px rgba(124,107,255,.55)}
+.hero h1 span{display:block;font-size:.5em;color:var(--gold);margin-bottom:6px;text-shadow:0 3px 0 #0b0726}
+.sub{margin:10px 0 0;color:var(--soft)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.stats div{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 10px;text-align:center}
+.stats b{display:block;font-size:28px;line-height:1.15}
+.stats span{font-size:12.5px;color:var(--soft);display:block}
+.resume{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border-radius:20px;background:linear-gradient(135deg,#7c4dff,#c044ff);box-shadow:0 5px 0 #4b1fa8;margin:6px 0 14px}
+.resume span:first-child{flex:1}.resume small{display:block;font-size:13px;opacity:.85;font-weight:800}.resume b{display:block;font-size:19px;font-family:"Jua",sans-serif;font-weight:400}.resume em{font-style:normal;font-size:14px;opacity:.9}
+.go-dot{width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--dark);display:grid;place-items:center;font-size:18px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 20px}
+.qk{background:var(--card2);border-radius:18px;padding:12px;min-height:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;box-shadow:0 5px 0 #18114a}
+.qk:not([disabled]):active{transform:translateY(3px);box-shadow:0 2px 0 #18114a}
+.qk b{font-size:28px;line-height:1.1}.qk span{font-size:14px;color:var(--soft);font-weight:800}
+.qk[disabled]{opacity:.5}
+.qk:first-child b{color:var(--gold)}
+/* 월드 */
+.world{margin:4px 0 24px}
+.world h2{display:flex;align-items:center;gap:8px;font-size:25px;margin:0 0 12px}
+.wtag{font-family:"Figtree",sans-serif;font-weight:900;font-size:11px;letter-spacing:.08em;background:var(--lc);color:var(--dark);border-radius:6px;padding:3px 7px}
+.world h2 small{margin-left:auto;font-size:15px;color:var(--gold);font-family:"Figtree",sans-serif;font-weight:900}
+.stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stage{position:relative;display:flex;flex-direction:column;gap:2px;padding:12px 12px 12px;min-height:150px;border-radius:20px;background:linear-gradient(170deg,var(--card2),var(--card));border:2px solid var(--line);box-shadow:0 5px 0 #120c3a;overflow:hidden}
+.stage::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--lc)}
+.stage:active{transform:translateY(3px);box-shadow:0 2px 0 #120c3a}
+.stage.clear{border-color:var(--gold)}
+.sno{font-size:12px;color:var(--lc);letter-spacing:.04em;margin-top:2px}
+.stage b{font-family:"Jua",sans-serif;font-weight:400;font-size:21px;line-height:1.2}
+.stage em{font-style:normal;color:var(--soft);font-size:13px;line-height:1.35}
+.stars{display:inline-flex;gap:2px;font-size:20px;line-height:1;margin-top:auto;padding-top:6px}.stars i{font-style:normal;color:#463b98}.stars i.on{color:var(--gold);text-shadow:0 2px 0 var(--gold2)}
+.stars.big{font-size:26px}.stars.huge{font-size:48px;gap:8px;justify-content:center;display:flex;padding:4px 0}
+.sbar{height:7px;border-radius:4px;background:#1a1350;overflow:hidden;margin-top:6px}.sbar i{display:block;height:100%;background:var(--lc)}
+.mini{font-size:12px;color:var(--soft);font-weight:700;margin-top:4px}
+/* 카드 */
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:21px}
+.lab{font-size:14px;color:var(--soft);margin:12px 0 6px;font-weight:800}
+.note{font-size:14.5px;color:var(--soft);margin:8px 0 0}
+.note.warn{color:var(--no)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;background:var(--chip);font-size:15px;font-weight:800;color:var(--soft)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--dark)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border-radius:18px;background:var(--gold);color:var(--dark);font-size:18px;font-weight:900;margin-top:14px;text-align:center;padding:8px 14px;box-shadow:0 5px 0 var(--gold2)}
+.btn:not([disabled]):active{transform:translateY(3px);box-shadow:0 2px 0 var(--gold2)}
+.btn.ghost{background:var(--chip);color:var(--ink);box-shadow:0 5px 0 #1a1350}
+.btn.ghost:not([disabled]):active{box-shadow:0 2px 0 #1a1350}
+.btn[disabled]{opacity:.4}
+.btn.danger{color:var(--no)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.two .btn{margin-top:12px}
+.tools .btn{margin-top:12px}
+.foot{font-size:13px;color:var(--soft);text-align:center;margin:18px 8px 0}
+/* 스테이지 화면 */
+.uhero,.qhero{background:linear-gradient(160deg,var(--lc),color-mix(in srgb,var(--lc) 55%,#160f38));color:#fff;padding:calc(env(safe-area-inset-top) + 8px) max(16px,env(safe-area-inset-right)) 22px max(16px,env(safe-area-inset-left));border-radius:0 0 28px 28px}
+.utop{display:flex;align-items:center;justify-content:space-between}
+.uhero .kick{margin:6px 0 0;font-size:14px;font-weight:900;color:rgba(255,255,255,.85);letter-spacing:.03em}
+.uhero .sub{color:rgba(255,255,255,.88)}
+.uhero h1{margin:4px 0 0;font-size:clamp(36px,10vw,50px);line-height:1.05;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.uhero .stars i{color:rgba(0,0,0,.25)}
+.back{min-height:44px;padding:0 2px;font-weight:900;color:#fff;font-size:16px}
+.ubar{height:10px;border-radius:6px;background:rgba(0,0,0,.25);margin-top:14px;overflow:hidden}.ubar i{display:block;height:100%;background:#fff;border-radius:6px}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:12px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:var(--bg);overflow-x:auto}
+.tabs button{flex:1 0 auto;min-height:46px;padding:0 14px;border-radius:14px;font-weight:900;font-size:15px;color:var(--soft);background:var(--card);white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--lc);color:var(--dark)}
+.list .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.list .it:first-child{border-top:0}
+.it b{font-size:16.5px;line-height:1.3;display:block}.it p{margin:2px 0 0;color:var(--soft);font-size:14.5px;line-height:1.4}
+.it .r{display:flex;align-items:center;gap:8px}
+.dots{display:flex;gap:3px}.dots i{width:8px;height:8px;border-radius:50%;background:#463b98}.dots i.on{background:var(--gold)}
+.spk{flex:none;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff6c4 0,var(--gold) 52%,var(--gold2) 100%);color:#3a2300;display:grid;place-items:center;box-shadow:0 4px 0 #8a5d00,inset 0 -3px 0 rgba(0,0,0,.12);transition:transform .08s,box-shadow .08s}
+.spk:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5d00}
+.spk.sm{width:44px;height:44px}
+.spk svg{width:25px;height:25px;margin-left:1px}.spk.sm svg{width:22px;height:22px}
+.spk.playing{background:radial-gradient(circle at 34% 28%,#eadfff 0,#a47bff 52%,#6b3ee6 100%);color:#fff;box-shadow:0 4px 0 #3d1d99,0 0 0 5px rgba(164,123,255,.35)}
+.spk.playing .w1,.play.playing .w1{animation:wv .9s ease-in-out infinite}.spk.playing .w2,.play.playing .w2{animation:wv .9s .22s ease-in-out infinite}
+@keyframes wv{0%,100%{opacity:.2}50%{opacity:1}}
+.play.playing .pi{background:#fff;color:#6b3ee6}
+.ln{display:flex;align-items:center;gap:10px;margin-top:8px}.ln span{flex:1;font-size:16.5px;font-weight:700;line-height:1.4}
+.ln.strong span{font-size:18px;font-weight:900}.ln.ex span{font-style:italic;font-weight:600}
+.fb .ln+.exk{margin-top:2px}
+.del{min-height:44px;padding:0 10px;color:var(--no);font-weight:900;font-size:14px}
+.fact{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.fact span{flex:none;width:4.5em;color:var(--soft);font-weight:800;font-size:14px}.fact b{font-size:16px}
+/* 문제 */
+.qhero{padding-bottom:34px}
+.qtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.qcount{font-size:20px}
+.qlabel{margin:2px 0 0;font-size:22px;line-height:1.25}
+.track{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+.track i{flex:1 1 8px;max-width:28px;height:10px;border-radius:5px;background:rgba(0,0,0,.25)}
+.track i.on{background:#fff}.track i.now{background:var(--gold)}
+.meter{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.meter span{background:rgba(0,0,0,.22);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800}.meter b{font-size:19px;margin-right:4px}
+.meter .cb.hot{background:var(--gold);color:var(--dark)}
+.qmain{padding-top:0}
+.qcard{background:var(--card);border:2px solid var(--line);border-radius:26px;padding:18px 16px;margin-top:-18px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.tag{font-size:13.5px;color:var(--soft);margin:0 0 6px;font-weight:800}
+.wrow{display:flex;align-items:center;gap:10px;margin:6px 0 16px}
+.word{font-family:"Figtree",sans-serif;font-weight:900;font-size:clamp(30px,9vw,44px);line-height:1.08;margin:0;overflow-wrap:anywhere;flex:1}
+.word.ko{font-family:"Jua",sans-serif;font-weight:400;font-size:clamp(26px,7.5vw,36px)}
+.sent{font-size:22px;line-height:1.4;margin:6px 0;font-weight:800}
+.sent.ko{font-family:"Jua",sans-serif;font-weight:400;font-size:22px}
+.sent u{text-decoration-color:var(--ok);text-decoration-thickness:3px;text-underline-offset:4px}
+.gap{display:inline-block;min-width:3.5em;border-bottom:3px solid var(--gold);line-height:1}
+.hint{font-size:14.5px;color:var(--soft);margin:0 0 12px}
+.opts{display:grid;gap:10px}
+.orow{display:flex;gap:8px}
+.opt{flex:1;display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;border-radius:18px;background:var(--card2);font-size:16.5px;font-weight:700;line-height:1.35;box-shadow:0 4px 0 #18114a;border:2px solid transparent}
+.opt:not(.right):not(.wrong):not(.dim):active{transform:translateY(3px);box-shadow:0 1px 0 #18114a}
+.opt .n{flex:none;width:30px;height:30px;border-radius:10px;background:var(--line);display:grid;place-items:center;font-size:14px;font-weight:900}
+.opt.right{border-color:var(--ok);background:var(--okbg)}.opt.right .n{background:var(--ok);color:var(--dark)}
+.opt.wrong{border-color:var(--no);background:var(--nobg)}.opt.wrong .n{background:var(--no);color:var(--dark)}
+.opt.dim{opacity:.45}
+.bub{position:relative;padding:12px 62px 12px 14px;border-radius:20px;margin:4px 0 12px;background:var(--card2)}
+.bub .who{display:block;font-size:12.5px;font-weight:900;color:var(--lc)}
+.bub p{margin:2px 0 0;font-size:17px;font-weight:700;line-height:1.4}
+.bub .ko{font-size:14.5px;font-weight:500;color:var(--soft)}
+.bub .spk{position:absolute;right:8px;top:8px}
+.bub.them{border-top-left-radius:6px}
+.bub.me{background:var(--lc);color:var(--dark);margin-left:14%;padding-right:62px;border-top-right-radius:6px}
+.bub.me .fix{margin:10px -48px 0 0;background:var(--card);color:var(--ink);border-radius:14px;padding:8px 56px 8px 10px;position:relative}
+.bub.me .fix span{display:block;font-size:12.5px;font-weight:900;color:var(--gold)}.bub.me .fix b{font-size:15.5px;font-weight:700}
+.bub.me .fix .spk{top:4px;right:4px}
+.bub.me .tip{font-size:14px;font-weight:700;margin-top:6px}
+.typing p{opacity:.6}
+.chat{margin-top:-18px;background:var(--card);border:2px solid var(--line);border-radius:26px;padding:14px}
+.composer{position:sticky;bottom:0;display:flex;gap:8px;align-items:flex-end;padding:10px 0 calc(env(safe-area-inset-bottom) + 6px);background:var(--bg)}
+.composer textarea{flex:1;min-height:56px;max-height:140px}
+.composer .send{width:auto;margin:0;padding:0 18px}
+.play{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:12px 14px;border-radius:20px;background:var(--lc);color:var(--dark);font-size:17px;font-weight:900;margin:6px 0 4px;line-height:1.35;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.play:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.play .pi{flex:none;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.4);display:grid;place-items:center}.play svg{width:26px;height:26px}
+.slot{min-height:66px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:10px;border-radius:18px;border:2px dashed var(--line);margin-bottom:12px;background:rgba(0,0,0,.15)}
+.slot.good{border:2px solid var(--ok);background:var(--okbg)}.slot.bad{border:2px solid var(--no);background:var(--nobg)}
+.slot .ph{color:var(--soft);font-size:14.5px;align-self:center}
+.bank{display:flex;flex-wrap:wrap;gap:8px}
+.tile{min-height:46px;padding:8px 13px;border-radius:14px;background:var(--ink);color:var(--dark);font-weight:800;font-size:16px;box-shadow:0 4px 0 #8f87c9}
+.tile:not([disabled]):active{transform:translateY(3px);box-shadow:0 1px 0 #8f87c9}
+.tile.in{background:var(--gold);box-shadow:0 4px 0 var(--gold2)}
+.bank .tile[disabled]{opacity:.15}
+.tin,input[type=search],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#120c33;border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.tin::placeholder,textarea::placeholder,input::placeholder{color:#8a83c4}
+.tin{min-height:56px}
+textarea{min-height:140px;resize:vertical}
+.htxt{margin:8px 0 0;font:700 18px/1.4 ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--gold);text-align:center;overflow-wrap:anywhere}
+.fb{margin-top:16px;padding:14px;border-radius:20px}
+.fb.ok{background:var(--okbg);border:2px solid var(--ok)}.fb.no{background:var(--nobg);border:2px solid var(--no)}
+.fb .res{margin:0;font-family:"Jua",sans-serif;font-size:22px}.fb.ok .res{color:var(--ok)}.fb.no .res{color:var(--no)}
+.xpg{display:inline-block;font-family:"Figtree",sans-serif;font-weight:900;font-size:14px;background:var(--gold);color:var(--dark);border-radius:999px;padding:2px 9px;vertical-align:3px;margin-left:4px}
+.xpg.big2{font-size:18px;padding:4px 14px;margin:0}
+.fb .ans{margin:6px 0 0;font-size:16px}.fb .ex{margin:10px 0 0;font-style:italic}.fb .exk,.exk{margin:2px 0 0;color:var(--soft);font-size:15px}
+.fb .orow{margin-top:8px}
+.result{text-align:center}
+.rtitle{font-size:34px;margin:4px 0 0;color:var(--gold);text-shadow:0 3px 0 #0b0726}
+.result .big{font-size:58px;line-height:1;margin:6px 0}.result .big small{font-size:24px;margin-left:4px}
+.result p{margin:6px 0 0}
+.kick.dark{color:var(--soft);font-weight:800;margin:0}
+@media(min-width:700px){.stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.spk.playing .w1,.spk.playing .w2{opacity:1}}
+/* 홈 화면에서 열 때 맨 위 상태 표시줄(시계·배터리) 뒤를 배경색으로 가려요 */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:60;pointer-events:none}
+.toprow{display:flex;margin-bottom:10px}.exitb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--chip);color:var(--ink);font-weight:900;font-size:15px;text-decoration:none;box-shadow:0 4px 0 #120c3a}.exitb:active{transform:translateY(2px);box-shadow:0 2px 0 #120c3a}.exitb:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app"><header class="hero"><div class="in"><h1><span>상황별</span>필수회화게임</h1><p class="sub">불러오는 중…</p></div></header></div>
+<script>
+{
+// ===== 웹 사이트용 =====
+const BUILD = '2026-12-27-1';
+const ONSITE = /github\.io$/.test(location.hostname);
+// 앱 홈을 거쳐 들어왔는지. 바탕화면에 따로 둔 이 앱 아이콘으로 바로 열면 "나가기"를 숨겨요 (다른 앱처럼 위로 쓸어 올려 닫으면 돼요)
+const VIA_HOME = (() => { try { return sessionStorage.getItem('viaHome') === '1'; } catch (e) { return false; } })();
+const OWNICON = !VIA_HOME && typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
+// 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요. 앱처럼 위로 쓸어 올려 닫으면 돼요)
+const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
+// 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요 (처음 열 때, 다시 돌아올 때 모두)
+function checkVersion() {
+  if (!ONSITE) return;
+  fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD && !location.search.includes('v=' + m[1])) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(() => {});
+}
+checkVersion();
+addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+const EXTRA = {};
+// ===== 상황별 단원 데이터 =====
+// 단어: [영어, 뜻, 예문, 예문 해석]
+// 문장(phr): [영어 문장, 해석, 빈칸 단어]
+// 대화(dlg): [상대 말, 상대 말 해석, [정답, 오답, 오답], 설명]
+// 여행 문장(trav): [상황, 정답, [다르게 말해도 되는 답], [헷갈리는 오답 3개]]
+const UNITS = [
+{id:'meet',g:'biz',nm:'회의',en:'Meetings',desc:'회의를 열고 의견을 묻고 정리하기',
+words:[
+['agenda','안건, 의제','Let\'s move on to the next item on the agenda.','다음 안건으로 넘어갑시다.'],
+['minutes','회의록','Could you send out the minutes by Friday?','금요일까지 회의록을 보내 주실 수 있나요?'],
+['action item','실행 과제','Every action item needs an owner and a due date.','실행 과제마다 담당자와 기한이 있어야 합니다.'],
+['consensus','합의, 의견 일치','We reached a consensus on the budget.','예산에 대해 의견이 모였습니다.'],
+['postpone','연기하다, 미루다','We need to postpone the meeting until Monday.','회의를 월요일로 미뤄야 합니다.'],
+['stakeholder','이해관계자','All key stakeholders were invited to the briefing.','주요 이해관계자 모두 설명회에 초대됐습니다.'],
+['wrap up','마무리하다','Let\'s wrap up in five minutes.','5분 안에 마무리합시다.'],
+['brief','간략히 보고하다','Please brief the board on our progress.','이사회에 진행 상황을 간략히 보고해 주세요.'],
+['deadline','마감일, 기한','The deadline for the proposal is next Friday.','제안서 마감일은 다음 주 금요일입니다.'],
+['on the same page','같은 생각인, 이해가 맞는','Let\'s make sure we\'re all on the same page.','모두 이해가 맞는지 확인합시다.'],
+['quorum','의사정족수','We don\'t have a quorum, so we can\'t vote today.','정족수가 안 돼서 오늘은 표결할 수 없습니다.'],
+['adjourn','휴회하다, 회의를 끝내다','The meeting was adjourned at 5 p.m.','회의는 오후 5시에 끝났습니다.'],
+['chair','(회의를) 주재하다','Ms. Kim will chair the meeting today.','오늘 회의는 김 상무가 주재합니다.'],
+['input','조언, 의견 제시','We\'d appreciate your input on the plan.','계획에 대해 조언해 주시면 감사하겠습니다.']],
+phr:[
+['Let\'s start with the first item.','첫 번째 안건부터 시작합시다.','item'],
+['Could you walk us through the numbers?','숫자를 차근차근 설명해 주시겠어요?','walk'],
+['I\'d like to hear your thoughts on this.','이에 대한 생각을 듣고 싶습니다.','thoughts'],
+['Let\'s circle back to that later.','그건 나중에 다시 얘기합시다.','circle'],
+['Who will take the lead on this?','이건 누가 맡아서 이끌까요?','lead'],
+['Let\'s wrap up with the next steps.','다음 단계를 정하며 마무리합시다.','steps']],
+dlg:[
+['Sorry I\'m late. Did I miss anything?','늦어서 죄송해요. 제가 놓친 게 있나요?',['No worries. We just went over the agenda.','Yes, you missed all of it.','Don\'t worry, I\'m late too.'],'괜찮다고 하고 지금까지 한 것을 짧게 알려 주면 자연스러워요.'],
+['I\'m not sure I agree with that approach.','그 방식에는 동의하기 어렵네요.',['Fair point. What would you suggest instead?','Then you are wrong.','Okay, the meeting is over.'],'반대 의견엔 대안을 물어보면 대화가 부드럽게 이어져요.'],
+['So, what are the next steps?','그럼 다음 단계는 뭔가요?',['Let me recap the action items and who owns each one.','The next steps are very important.','We can think about that someday.'],'실행 과제와 담당자를 정리하는 게 회의 마무리의 기본이에요.']],
+role:{who:'해외 파트너사 프로젝트 매니저',whoEn:'a project manager at an overseas partner company, in a weekly project meeting',goal:'안건을 정리하고 다음 단계와 담당자 정하기',open:'Thanks for joining. Shall we go through the agenda?',openKo:'참석해 주셔서 감사해요. 안건부터 볼까요?'}},
+
+{id:'contract',g:'biz',nm:'계약 검토',en:'Contracts',desc:'조항을 고치고 책임과 조건을 맞추기',
+words:[
+['clause','조항','The termination clause needs to be revised.','해지 조항은 수정이 필요합니다.'],
+['binding','법적 구속력이 있는','This agreement is legally binding.','이 계약은 법적 구속력이 있습니다.'],
+['MOU','양해각서','The two companies signed an MOU last month.','두 회사는 지난달 양해각서를 맺었습니다.'],
+['liability','법적 책임','Our liability is capped at the contract value.','우리의 책임은 계약 금액까지로 제한됩니다.'],
+['indemnify','손해를 배상하다, 면책하다','The supplier agrees to indemnify us against any claims.','공급업체는 모든 청구에 대해 우리에게 배상하기로 합니다.'],
+['breach','위반','A breach of contract may lead to termination.','계약 위반은 해지로 이어질 수 있습니다.'],
+['terminate','해지하다, 종료하다','Either party may terminate the agreement with 30 days\' notice.','어느 쪽이든 30일 전에 알리면 계약을 해지할 수 있습니다.'],
+['confidentiality','기밀 유지','Both sides signed a confidentiality agreement.','양측은 기밀유지계약을 맺었습니다.'],
+['amendment','수정안, 개정','We will need an amendment to the lease.','임대차 계약 수정이 필요할 것입니다.'],
+['warranty','품질 보증','The equipment comes with a two-year warranty.','장비에는 2년 품질 보증이 붙어 있습니다.'],
+['due diligence','실사','Due diligence will take about four weeks.','실사는 4주쯤 걸릴 것입니다.'],
+['counterparty','거래 상대방','Check the counterparty\'s credit rating first.','먼저 거래 상대방의 신용등급을 확인하세요.'],
+['jurisdiction','관할권','Any dispute falls under Korean jurisdiction.','모든 분쟁은 한국 관할에 속합니다.'],
+['force majeure','불가항력','The delay was caused by force majeure.','지연은 불가항력 때문에 생겼습니다.']],
+phr:[
+['Can we revise the termination clause?','해지 조항을 수정할 수 있을까요?','clause'],
+['Our lawyers are still reviewing the draft.','저희 변호사들이 아직 초안을 검토하고 있습니다.','reviewing'],
+['This term is not acceptable to us.','이 조건은 저희가 받아들일 수 없습니다.','acceptable'],
+['Please send us the marked-up version.','수정 표시한 버전을 보내 주세요.','version'],
+['We need to cap our liability.','저희 책임 한도를 정해야 합니다.','liability'],
+['Let\'s sign the MOU first.','먼저 양해각서부터 체결합시다.','sign']],
+dlg:[
+['We\'d like to add an exclusivity clause.','독점 조항을 넣고 싶습니다.',['We\'d need to discuss that internally first.','Sure, add whatever you want.','Exclusivity is never possible for anyone.'],'바로 받아들이지 말고 내부 검토가 필요하다고 시간을 버는 게 안전해요.'],
+['Can you sign the contract by Friday?','금요일까지 계약서에 서명하실 수 있나요?',['We\'ll do our best, but legal is still reviewing it.','Yes, I will sign it without reading it.','No. We never sign contracts on Friday.'],'최선을 다하겠다고 하되 검토 중이라는 조건을 붙이는 게 좋아요.'],
+['Who is liable if the equipment fails?','장비가 고장 나면 누가 책임지나요?',['The supplier is, under the warranty clause.','Nobody needs to worry about that.','The equipment itself is liable.'],'근거 조항을 들어 답하면 분명하고 믿음이 가요.']],
+role:{who:'상대 회사 법무 담당자',whoEn:'in-house counsel at a partner company negotiating a supply contract',goal:'해지 조항과 책임 한도를 조율하기',open:'We\'ve reviewed your draft. We have a few concerns about the liability clause.',openKo:'초안을 검토했어요. 책임 조항에 몇 가지 우려가 있어요.'}},
+
+{id:'nego',g:'biz',nm:'가격·조건 협상',en:'Negotiation',desc:'가격을 깎고 조건을 주고받기',
+words:[
+['proposal','제안서','I\'ve attached our revised proposal.','수정한 제안서를 첨부했습니다.'],
+['quotation','견적서','Could you send us a quotation for 200 units?','200개 기준 견적서를 보내 주시겠어요?'],
+['negotiate','협상하다','We are still negotiating the price.','아직 가격을 협상하고 있습니다.'],
+['concession','양보','We can make a concession on the delivery date.','납기일은 양보할 수 있습니다.'],
+['counteroffer','역제안','They rejected our offer and made a counteroffer.','그들은 우리 제안을 거절하고 역제안을 했습니다.'],
+['leverage','협상력, 유리한 입장','We have more leverage now that we have two bidders.','입찰자가 둘이 되니 우리 협상력이 커졌습니다.'],
+['tentative','잠정적인','Let\'s pencil in a tentative date for the signing.','서명 날짜를 잠정적으로 잡아 둡시다.'],
+['win-win','서로에게 이로운','We are looking for a win-win deal.','서로에게 이로운 거래를 찾고 있습니다.'],
+['bottom line','핵심, 최종 결론','The bottom line is that we need more time.','핵심은 시간이 더 필요하다는 것입니다.'],
+['non-negotiable','협상 불가인','The payment terms are non-negotiable.','결제 조건은 협상 대상이 아닙니다.'],
+['compromise','타협(하다)','Both sides had to compromise.','양측 모두 타협해야 했습니다.'],
+['terms','(거래) 조건','We agreed on the payment terms.','결제 조건에 합의했습니다.'],
+['discount','할인','Can you offer a volume discount?','대량 구매 할인을 해 주실 수 있나요?'],
+['deal-breaker','절대 안 되는 조건','Exclusivity is a deal-breaker for us.','독점 조건은 저희에겐 절대 받아들일 수 없는 조건입니다.']],
+phr:[
+['Is there any room to negotiate on price?','가격에 협상 여지가 있나요?','room'],
+['That\'s a bit higher than we expected.','예상보다 조금 높네요.','expected'],
+['We could meet you halfway.','중간 지점에서 맞춰 드릴 수 있습니다.','halfway'],
+['What if we extended the contract term?','계약 기간을 늘리면 어떨까요?','extended'],
+['That\'s our best and final offer.','그게 저희 최종 제안입니다.','final'],
+['Let me run it by my team.','팀과 상의해 보겠습니다.','run']],
+dlg:[
+['Our price for the full package is two million dollars.','전체 패키지 가격은 200만 달러입니다.',['That\'s above our budget. Is there any flexibility?','Great, we can pay even more.','That is too expensive. Goodbye.'],'예산을 넘는다고 말하고 여지를 묻는 게 협상의 시작이에요.'],
+['We can\'t lower the price any further.','가격은 더 이상 못 내립니다.',['Then could you include installation at no extra cost?','Then please lower it anyway.','Then we have nothing more to say.'],'가격 대신 다른 조건을 얻어 내는 게 협상 요령이에요.'],
+['So, do we have a deal?','그럼 합의된 건가요?',['Almost. Let me confirm one last point with my team.','Deal. Send me the money now.','I never make deals on the first day.'],'마지막 확인 절차를 남겨 두면 실수를 막을 수 있어요.']],
+role:{who:'장비 공급업체 영업 이사',whoEn:'a sales director at an equipment supplier selling a large order',goal:'가격을 낮추거나 더 좋은 조건 얻기',open:'Thanks for your interest. Our list price for the full package is two million dollars.',openKo:'관심 가져 주셔서 감사해요. 전체 패키지 정가는 200만 달러예요.'}},
+
+{id:'investor',g:'biz',nm:'투자자 미팅',en:'Investor meetings',desc:'회사를 소개하고 투자 질문에 답하기',
+words:[
+['valuation','기업가치 평가','The investors questioned our valuation.','투자자들이 우리 기업가치 평가에 의문을 제기했습니다.'],
+['equity','자기자본','The company raised new equity to pay down debt.','그 회사는 빚을 갚으려고 새 자본을 조달했습니다.'],
+['stake','지분','We acquired a 30% stake in the company.','우리는 그 회사 지분 30%를 인수했습니다.'],
+['dilution','주식 가치 희석','The new share issue will cause dilution.','신주 발행은 주식 가치 희석을 낳습니다.'],
+['convertible bond','전환사채','The convertible bond can be turned into shares next year.','그 전환사채는 내년부터 주식으로 바꿀 수 있습니다.'],
+['dividend','배당금','The board approved a higher dividend.','이사회가 배당금 인상을 승인했습니다.'],
+['shareholder','주주','The largest shareholder owns 25% of the company.','최대주주는 회사 지분 25%를 갖고 있습니다.'],
+['listing','상장','The listing on KOSDAQ is planned for next year.','코스닥 상장은 내년으로 계획돼 있습니다.'],
+['disclosure','공시, 공개','The company made a disclosure about the new contract.','그 회사는 새 계약에 대해 공시했습니다.'],
+['underwriter','주관사, 인수인','The underwriter set the offering price.','주관사가 공모가를 정했습니다.'],
+['IPO','기업공개','They are preparing for an IPO in the spring.','그들은 봄에 기업공개를 준비하고 있습니다.'],
+['undervalued','저평가된','Many small caps look undervalued right now.','지금 소형주 상당수가 저평가돼 보입니다.'],
+['market cap','시가총액','Its market cap is about 100 billion won.','그 회사 시가총액은 약 1,000억 원입니다.'],
+['rights offering','유상증자(주주 배정)','Shareholders can join the rights offering at a discount.','주주는 할인된 가격으로 유상증자에 참여할 수 있습니다.'],
+['collateral','담보','The loan is secured by real estate as collateral.','그 대출은 부동산을 담보로 잡고 있습니다.'],
+['pitch deck','투자 설명 자료','We sent our pitch deck to five funds.','펀드 다섯 곳에 투자 설명 자료를 보냈습니다.'],
+['runway','남은 운영 자금 기간','We have eighteen months of runway.','18개월 버틸 운영 자금이 있습니다.']],
+phr:[
+['We are raising 10 billion won in this round.','이번 라운드에서 100억 원을 모으고 있습니다.','raising'],
+['Our revenue tripled over the last two years.','지난 2년간 매출이 세 배가 됐습니다.','tripled'],
+['The funds will go into new capacity.','자금은 새 설비 용량에 쓰입니다.','funds'],
+['What is your exit strategy?','투자금 회수 전략은 무엇인가요?','exit'],
+['We expect to turn profitable next year.','내년에 흑자 전환을 예상합니다.','profitable'],
+['Our largest customer signed a five-year deal.','최대 고객이 5년 계약을 맺었습니다.','customer']],
+dlg:[
+['Why should we invest in your company now?','왜 지금 귀사에 투자해야 하나요?',['Demand for AI computing is growing much faster than supply.','Because we really need the money.','Maybe you should wait a few years.'],'투자 이유는 회사 사정이 아니라 시장 기회로 답하는 게 설득력 있어요.'],
+['What are the main risks?','주요 위험 요소는 뭔가요?',['Power supply and equipment lead times, and here is how we manage them.','There are no risks at all.','Risks are not really my area.'],'위험이 없다고 하면 오히려 신뢰를 잃어요. 위험과 대응책을 함께 말해요.'],
+['How will you use the funds?','자금은 어디에 쓰실 건가요?',['Mostly for equipment, and the rest for working capital.','We will decide that later.','We will use them very carefully.'],'쓰임새를 구체적으로 나눠 말하면 믿음을 줘요.']],
+role:{who:'해외 벤처캐피털 파트너',whoEn:'a partner at an overseas venture capital fund meeting a founder for the first time',goal:'회사와 사업을 소개하고 투자 관심 끌어내기',open:'Thanks for coming in. So, tell me about your company.',openKo:'와 주셔서 감사해요. 회사 소개를 해 주시겠어요?'}},
+
+{id:'finance',g:'biz',nm:'실적·재무 보고',en:'Financial results',desc:'숫자를 설명하고 실적 질문에 답하기',
+words:[
+['revenue','매출','Revenue grew 20% year over year.','매출이 전년보다 20% 늘었습니다.'],
+['operating profit','영업이익','Operating profit turned positive this quarter.','이번 분기에 영업이익이 흑자로 돌아섰습니다.'],
+['net income','순이익','Net income fell because of one-time costs.','일회성 비용 때문에 순이익이 줄었습니다.'],
+['cash flow','현금흐름','We need to watch our cash flow closely.','현금흐름을 꼼꼼히 살펴야 합니다.'],
+['balance sheet','재무상태표, 대차대조표','The company has a strong balance sheet.','그 회사는 재무 구조가 탄탄합니다.'],
+['depreciation','감가상각','Depreciation on the servers is spread over five years.','서버 감가상각은 5년에 나눠 반영됩니다.'],
+['margin','이익률, 마진','Our gross margin improved to 35%.','매출총이익률이 35%로 좋아졌습니다.'],
+['forecast','전망, 예측','We revised our sales forecast upward.','판매 전망을 위로 고쳤습니다.'],
+['accounts receivable','매출채권','Accounts receivable rose sharply last quarter.','지난 분기 매출채권이 크게 늘었습니다.'],
+['write-off','손실 처리, 상각','The bad debt was a write-off.','그 부실채권은 손실 처리됐습니다.'],
+['fiscal year','회계연도','Our fiscal year ends in March.','우리 회계연도는 3월에 끝납니다.'],
+['audit','회계 감사','The annual audit starts next week.','연간 회계 감사가 다음 주에 시작됩니다.'],
+['break-even','손익분기점','We expect to reach break-even in year two.','2년 차에 손익분기점에 닿을 것으로 봅니다.'],
+['capex','설비 투자, 자본적 지출','Capex will rise as we build the new facility.','새 시설을 지으면서 설비 투자가 늘어납니다.'],
+['overhead','간접비, 고정 경비','We cut overhead by moving to a smaller office.','더 작은 사무실로 옮겨 간접비를 줄였습니다.']],
+phr:[
+['Revenue rose 15% compared to last year.','매출이 작년보다 15% 늘었습니다.','rose'],
+['Margins were squeezed by higher costs.','비용 상승으로 이익률이 줄었습니다.','squeezed'],
+['We came in ahead of our guidance.','저희가 제시한 전망보다 좋게 나왔습니다.','guidance'],
+['Cash flow turned positive this quarter.','이번 분기 현금흐름이 플러스로 돌아섰습니다.','positive'],
+['The one-off cost hit our net income.','일회성 비용이 순이익에 타격을 줬습니다.','hit'],
+['We are on track to meet our targets.','목표 달성을 향해 순조롭게 가고 있습니다.','track']],
+dlg:[
+['Why did your margin drop this quarter?','이번 분기 이익률이 왜 떨어졌나요?',['Mainly because of one-time setup costs.','Margins just go up and down.','It didn\'t drop. Your numbers are wrong.'],'원인을 하나로 짚어 짧게 답하면 신뢰를 줘요.'],
+['Are you on track to hit your annual target?','연간 목표는 달성할 수 있을까요?',['Yes, we are slightly ahead of plan.','A target is something we aim at.','We prefer not to set targets.'],'계획 대비 어디쯤인지 말해 주면 돼요.'],
+['Can you share the breakdown by segment?','사업부별 세부 내역을 공유해 주실 수 있나요?',['Sure, I\'ll send it right after the call.','I\'d rather not talk about numbers.','The segments are all the same.'],'자료 공유는 언제 보낼지까지 말하면 좋아요.']],
+role:{who:'증권사 애널리스트',whoEn:'an equity research analyst on a quarterly earnings call',goal:'이번 분기 실적을 설명하고 질문에 답하기',open:'Congratulations on the quarter. Can you walk me through the main drivers?',openKo:'이번 분기 축하드려요. 주요 요인을 설명해 주시겠어요?'}},
+
+{id:'call',g:'biz',nm:'전화·이메일',en:'Calls & email',desc:'전화 받고 메일로 일정과 자료 챙기기',
+words:[
+['touch base','잠깐 연락하다, 근황을 확인하다','I\'ll touch base with you next week.','다음 주에 잠깐 연락드리겠습니다.'],
+['follow up','후속 조치하다','I\'ll follow up with the vendor tomorrow.','내일 업체에 후속으로 연락하겠습니다.'],
+['at your convenience','편하실 때','Please reply at your convenience.','편하실 때 답장 주세요.'],
+['attached','첨부된','Please find the report attached.','보고서를 첨부합니다.'],
+['as discussed','논의한 대로','As discussed, I\'m sending the draft contract.','논의한 대로 계약서 초안을 보냅니다.'],
+['reach out','연락하다','Feel free to reach out if you have questions.','궁금한 점이 있으면 편하게 연락 주세요.'],
+['get back to','나중에 다시 연락하다','I\'ll get back to you with the numbers.','수치를 확인해서 다시 연락드리겠습니다.'],
+['regarding','~에 관하여','I\'m writing regarding our meeting next week.','다음 주 회의에 관해 메일 드립니다.'],
+['loop in','(대화·메일에) 함께 넣다','Let me loop in our CFO on this email.','이 메일에 저희 재무책임자를 함께 넣겠습니다.'],
+['hold the line','끊지 않고 기다리다','Please hold the line while I transfer you.','연결해 드리는 동안 끊지 말고 기다려 주세요.'],
+['heads-up','미리 알림','Thanks for the heads-up about the delay.','지연을 미리 알려 주셔서 감사합니다.'],
+['ASAP','가능한 한 빨리','Please send the signed copy ASAP.','서명본을 가능한 한 빨리 보내 주세요.'],
+['voicemail','음성 메시지','I left a voicemail for him this morning.','오늘 아침 그에게 음성 메시지를 남겼습니다.']],
+phr:[
+['I\'m calling about the proposal you sent.','보내 주신 제안서 때문에 전화드렸습니다.','calling'],
+['Could you hold on for a moment?','잠시만 기다려 주시겠어요?','hold'],
+['I\'ll get back to you by tomorrow.','내일까지 다시 연락드리겠습니다.','back'],
+['Please find the file attached.','파일을 첨부합니다.','attached'],
+['Just a quick reminder about Friday\'s call.','금요일 통화 건으로 잠깐 다시 알려 드립니다.','reminder'],
+['Sorry, could you say that again?','죄송한데 다시 말씀해 주시겠어요?','again']],
+dlg:[
+['Hello, may I speak to the CEO, please?','안녕하세요, 대표님과 통화할 수 있을까요?',['Speaking. How can I help you?','No, you may not.','The CEO is me speaking.'],'본인이 받았을 땐 짧게 "Speaking."이라고 해요.'],
+['Sorry, the line is breaking up.','죄송해요, 소리가 끊겨요.',['Let me call you right back.','Please speak louder forever.','The line is fine here. Goodbye.'],'연결이 안 좋으면 다시 걸겠다고 하는 게 가장 깔끔해요.'],
+['Did you get my email from yesterday?','어제 보낸 메일 받으셨어요?',['Yes, thanks. I\'ll reply by the end of the day.','What email? I don\'t read emails.','Yes, it was an email.'],'받았다고 하고 언제 답할지까지 말하면 좋아요.']],
+role:{who:'해외 고객사 담당자 (전화)',whoEn:'a client account manager calling to set up a meeting and request documents',goal:'회의 일정을 잡고 필요한 자료 확인하기',open:'Hi, this is Sarah from Northwind. Is this a good time to talk?',openKo:'안녕하세요, 노스윈드의 사라예요. 지금 통화 괜찮으세요?'}},
+
+{id:'dinner',g:'biz',nm:'출장·접대',en:'Business trips',desc:'출장 일정, 저녁 식사, 가벼운 대화',
+words:[
+['itinerary','여행 일정표','I\'ll send you my itinerary tonight.','오늘 밤 제 일정표를 보내 드릴게요.'],
+['layover','경유 대기','I have a three-hour layover in Tokyo.','도쿄에서 세 시간 경유 대기가 있습니다.'],
+['jet lag','시차증, 시차 피로','I\'m still getting over my jet lag.','아직 시차 적응 중입니다.'],
+['reservation','예약','I made a reservation for six at 7 p.m.','저녁 7시에 여섯 명 예약했습니다.'],
+['venue','장소, 행사장','The venue for the dinner has changed.','저녁 식사 장소가 바뀌었습니다.'],
+['toast','건배, 건배사','Let\'s make a toast to our partnership.','우리 협력을 위해 건배합시다.'],
+['my treat','제가 대접할게요','Dinner is my treat tonight.','오늘 저녁은 제가 대접할게요.'],
+['small talk','가벼운 대화, 잡담','We made some small talk before the meeting.','회의 전에 가볍게 이야기를 나눴습니다.'],
+['cuisine','요리, 음식 문화','Have you tried Korean cuisine before?','한국 음식 드셔 보신 적 있나요?'],
+['per diem','출장 일비','The per diem covers meals and taxis.','출장 일비로 식사와 택시비를 처리합니다.'],
+['accommodation','숙소','The company will arrange your accommodation.','숙소는 회사가 마련해 드립니다.'],
+['dietary restriction','식이 제한, 못 먹는 음식','Please let us know of any dietary restrictions.','못 드시는 음식이 있으면 알려 주세요.']],
+phr:[
+['Thank you for hosting us tonight.','오늘 저녁 초대해 주셔서 감사합니다.','hosting'],
+['This one is my treat.','이건 제가 대접하겠습니다.','treat'],
+['Do you have any dietary restrictions?','못 드시는 음식이 있으신가요?','dietary'],
+['I\'d like to propose a toast.','건배를 제안하고 싶습니다.','toast'],
+['How was your flight?','비행은 어떠셨어요?','flight'],
+['Is this your first time in Seoul?','서울은 처음이신가요?','first']],
+dlg:[
+['Welcome! How was your flight?','어서 오세요! 비행은 어떠셨어요?',['It was smooth, thanks. Just a little tired.','The flight was an airplane.','Terrible. I hate flying.'],'짧고 긍정적으로 답하면 첫인상이 좋아요.'],
+['Would you like some more wine?','와인 더 드릴까요?',['I\'m fine, thank you. It was excellent.','No. I don\'t like your wine.','Just give me the bottle.'],'거절할 때도 고마움을 덧붙이면 예의 있어요.'],
+['Let me get the bill.','계산은 제가 할게요.',['Please, let me. You hosted us last time.','Okay, and let\'s order dessert too.','The bill is on the table.'],'지난번 대접을 들어 이번엔 내가 내겠다고 하면 자연스러워요.']],
+role:{who:'저녁 식사에 초대한 해외 파트너',whoEn:'an overseas business partner hosting a dinner for a visiting executive',goal:'가볍게 대화하며 관계 다지기',open:'Welcome! I hope you found the restaurant easily. Have you been here before?',openKo:'어서 오세요! 식당은 쉽게 찾으셨죠? 여기 와 보신 적 있으세요?'}},
+
+{id:'dc',g:'biz',nm:'데이터센터 사업',en:'Data centers',desc:'부지, 전력, 냉각, 고객 입주 이야기',
+words:[
+['partnership','제휴, 협력 관계','We formed a partnership with a Japanese firm.','일본 기업과 제휴를 맺었습니다.'],
+['joint venture','합작 회사, 합작 투자','The joint venture will run the new site.','합작 회사가 새 부지를 운영할 것입니다.'],
+['subsidiary','자회사','The project is run by our subsidiary.','그 사업은 우리 자회사가 맡고 있습니다.'],
+['scalable','확장 가능한','The design is scalable to 50 megawatts.','이 설계는 50메가와트까지 늘릴 수 있습니다.'],
+['capacity','용량, 수용 능력','The new hall adds 10 megawatts of capacity.','새 전산실은 10메가와트 용량을 더합니다.'],
+['procurement','조달, 구매','GPU procurement is the main bottleneck.','GPU 조달이 가장 큰 병목입니다.'],
+['lead time','조달 기간, 납기','Transformers have a lead time of over a year.','변압기는 납기가 1년이 넘습니다.'],
+['uptime','가동 시간, 가동률','We guarantee 99.99% uptime.','99.99% 가동률을 보장합니다.'],
+['colocation','코로케이션(서버 공간 임대)','Colocation customers rent racks by the month.','코로케이션 고객은 랙을 달 단위로 빌립니다.'],
+['power purchase agreement','전력구매계약(PPA)','We signed a ten-year power purchase agreement.','10년짜리 전력구매계약을 맺었습니다.'],
+['milestone','주요 단계, 이정표','Securing the land was a key milestone.','부지 확보는 중요한 단계였습니다.'],
+['roadmap','추진 계획, 로드맵','Here is our roadmap for the next three years.','앞으로 3년간의 추진 계획입니다.'],
+['vendor','공급업체, 납품업체','We are comparing three cooling vendors.','냉각 장비 공급업체 세 곳을 비교하고 있습니다.'],
+['KPI','핵심성과지표','Uptime is our most important KPI.','가동률이 가장 중요한 핵심성과지표입니다.'],
+['bottleneck','병목, 걸림돌','Power supply is the biggest bottleneck.','전력 공급이 가장 큰 걸림돌입니다.'],
+['ramp up','늘리다, 확대하다','We plan to ramp up production next quarter.','다음 분기에 생산을 늘릴 계획입니다.']],
+phr:[
+['We have secured power for the first phase.','1단계 사업용 전력을 확보했습니다.','secured'],
+['The site will be ready by next year.','부지는 내년까지 준비됩니다.','ready'],
+['We are in talks with several GPU suppliers.','여러 GPU 공급업체와 협의 중입니다.','talks'],
+['Our design supports liquid cooling.','저희 설계는 액체 냉각을 지원합니다.','cooling'],
+['Lead times for transformers are very long.','변압기 납기가 매우 깁니다.','transformers'],
+['We can scale up as demand grows.','수요가 늘면 규모를 키울 수 있습니다.','scale']],
+dlg:[
+['How much power capacity do you have?','전력 용량이 얼마나 되나요?',['We\'ve secured power for phase one and can expand later.','We have a lot. Trust me.','Power is not important for us.'],'확보한 것과 확장 계획을 나눠 말하면 분명해요.'],
+['When can we start moving in our servers?','언제부터 서버를 들여올 수 있나요?',['We\'re targeting the second quarter, subject to permits.','Whenever you like, even tomorrow.','We don\'t allow servers yet.'],'인허가 같은 조건을 붙여 일정을 말하는 게 안전해요.'],
+['Do you support liquid cooling for high-density racks?','고밀도 랙용 액체 냉각을 지원하나요?',['Yes, our design supports both air and liquid cooling.','We mostly use fans and open windows.','Liquid near servers is dangerous, so no.'],'지원 범위를 정확히 말해 주면 고객이 판단하기 쉬워요.']],
+role:{who:'입주를 검토하는 고객사 인프라 책임자',whoEn:'the head of infrastructure at an AI company looking to rent GPU data center capacity',goal:'데이터센터 사양과 일정을 설명하고 관심 끌기',open:'We\'re looking for GPU capacity next year. What can your facility offer?',openKo:'내년에 GPU 용량을 찾고 있어요. 그쪽 시설은 뭘 제공할 수 있나요?'}},
+
+{id:'air',g:'trip',nm:'공항',en:'Airport',desc:'체크인, 입국 심사, 짐 찾기',
+trav:[
+["입국 심사에서 여권을 달라고 해요. \"여기 있어요\"라고 하며 건네요.","Here is my passport.",["Here's my passport"],["Here are my passport.","Here my passport is.","Where is my passport?"]],
+["체크인할 때 창가 자리를 달라고 해요.","I'd like a window seat, please.",["I would like a window seat","I'd like a window seat","Window seat, please"],["I'd like an aisle seat, please.","I'd like a seat window, please.","I'd like to window seat, please."]],
+["이 가방을 부치고 싶다고 말해요.","I'd like to check this bag.",["I would like to check this bag","I want to check this bag","I'd like to check this bag, please"],["I'd like to carry this bag on.","I'd like checking this bag.","I'd like to search this bag."]],
+["탑승구가 어디인지 물어봐요.","Where is the boarding gate?",["Where's the boarding gate"],["Where is the boarding pass?","Where does the boarding gate?","Where the boarding gate is?"]],
+["비행기가 늦어지는지 물어봐요.","Is the flight delayed?",["Is my flight delayed"],["Is the flight delay?","Is the flight canceled?","Does the flight delayed?"]],
+["방문 목적을 묻자 관광하러 왔다고 해요.","I'm here for sightseeing.",["I am here for sightseeing","Sightseeing","For sightseeing"],["I'm here for business.","I'm here to sightseeing.","I'm here for sightsee."]],
+["얼마나 머무는지 묻자 일주일이라고 해요.","I'm staying for a week.",["I am staying for a week","For a week","For one week","One week"],["I stayed for a week.","I'm staying during a week.","I'm staying since a week."]],
+["짐 찾는 곳이 어디인지 물어봐요.","Where is the baggage claim?",["Where's the baggage claim"],["Where is the lost and found?","Where are the baggage claim?","Where is baggage claiming?"]]],
+role:{who:'공항 입국 심사관',whoEn:'an immigration officer at an airport passport control desk',goal:'입국 심사 질문에 답하고 통과하기',open:'Good afternoon. May I see your passport, please?',openKo:'안녕하세요. 여권을 보여 주시겠어요?'}},
+
+{id:'food',g:'trip',nm:'식당',en:'Restaurant',desc:'자리 잡고 주문하고 계산하기',
+trav:[
+["두 사람 자리를 달라고 해요.","A table for two, please.",["Table for two, please","A table for two","Table for two"],["A table of two, please.","Two table, please.","A table to two, please."]],
+["메뉴판을 보여 달라고 해요.","Can I see the menu, please?",["Can I see the menu","Can I have the menu","Could I see the menu","Can I have a menu","Menu, please"],["Can I see the bill, please?","Can I look the menu, please?","Can you see the menu, please?"]],
+["무엇을 추천하는지 물어봐요.","What do you recommend?",["What would you recommend"],["What did you recommend?","What are you recommend?","What do you recommendation?"]],
+["너무 맵지 않게 해 달라고 해요.","Not too spicy, please.",["Not too spicy"],["Very spicy, please.","Not too spice, please.","Too not spicy, please."]],
+["물을 조금 달라고 해요.","Could I get some water?",["Can I get some water","Could I have some water","Can I have some water","Water, please","Some water, please"],["Could I get some ice?","Could I give some water?","Could I get a water some?"]],
+["계산서를 달라고 해요.","Can I get the check, please?",["Check, please","Can I have the check","Could I get the check","The check, please","Can I get the bill","Can I have the bill","Bill, please"],["Can I get the change, please?","Can I check, please?","Can I get the menu, please?"]],
+["남은 음식을 포장해 달라고 해요.","Can I get this to go?",["To go, please","Can I get this to go, please","Can I take this to go"],["Can I get this for here?","Can I go this?","Can I get this going?"]],
+["땅콩 알레르기가 있다고 알려요.","I'm allergic to peanuts.",["I am allergic to peanuts","I have a peanut allergy"],["I'm allergic to peaches.","I'm allergy to peanuts.","I'm allergic of peanuts."]]],
+role:{who:'식당 종업원',whoEn:'a friendly waiter at a casual restaurant',goal:'자리 잡고 음식 주문하기',open:'Hi there! Welcome. How many people in your party?',openKo:'안녕하세요! 어서 오세요. 몇 분이세요?'}},
+
+{id:'hotel',g:'trip',nm:'호텔',en:'Hotel',desc:'체크인, 요청, 문제 말하기',
+trav:[
+["프런트에서 예약했다고 말해요.","I have a reservation.",["I've got a reservation"],["I need a reservation.","I have reservation.","I am a reservation."]],
+["체크인하고 싶다고 말해요.","I'd like to check in, please.",["I would like to check in","I'd like to check in","Check in, please"],["I'd like to check out, please.","I'd like check in, please.","I'd like to checking in, please."]],
+["체크아웃이 몇 시인지 물어봐요.","What time is check-out?",["When is check-out","What time is checkout"],["What time is check-in?","What time check-out is?","What time are check-out?"]],
+["와이파이 비밀번호를 물어봐요.","What's the Wi-Fi password?",["What is the Wi-Fi password","What is the wifi password","What's the wifi password"],["What's the Wi-Fi name?","Where's the Wi-Fi password?","What's the Wi-Fi passport?"]],
+["수건을 더 달라고 해요.","Could I have some more towels?",["Can I have some more towels","Could I get more towels","Can I get more towels","Can I have more towels","More towels, please"],["Could I have some more pillows?","Could I have some more towel?","Could I have some most towels?"]],
+["방 열쇠를 잃어버렸다고 말해요.","I lost my room key.",["I've lost my room key","I lost my key"],["I lose my room key.","I lost my room number.","I left my room key."]],
+["에어컨이 안 된다고 말해요.","The air conditioner isn't working.",["The air conditioner is not working","The AC isn't working","The AC is not working","The air conditioner doesn't work"],["The heater isn't working.","The air conditioner isn't work.","The air conditioner not working."]],
+["체크아웃 뒤에 짐을 맡겨도 되는지 물어봐요.","Can I leave my bags here?",["Could I leave my bags here","Can I leave my luggage here","Can I leave my bag here"],["Can I live my bags here?","Can I lend my bags here?","Can I leave here my bags?"]]],
+role:{who:'호텔 프런트 직원',whoEn:'a front desk clerk at a city hotel',goal:'체크인하고 필요한 것 요청하기',open:'Good evening, welcome to the hotel. Do you have a reservation with us?',openKo:'안녕하세요, 저희 호텔에 오신 걸 환영해요. 예약하셨나요?'}},
+
+{id:'road',g:'trip',nm:'길 찾기',en:'Directions',desc:'길 묻고 교통편 타기',
+trav:[
+["지하철역이 어디인지 물어봐요.","Where is the subway station?",["Where's the subway station","Where is the nearest subway station"],["Where is the bus station?","Where the subway station is?","Where is subway the station?"]],
+["길을 잃었다고 말해요.","I'm lost.",["I am lost","I'm lost"],["I lost.","I'm losing.","I'm last."]],
+["거기까지 걸어갈 수 있는지 물어봐요.","Can I walk there?",["Can I walk there from here","Is it within walking distance"],["Can I walk here?","Can I walking there?","Can I work there?"]],
+["시간이 얼마나 걸리는지 물어봐요.","How long does it take?",["How long will it take"],["How long does it takes?","How long is it take?","How far does it take?"]],
+["지도에서 보여 달라고 해요.","Could you show me on the map?",["Can you show me on the map","Could you show me on this map","Can you show me on this map"],["Could you show me the map?","Could you show me in the map?","Could you see me on the map?"]],
+["이 버스가 시내로 가는지 물어봐요.","Does this bus go downtown?",["Does this bus go to downtown"],["Did this bus go downtown?","Does this bus goes downtown?","Is this bus go downtown?"]],
+["다음 역이 어디인지 물어봐요.","What's the next station?",["What is the next station"],["What's the last station?","What next station is?","What's the next stations?"]],
+["두 번째 골목에서 왼쪽으로 가라는 말이에요.","Take the second left.",["Turn left at the second street","Take the second street on the left","Second left"],["Take the second right.","Take the two left.","Take the second lefts."]]],
+role:{who:'길에서 만난 현지인',whoEn:'a helpful local person on the street in a big city',goal:'목적지까지 가는 길 물어보기',open:'Hi, you look a little lost. Can I help you find something?',openKo:'안녕하세요, 길을 잃으신 것 같네요. 뭐 찾으세요?'}},
+
+{id:'shop',g:'trip',nm:'쇼핑',en:'Shopping',desc:'입어 보고 값 묻고 계산하기',
+trav:[
+["점원이 도와줄까 묻자 그냥 구경 중이라고 해요.","I'm just looking.",["I am just looking","Just looking","Just looking, thanks"],["I'm just seeing.","I just look.","I'm just watching."]],
+["이 옷을 입어 봐도 되는지 물어봐요.","Can I try this on?",["Can I try it on","May I try this on","Could I try this on"],["Can I try this out?","Can I wear this on?","Can I try this in?"]],
+["더 큰 사이즈가 있는지 물어봐요.","Do you have this in a larger size?",["Do you have a bigger size","Do you have this in a bigger size","Do you have a larger size"],["Do you have this in a smaller size?","Do you have this on a larger size?","Are you have this in a larger size?"]],
+["이거 얼마인지 물어봐요.","How much is this?",["How much does this cost","How much is it"],["How many is this?","How much are this?","How much is that cost?"]],
+["카드로 내도 되는지 물어봐요.","Can I pay by card?",["Can I pay with a card","Can I pay by credit card","Do you take cards","Can I use a card","Can I pay with card"],["Can I pay in cash?","Can I pay to card?","Can I buy by card?"]],
+["좀 깎아 줄 수 있는지 물어봐요.","Can you give me a discount?",["Could you give me a discount","Can I get a discount","Is there a discount"],["Can you give me a receipt?","Can you take me a discount?","Can you give me a discounts?"]],
+["영수증을 달라고 해요.","Can I have a receipt?",["Could I have a receipt","Can I get a receipt","Receipt, please","Can I have the receipt"],["Can I have a recipe?","Can I have receipt?","Can I make a receipt?"]],
+["산 물건을 환불받고 싶다고 해요.","I'd like to get a refund.",["I would like a refund","I'd like a refund","Can I get a refund","I would like to get a refund"],["I'd like to exchange this.","I'd like to make a refund.","I'd like to get a refunding."]]],
+role:{who:'옷 가게 점원',whoEn:'a sales assistant in a clothing store',goal:'옷을 입어 보고 사이즈와 값 묻기',open:'Hi! Are you looking for anything in particular today?',openKo:'안녕하세요! 오늘 특별히 찾으시는 게 있나요?'}}
+];
+// ===== 일상생활 =====
+UNITS.push(
+{id:'greet',g:'life',nm:'인사·소개',en:'Greetings',desc:'처음 만나 인사하고 나를 소개하기',
+words:[
+['introduce','소개하다','Let me introduce my colleague, Mina.','제 동료 미나를 소개할게요.'],
+['colleague','동료','She is a colleague from the sales team.','그녀는 영업팀 동료예요.'],
+['neighbor','이웃','Our new neighbor moved in last week.','새 이웃이 지난주에 이사 왔어요.'],
+['hometown','고향','My hometown is a small city near Busan.','제 고향은 부산 근처의 작은 도시예요.'],
+['occupation','직업','Please write your occupation on the form.','서류에 직업을 적어 주세요.'],
+['hobby','취미','My hobby is hiking on weekends.','제 취미는 주말 등산이에요.'],
+['nice to meet you','만나서 반가워요','Nice to meet you. I\'ve heard a lot about you.','만나서 반가워요. 말씀 많이 들었어요.'],
+['get to know','알아 가다, 친해지다','I\'d like to get to know you better.','더 알고 지내고 싶어요.'],
+['catch up','그동안 밀린 이야기를 나누다','Let\'s grab coffee and catch up.','커피 한잔하면서 밀린 얘기 나눠요.'],
+['keep in touch','연락하고 지내다','It was great to see you. Let\'s keep in touch.','만나서 정말 좋았어요. 연락하고 지내요.']],
+phr:[
+['Let me introduce myself.','제 소개를 할게요.','introduce'],
+['What do you do for a living?','무슨 일을 하세요?','living'],
+['Where are you from originally?','원래 어디 출신이세요?','originally'],
+['It\'s been a long time.','정말 오랜만이에요.','long'],
+['Let\'s keep in touch.','연락하고 지내요.','touch'],
+['I\'ve heard a lot about you.','말씀 많이 들었어요.','heard']],
+dlg:[
+['Hi, I don\'t think we\'ve met. I\'m Tom.','안녕하세요, 처음 뵙는 것 같네요. 저는 톰이에요.',['Nice to meet you, Tom. I\'m Min-ho.','Yes, we never met before.','I don\'t think so too.'],'상대 이름을 받아 부르고 내 이름을 말하는 게 기본 인사예요.'],
+['How have you been?','그동안 어떻게 지냈어요?',['Pretty good, thanks. How about you?','I have been there.','I\'m been fine.'],'잘 지냈다고 하고 상대에게 되물으면 대화가 이어져요.'],
+['So, what do you do?','그래서 무슨 일 하세요?',['I run a tech company in Seoul.','I do many things every day.','I\'m doing fine, thanks.'],'What do you do?는 직업을 묻는 말이에요.']],
+role:{who:'파티에서 처음 만난 사람',whoEn:'a friendly person meeting someone for the first time at a networking party',goal:'자기소개하고 대화 이어 가기',open:'Hi there! I don\'t think we\'ve met. I\'m Alex.',openKo:'안녕하세요! 처음 뵙는 것 같네요. 저는 알렉스예요.'}},
+
+{id:'cafe',g:'life',nm:'카페·편의점',en:'Cafe & store',desc:'음료 주문하고 물건 계산하기',
+words:[
+['to go','가져가는, 포장','Can I get a large latte to go?','라지 라테 포장 되나요?'],
+['for here','매장에서 먹는','Is that for here or to go?','드시고 가세요, 가져가세요?'],
+['decaf','디카페인 커피','I\'ll have a decaf, please.','디카페인으로 주세요.'],
+['refill','리필, 다시 채우기','Do you offer free refills?','무료 리필 되나요?'],
+['straw','빨대','Could I get a straw, please?','빨대 하나 주시겠어요?'],
+['change','거스름돈','Here is your change.','거스름돈 여기 있습니다.'],
+['loyalty card','적립 카드','Do you have a loyalty card with us?','저희 적립 카드 있으세요?'],
+['out of stock','품절된','Sorry, that item is out of stock.','죄송하지만 그 상품은 품절이에요.'],
+['heat up','데우다','Would you like me to heat it up?','데워 드릴까요?'],
+['checkout counter','계산대','Please pay at the checkout counter.','계산대에서 결제해 주세요.']],
+phr:[
+['Can I get an iced latte to go?','아이스 라테 포장 되나요?','iced'],
+['Could you heat this up, please?','이거 데워 주시겠어요?','heat'],
+['Do you need a bag?','봉투 필요하세요?','bag'],
+['Keep the change.','거스름돈은 됐어요.','change'],
+['Do you have this in stock?','이거 재고 있나요?','stock'],
+['Can I pay with my phone?','휴대폰으로 결제해도 되나요?','phone']],
+dlg:[
+['For here or to go?','드시고 가세요, 가져가세요?',['To go, please.','Here and go, please.','I go here.'],'짧게 "To go, please."라고 하면 돼요.'],
+['Would you like a receipt?','영수증 드릴까요?',['No, thanks. I\'m good.','Yes, I would like it receipt.','No, the receipt is mine.'],'필요 없을 땐 "No, thanks. I\'m good."이 자연스러워요.'],
+['Sorry, we\'re out of oat milk today.','죄송해요, 오늘 귀리 우유가 떨어졌어요.',['No problem. Regular milk is fine.','Then give me oat milk anyway.','Why are you out today?'],'없다고 하면 다른 걸로 괜찮다고 하면 돼요.']],
+role:{who:'카페 직원',whoEn:'a barista at a busy coffee shop',goal:'음료 주문하고 원하는 대로 요청하기',open:'Hi! What can I get for you today?',openKo:'안녕하세요! 뭘로 드릴까요?'}},
+
+{id:'clinic',g:'life',nm:'병원·약국',en:'Clinic & pharmacy',desc:'증상 말하고 약 먹는 법 묻기',
+words:[
+['appointment','(진료) 예약','I\'d like to make an appointment with the doctor.','진료 예약을 하고 싶어요.'],
+['symptom','증상','What are your symptoms?','증상이 어떠세요?'],
+['prescription','처방전','You need a prescription for this medicine.','이 약은 처방전이 필요해요.'],
+['pharmacy','약국','Is there a pharmacy near here?','이 근처에 약국 있나요?'],
+['fever','열','I have a slight fever.','열이 조금 있어요.'],
+['sore throat','인후통, 목 아픔','I woke up with a sore throat.','아침에 일어나니 목이 아팠어요.'],
+['allergy','알레르기','Do you have any allergies?','알레르기 있으세요?'],
+['side effect','부작용','This medicine may cause drowsiness as a side effect.','이 약은 부작용으로 졸릴 수 있어요.'],
+['dose','1회 복용량','Do not take more than the recommended dose.','권장 복용량보다 많이 먹지 마세요.'],
+['insurance','보험','Does my travel insurance cover this?','여행자 보험으로 처리되나요?']],
+phr:[
+['I\'d like to make an appointment.','진료 예약을 하고 싶어요.','appointment'],
+['I have a sore throat.','목이 아파요.','throat'],
+['I\'ve had a fever since yesterday.','어제부터 열이 나요.','fever'],
+['How often should I take this?','이 약은 얼마나 자주 먹어야 하나요?','often'],
+['Does this have any side effects?','부작용이 있나요?','side'],
+['Do you accept travel insurance?','여행자 보험 되나요?','insurance']],
+dlg:[
+['What seems to be the problem?','어디가 불편하세요?',['I\'ve had a bad headache since this morning.','The problem seems to be fine.','I seem a problem.'],'언제부터 어떤 증상인지 말하면 진료가 빨라요.'],
+['Are you allergic to any medication?','약에 알레르기가 있으세요?',['Yes, I\'m allergic to penicillin.','Yes, I really like medication.','No, medication is allergic.'],'알레르기 약 이름을 분명히 말해 주세요.'],
+['Take one tablet twice a day after meals.','하루 두 번 식후에 한 알씩 드세요.',['Got it. One tablet twice a day after meals.','One tablet for two days?','Okay, I\'ll take them all now.'],'들은 복용법을 그대로 되짚어 확인하면 실수를 막아요.']],
+role:{who:'동네 의원 의사',whoEn:'a doctor at a walk-in clinic seeing a patient with cold symptoms',goal:'증상을 설명하고 약 먹는 법 묻기',open:'Hello, have a seat. What brings you in today?',openKo:'안녕하세요, 앉으세요. 오늘 어떻게 오셨어요?'}},
+
+{id:'bank',g:'life',nm:'은행',en:'Bank',desc:'환전, 송금, 계좌 업무 보기',
+words:[
+['account','계좌','I\'d like to open a savings account.','적금 계좌를 열고 싶어요.'],
+['deposit','입금(하다)','I want to deposit this check.','이 수표를 입금하고 싶어요.'],
+['withdraw','출금하다, 인출하다','I need to withdraw some cash.','현금을 좀 찾아야 해요.'],
+['transfer','송금, 이체','The transfer will take two business days.','송금은 영업일 기준 이틀 걸려요.'],
+['exchange rate','환율','The exchange rate is better today.','오늘 환율이 더 좋아요.'],
+['ATM','현금인출기','Is there an ATM in this building?','이 건물에 현금인출기 있나요?'],
+['balance','잔액','Let me check my account balance.','계좌 잔액을 확인해 볼게요.'],
+['fee','수수료','Is there a fee for using this card abroad?','이 카드를 해외에서 쓰면 수수료가 있나요?'],
+['ID','신분증','Please show me a photo ID.','사진 있는 신분증을 보여 주세요.'],
+['bill','지폐','Could I have some smaller bills?','작은 단위 지폐로 주시겠어요?']],
+phr:[
+['I\'d like to open an account.','계좌를 하나 열고 싶어요.','open'],
+['What\'s the exchange rate today?','오늘 환율이 어떻게 되나요?','rate'],
+['Is there a fee for this?','이건 수수료가 있나요?','fee'],
+['I\'d like to withdraw some cash.','현금을 좀 찾고 싶어요.','withdraw'],
+['The ATM kept my card.','현금인출기가 카드를 안 돌려줘요.','kept'],
+['Can I see your ID, please?','신분증 좀 보여 주시겠어요?','ID']],
+dlg:[
+['How can I help you today?','오늘 무엇을 도와드릴까요?',['I\'d like to exchange some won for dollars.','I help you today too.','Today is fine, thanks.'],'하려는 업무를 첫마디에 말하면 돼요.'],
+['How would you like your cash?','현금은 어떻게 드릴까요?',['Twenties and some smaller bills, please.','In my pocket, please.','Very much, please.'],'지폐 단위를 묻는 말이에요.'],
+['There is a small fee for international transfers.','해외 송금에는 소액 수수료가 있어요.',['How much is the fee exactly?','I don\'t like fees, so no fee.','Okay, transfer the fee to me.'],'정확한 금액을 묻고 결정하는 게 좋아요.']],
+role:{who:'은행 창구 직원',whoEn:'a bank teller helping a foreign visitor',goal:'환전하고 수수료 확인하기',open:'Good morning! How can I help you today?',openKo:'안녕하세요! 무엇을 도와드릴까요?'}},
+
+{id:'transit',g:'life',nm:'택시·대중교통',en:'Taxi & transit',desc:'목적지 말하고 갈아타기',
+words:[
+['fare','(교통) 요금','The bus fare is two dollars.','버스 요금은 2달러예요.'],
+['change trains','열차를 갈아타다','You need to change trains at the next stop.','다음 역에서 갈아타야 해요.'],
+['bus stop','버스 정류장','The bus stop is across the street.','버스 정류장은 길 건너편에 있어요.'],
+['platform','승강장','The train leaves from platform 3.','열차는 3번 승강장에서 출발해요.'],
+['one-way','편도','A one-way ticket to the airport, please.','공항 가는 편도 표 한 장 주세요.'],
+['round trip','왕복','A round trip ticket is cheaper.','왕복 표가 더 싸요.'],
+['traffic','차량 통행, 교통','Traffic is heavy during rush hour.','출퇴근 시간에는 차가 많이 막혀요.'],
+['pull over','(차를) 길가에 세우다','Could you pull over at the corner?','모퉁이에서 세워 주시겠어요?'],
+['meter','(택시) 미터기','Please turn on the meter.','미터기를 켜 주세요.'],
+['rush hour','출퇴근 시간','Avoid the subway during rush hour.','출퇴근 시간에는 지하철을 피하세요.']],
+phr:[
+['Could you take me to this address?','이 주소로 가 주시겠어요?','address'],
+['How much is the fare?','요금이 얼마예요?','fare'],
+['Please pull over here.','여기서 세워 주세요.','pull'],
+['Which platform is it?','몇 번 승강장이에요?','platform'],
+['Do I need to change trains?','갈아타야 하나요?','change'],
+['Traffic is terrible today.','오늘 차가 정말 막히네요.','Traffic']],
+dlg:[
+['Where to?','어디로 갈까요?',['To the Grand Hotel, please.','Where is it?','I\'m going to where.'],'목적지 + please면 충분해요.'],
+['Do you want me to take the highway?','고속도로로 갈까요?',['Whichever is faster, please.','Yes, take me the highway way.','I don\'t know the highway.'],'더 빠른 길로 가 달라고 하면 기사가 알아서 골라요.'],
+['This train doesn\'t stop at Central Station.','이 열차는 중앙역에 서지 않아요.',['Oh, which train should I take then?','Okay, I will stop it.','Central Station is not a train.'],'그럼 어떤 열차를 타야 하는지 되물어요.']],
+role:{who:'택시 기사',whoEn:'a taxi driver picking up a passenger in a big city',goal:'목적지를 말하고 요금과 길 확인하기',open:'Hi, where are you headed?',openKo:'안녕하세요, 어디로 가세요?'}},
+
+{id:'plans',g:'life',nm:'약속 잡기',en:'Making plans',desc:'시간과 장소 정하고 바꾸기',
+words:[
+['available','시간이 되는','Are you available on Thursday afternoon?','목요일 오후에 시간 되세요?'],
+['reschedule','일정을 다시 잡다','Can we reschedule our lunch?','점심 약속을 다시 잡을 수 있을까요?'],
+['cancel','취소하다','I\'m sorry, but I have to cancel tonight.','미안하지만 오늘 밤은 취소해야 해요.'],
+['free','한가한, 시간이 비는','I\'m free after six.','여섯 시 이후엔 한가해요.'],
+['running late','늦어지는','Sorry, I\'m running about ten minutes late.','미안해요, 10분쯤 늦어요.'],
+['on my way','가는 중인','I\'m on my way now.','지금 가는 중이에요.'],
+['rain check','다음 기회로 미루기','Can I take a rain check on dinner?','저녁은 다음 기회로 미뤄도 될까요?'],
+['get together','모이다, 만나다','Let\'s get together sometime next week.','다음 주 언제 한번 만나요.'],
+['work for','(일정이) 괜찮다','Does 7 o\'clock work for you?','7시 괜찮으세요?'],
+['come up','(일이) 생기다','Something came up at work.','회사에 일이 생겼어요.']],
+phr:[
+['Are you free this weekend?','이번 주말에 시간 있어요?','free'],
+['Does Friday work for you?','금요일 괜찮아요?','work'],
+['Can we reschedule?','일정을 다시 잡을 수 있을까요?','reschedule'],
+['I\'m running a little late.','조금 늦어요.','late'],
+['I\'m on my way.','가는 중이에요.','way'],
+['Can I take a rain check?','다음 기회로 미뤄도 될까요?','rain']],
+dlg:[
+['Want to grab dinner on Saturday?','토요일에 저녁 먹을래요?',['Sounds great. What time works for you?','I grab dinner every day.','Saturday is a day.'],'좋다고 하고 시간을 물어보면 약속이 잡혀요.'],
+['Sorry, something came up. Can we meet another day?','미안해요, 일이 생겼어요. 다른 날 만날 수 있을까요?',['No problem. How about Tuesday?','Something came up where?','You must meet me today.'],'괜찮다고 하고 다른 날을 제안해요.'],
+['Where should we meet?','어디서 만날까요?',['How about the coffee shop near the station?','We should meet.','At the time.'],'장소를 구체적으로 제안하면 좋아요.']],
+role:{who:'친구 (전화)',whoEn:'a friend calling to make weekend plans',goal:'만날 시간과 장소 정하기',open:'Hey! Are you free this weekend?',openKo:'안녕! 이번 주말에 시간 있어?'}},
+
+{id:'chat',g:'life',nm:'날씨·잡담',en:'Small talk',desc:'날씨와 근황으로 가볍게 이야기하기',
+words:[
+['weather forecast','일기예보','The weather forecast says it will rain tomorrow.','일기예보에서 내일 비가 온대요.'],
+['humid','습한','It\'s really humid in the summer here.','여기 여름은 정말 습해요.'],
+['chilly','쌀쌀한','It\'s a little chilly this morning.','오늘 아침은 좀 쌀쌀하네요.'],
+['pouring','(비가) 퍼붓는','It\'s pouring outside.','밖에 비가 퍼부어요.'],
+['sunny','화창한','It\'s supposed to be sunny all week.','이번 주 내내 화창할 거래요.'],
+['heat wave','폭염','We\'re in the middle of a heat wave.','지금 폭염이 한창이에요.'],
+['by the way','그건 그렇고','By the way, how was your trip?','그건 그렇고, 여행은 어땠어요?'],
+['up to','(무엇을) 하며 지내는','What have you been up to lately?','요즘 뭐 하며 지내요?'],
+['how come','왜, 어째서','How come you\'re up so early?','왜 이렇게 일찍 일어났어요?'],
+['no way','말도 안 돼, 설마','No way! You ran a marathon?','말도 안 돼! 마라톤을 뛰었다고요?']],
+phr:[
+['Nice weather today, isn\'t it?','오늘 날씨 좋네요, 그렇죠?','weather'],
+['It\'s freezing outside.','밖이 꽁꽁 얼 것 같아요.','freezing'],
+['Did you see the game last night?','어젯밤 경기 봤어요?','game'],
+['Any plans for the weekend?','주말에 계획 있어요?','plans'],
+['By the way, how is your family?','그건 그렇고, 가족들은 잘 지내요?','family'],
+['I can\'t believe it\'s already December.','벌써 12월이라니 믿기지 않네요.','believe']],
+dlg:[
+['It\'s so hot today.','오늘 정말 덥네요.',['I know. Let\'s grab something cold.','Yes, I am a hot today.','The weather is a today.'],'맞장구치고 한마디 덧붙이면 대화가 이어져요.'],
+['Did you have a nice weekend?','주말 잘 보냈어요?',['Yes, I went hiking with my family.','Yes, weekend was have.','I will have a nice weekend.'],'무엇을 했는지 짧게 말해 주면 좋아요.'],
+['Long time no see! What have you been up to?','오랜만이에요! 요즘 뭐 하고 지냈어요?',['Not much. Just busy with work. You?','I have been up to the roof.','Long time, yes see.'],'근황을 짧게 말하고 상대에게 되물어요.']],
+role:{who:'엘리베이터에서 만난 이웃',whoEn:'a friendly neighbor chatting in the apartment elevator',goal:'날씨와 주말 이야기로 가볍게 대화하기',open:'Morning! Cold one today, huh?',openKo:'좋은 아침이에요! 오늘 춥네요?'}}
+);
+Object.assign(EXTRA, {
+  meet: {
+    phr: [
+      ['Can everyone hear me okay?', '다들 제 목소리 잘 들리시나요?', 'hear'],
+      ['Let\'s get started, since everyone is here.', '다들 오셨으니 시작합시다.', 'started'],
+      ['The purpose of today\'s meeting is to finalize the budget.', '오늘 회의의 목적은 예산을 확정하는 것입니다.', 'finalize'],
+      ['Could you share your screen, please?', '화면을 공유해 주시겠어요?', 'share'],
+      ['Let\'s keep this meeting under thirty minutes.', '이 회의는 30분 안에 끝냅시다.', 'keep'],
+      ['Sorry, could you repeat that last part?', '죄송한데, 마지막 부분을 다시 말씀해 주시겠어요?', 'repeat'],
+      ['Can I just add something here?', '여기서 하나만 덧붙여도 될까요?', 'add'],
+      ['That\'s a good point, but I see it differently.', '좋은 지적이지만, 저는 다르게 봅니다.', 'differently'],
+      ['Let\'s not get too far off track.', '주제에서 너무 벗어나지 맙시다.', 'track'],
+      ['Does anyone have any questions so far?', '지금까지 질문 있으신 분 계신가요?', 'questions'],
+      ['I\'ll take that as an action item.', '그건 제가 실행 과제로 맡겠습니다.', 'action'],
+      ['Can we set a deadline for this?', '이 일에 마감일을 정할 수 있을까요?', 'deadline'],
+      ['Let\'s take a five-minute break.', '5분 쉬었다 합시다.', 'break'],
+      ['I\'ll send out the minutes after the meeting.', '회의 끝나고 회의록을 보내 드리겠습니다.', 'minutes'],
+      ['We\'re running short on time.', '시간이 얼마 남지 않았습니다.', 'short'],
+      ['Let\'s push this to next week\'s meeting.', '이건 다음 주 회의로 넘깁시다.', 'push'],
+      ['Let\'s go around the table and hear from everyone.', '돌아가면서 모두의 의견을 들어 봅시다.', 'table'],
+      ['Can we get a quick update from the sales team?', '영업팀에서 간단히 진행 상황을 들어 볼 수 있을까요?', 'update'],
+      ['I think we\'re all on the same page now.', '이제 모두 생각이 같아진 것 같네요.', 'page'],
+      ['Shall we put it to a vote?', '표결에 부칠까요?', 'vote'],
+      ['I\'m afraid I have to leave a bit early.', '죄송하지만 조금 일찍 나가 봐야 합니다.', 'leave'],
+      ['Could you mute yourself when you\'re not speaking?', '말씀하지 않으실 때는 음소거해 주시겠어요?', 'mute'],
+      ['Let\'s schedule a follow-up meeting for Thursday.', '목요일에 후속 회의를 잡읍시다.', 'schedule'],
+      ['Could you clarify what you mean by that?', '그게 무슨 뜻인지 좀 더 분명히 말씀해 주시겠어요?', 'clarify'],
+      ['Thanks, everyone. That was a very productive meeting.', '모두 감사합니다. 아주 생산적인 회의였어요.', 'productive'],
+      ['Before we finish, is there any other business?', '마치기 전에 다른 안건 있으신가요?', 'business']
+    ],
+    dlg: [
+      ['Can we push the meeting to three o\'clock?', '회의를 3시로 미룰 수 있을까요?', ['Sure, three works for me.', 'Yes, I pushed the meeting yesterday.', 'Three o\'clock is in the afternoon.'], '시간이 괜찮은지 바로 답해 주는 게 자연스러워요.'],
+      ['Could you give us a quick update on the project?', '프로젝트 진행 상황을 간단히 알려 주시겠어요?', ['Sure. We\'re on schedule, but the budget is tight.', 'Yes, I will update the project tomorrow.', 'No, I don\'t give updates to anyone.'], '일정과 문제점을 짧게 요약하면 좋은 보고가 돼요.'],
+      ['I think we\'re getting off topic.', '주제에서 벗어나는 것 같아요.', ['You\'re right. Let\'s get back to the agenda.', 'Yes, this topic is very interesting.', 'Sorry, I didn\'t get off anything.'], '맞다고 하고 안건으로 돌아가자고 하면 회의가 정리돼요.'],
+      ['Does anyone have anything else to add?', '덧붙일 말씀 있으신 분 계신가요?', ['Just one thing. Can we confirm the launch date?', 'Yes, I can add the numbers for you.', 'No, I have nothing to add anything.'], '덧붙일 게 있으면 핵심 하나를 바로 말하면 돼요.'],
+      ['Can you hear me? I think my connection is bad.', '제 말 들리세요? 연결이 안 좋은 것 같아요.', ['You\'re breaking up a little. Could you turn off your video?', 'Yes, I can hear your bad connection very well.', 'I can\'t hear you, so I\'ll just keep talking.'], '끊긴다고 알려 주고 해결 방법을 제안하면 도움이 돼요.'],
+      ['Who\'s going to take notes today?', '오늘 회의록은 누가 쓰나요?', ['I can take notes and share them afterward.', 'I can taking notes today, I think.', 'Notes are not important in meetings.'], '자신이 맡겠다고 하고 공유까지 약속하면 좋아요.']
+    ]
+  },
+  contract: {
+    phr: [
+      ['Could you send us the latest draft?', '최신 초안을 보내 주시겠어요?', 'draft'],
+      ['We\'ve made a few changes to section five.', '5조에 몇 가지 수정을 했습니다.', 'changes'],
+      ['I\'d like to go through the contract clause by clause.', '계약서를 조항별로 하나씩 검토하고 싶습니다.', 'contract'],
+      ['What does this clause mean in practice?', '이 조항은 실제로 어떤 의미인가요?', 'practice'],
+      ['This wording is a bit vague.', '이 문구는 좀 모호합니다.', 'vague'],
+      ['Can we make the language more specific?', '문구를 더 구체적으로 할 수 있을까요?', 'specific'],
+      ['Who pays if the project is delayed?', '프로젝트가 지연되면 누가 비용을 부담하나요?', 'delayed'],
+      ['We\'d like a longer notice period.', '통지 기간을 더 길게 하고 싶습니다.', 'notice'],
+      ['Let\'s add a confidentiality clause.', '기밀 유지 조항을 추가합시다.', 'confidentiality'],
+      ['Which law will govern this agreement?', '이 계약에는 어느 나라 법이 적용되나요?', 'govern'],
+      ['How will disputes be resolved?', '분쟁은 어떻게 해결하나요?', 'disputes'],
+      ['The payment schedule needs to be clearer.', '지급 일정이 더 명확해야 합니다.', 'clearer'],
+      ['We can\'t accept unlimited liability.', '무한 책임은 받아들일 수 없습니다.', 'unlimited'],
+      ['This contract renews automatically every year.', '이 계약은 매년 자동으로 갱신됩니다.', 'renews'],
+      ['Can we remove the automatic renewal?', '자동 갱신 조항을 빼 주실 수 있나요?', 'remove'],
+      ['Our legal team will get back to you this week.', '저희 법무팀이 이번 주에 회신드리겠습니다.', 'legal'],
+      ['Please initial each page of the agreement.', '계약서 각 페이지에 이니셜을 적어 주세요.', 'initial'],
+      ['We\'ll need both signatures before it takes effect.', '효력이 생기려면 양측 서명이 모두 필요합니다.', 'signatures'],
+      ['When does the agreement take effect?', '계약은 언제부터 효력이 생기나요?', 'effect'],
+      ['I\'ve highlighted the changes in red.', '수정한 부분을 빨간색으로 표시했습니다.', 'highlighted'],
+      ['Is this a binding agreement or just an MOU?', '이건 구속력 있는 계약인가요, 아니면 양해각서인가요?', 'binding'],
+      ['Let\'s agree on the main terms first.', '주요 조건부터 먼저 합의합시다.', 'terms'],
+      ['Can we extend the warranty to three years?', '보증 기간을 3년으로 늘릴 수 있을까요?', 'warranty'],
+      ['That falls outside the scope of this contract.', '그건 이 계약의 범위 밖입니다.', 'scope'],
+      ['Who owns the intellectual property?', '지식재산권은 누구 소유인가요?', 'property'],
+      ['I\'ll need to check this with our lawyers.', '이건 저희 변호사들과 확인해 봐야 합니다.', 'lawyers']
+    ],
+    dlg: [
+      ['We\'d like the contract to be governed by New York law.', '계약 준거법을 뉴욕주 법으로 하고 싶습니다.', ['Could we consider a neutral option, like Singapore law?', 'New York is a very nice city to visit.', 'Okay, any law is fine for us.'], '바로 수락하지 말고 중립적인 대안을 제시하는 게 안전해요.'],
+      ['Have you had a chance to review the draft?', '초안 검토해 보셨나요?', ['Yes, and we have a few comments on section three.', 'Yes, I have a chance yesterday.', 'No, drafts are not really my job.'], '검토했다고 하고 의견이 있는 부분을 짚어 주면 좋아요.'],
+      ['This clause is standard in all our contracts.', '이 조항은 저희 모든 계약에 들어가는 표준 조항이에요.', ['I understand, but it doesn\'t work for our situation.', 'Then it must be perfect for us.', 'I don\'t like standard things.'], '표준 조항이라도 우리 상황에 맞지 않으면 정중하게 말해야 해요.'],
+      ['Can we limit our liability to the contract value?', '책임을 계약 금액까지로 제한할 수 있을까요?', ['That\'s reasonable, except in cases of gross negligence.', 'Yes, liability is a very difficult word.', 'No, you must pay for everything forever.'], '받아들이되 중대한 과실 같은 예외를 두는 게 일반적이에요.'],
+      ['When can we expect your comments on the draft?', '초안에 대한 의견은 언제쯤 받을 수 있을까요?', ['We should have them to you by Wednesday.', 'We expected your comments last week.', 'The comments are on the draft already, maybe.'], '구체적인 날짜를 주면 상대가 일정을 잡을 수 있어요.'],
+      ['We need to add a non-compete clause.', '경업 금지 조항을 넣어야 합니다.', ['How long would it apply, and in which markets?', 'Okay, we will never compete in anything.', 'We are not competing, we are friends.'], '기간과 범위부터 확인해야 불리한 조건을 피할 수 있어요.']
+    ]
+  },
+  nego: {
+    phr: [
+      ['Could you give us a better price?', '가격을 좀 더 잘 해 주실 수 있나요?', 'better'],
+      ['What\'s your best price for a larger order?', '주문량을 늘리면 최저가는 얼마인가요?', 'larger'],
+      ['We\'re getting a lower quote from another supplier.', '다른 공급업체에서 더 낮은 견적을 받고 있습니다.', 'quote'],
+      ['That price doesn\'t fit our budget.', '그 가격은 저희 예산에 맞지 않습니다.', 'budget'],
+      ['We\'d need a discount to move forward.', '진행하려면 할인이 필요합니다.', 'discount'],
+      ['Can you include shipping in the price?', '운송비를 가격에 포함해 주실 수 있나요?', 'shipping'],
+      ['What payment terms can you offer?', '결제 조건은 어떻게 해 주실 수 있나요?', 'payment'],
+      ['We\'d prefer to pay in installments.', '분할로 지급하고 싶습니다.', 'installments'],
+      ['If you lower the price, we\'ll sign today.', '가격을 내려 주시면 오늘 서명하겠습니다.', 'lower'],
+      ['We can commit to a two-year contract.', '2년 계약을 약속드릴 수 있습니다.', 'commit'],
+      ['How flexible are you on the delivery date?', '납기일은 얼마나 조정해 주실 수 있나요?', 'flexible'],
+      ['That\'s not something we can agree to.', '그건 저희가 동의할 수 없는 부분입니다.', 'agree'],
+      ['Let\'s focus on what matters most to both of us.', '양쪽 모두에게 가장 중요한 것에 집중합시다.', 'matters'],
+      ['Can you put that offer in writing?', '그 제안을 서면으로 주실 수 있나요?', 'writing'],
+      ['We need some time to think it over.', '생각해 볼 시간이 좀 필요합니다.', 'think'],
+      ['Is this price valid until the end of the month?', '이 가격은 월말까지 유효한가요?', 'valid'],
+      ['We could pay more if you deliver sooner.', '더 빨리 납품해 주시면 더 지불할 수 있습니다.', 'sooner'],
+      ['What else can you offer besides price?', '가격 말고 또 무엇을 제안해 주실 수 있나요?', 'besides'],
+      ['I\'m sure we can find a middle ground.', '분명 절충점을 찾을 수 있을 겁니다.', 'ground'],
+      ['Our hands are tied on this one.', '이 부분은 저희도 어쩔 수가 없습니다.', 'tied'],
+      ['Let\'s set the price aside for now.', '가격 문제는 일단 미뤄 둡시다.', 'aside'],
+      ['That sounds fair to me.', '그 정도면 공정하다고 생각합니다.', 'fair'],
+      ['Can we get free maintenance for the first year?', '첫해 유지보수를 무료로 받을 수 있을까요?', 'maintenance'],
+      ['We\'ll need approval from our board for that.', '그건 저희 이사회 승인이 필요합니다.', 'approval'],
+      ['I think we\'re very close to a deal.', '거의 합의에 가까워진 것 같습니다.', 'close'],
+      ['Let\'s shake on it.', '그럼 그걸로 합의합시다.', 'shake']
+    ],
+    dlg: [
+      ['We can offer five percent off if you order by Friday.', '금요일까지 주문하시면 5% 할인해 드릴 수 있어요.', ['Could you make it eight percent if we order today?', 'Five percent is a very small number.', 'We already ordered on Friday last week.'], '제안을 받으면서 조금 더 요구하는 게 협상의 기본이에요.'],
+      ['How many units are you planning to order?', '몇 개 주문하실 계획인가요?', ['Around five hundred, depending on the price.', 'We are planning to order very many units.', 'That is a secret of our company.'], '대략적인 수량을 말하되 가격에 따라 달라진다고 여지를 남겨요.'],
+      ['We need full payment up front.', '전액 선불로 받아야 합니다.', ['Could we do half now and half on delivery?', 'Okay, we will pay it all after delivery.', 'We never pay anything to anyone.'], '반반 지급 같은 절충안을 내는 게 자연스러워요.'],
+      ['Another buyer is interested at this price.', '다른 구매자도 이 가격에 관심이 있어요.', ['We\'re ready to sign quickly if the terms are right.', 'Then please sell it to me cheaper.', 'Who is the other buyer? Tell me now.'], '압박에 흔들리지 말고 빨리 계약할 수 있다는 장점을 내세우면 좋아요.'],
+      ['Can you commit to a minimum order each year?', '매년 최소 주문량을 약속해 주실 수 있나요?', ['Yes, if you can guarantee the price for three years.', 'Yes, we commit a minimum order last year.', 'We don\'t like the word minimum.'], '약속하는 대신 가격 보장 같은 대가를 받아 내는 게 좋아요.'],
+      ['I\'ll need to check with my manager on that discount.', '그 할인은 상사와 확인해 봐야 해요.', ['Of course. When do you think you\'ll hear back?', 'Why? Can\'t you decide anything yourself?', 'Okay, your manager is very kind.'], '상대 사정을 받아 주고 답변 시점을 확인하면 좋아요.']
+    ]
+  },
+  investor: {
+    phr: [
+      ['Thank you for taking the time to meet with us.', '시간 내어 만나 주셔서 감사합니다.', 'time'],
+      ['Let me give you a quick overview of the company.', '회사를 간단히 소개해 드리겠습니다.', 'overview'],
+      ['We\'re building AI data centers in Korea and Japan.', '저희는 한국과 일본에 AI 데이터센터를 짓고 있습니다.', 'building'],
+      ['Our main customers are cloud and AI companies.', '주요 고객은 클라우드 기업과 AI 기업입니다.', 'customers'],
+      ['We have signed contracts for most of our capacity.', '저희 용량의 대부분에 대해 이미 계약을 맺었습니다.', 'capacity'],
+      ['Our gross margin is around forty percent.', '저희 매출총이익률은 약 40%입니다.', 'margin'],
+      ['How much are you looking to raise?', '얼마를 조달하려고 하시나요?', 'raise'],
+      ['What valuation are you targeting?', '목표로 하는 기업가치는 얼마인가요?', 'valuation'],
+      ['The market is growing about thirty percent a year.', '시장이 매년 30%쯤 성장하고 있습니다.', 'growing'],
+      ['What makes you different from your competitors?', '경쟁사와 무엇이 다른가요?', 'competitors'],
+      ['We have a strong pipeline of new customers.', '신규 고객 파이프라인이 탄탄합니다.', 'pipeline'],
+      ['Our management team has decades of experience.', '저희 경영진은 수십 년의 경력을 갖고 있습니다.', 'experience'],
+      ['How long is your current runway?', '지금 운영 자금으로 얼마나 버틸 수 있나요?', 'runway'],
+      ['We plan to go public within three years.', '3년 안에 상장할 계획입니다.', 'public'],
+      ['I\'m happy to share our financial model.', '저희 재무 모델을 기꺼이 공유하겠습니다.', 'model'],
+      ['Who else is participating in this round?', '이번 라운드에는 또 누가 참여하나요?', 'participating'],
+      ['We already have a lead investor committed.', '이미 리드 투자자가 확정됐습니다.', 'lead'],
+      ['Our cash flow turned positive this quarter.', '이번 분기에 현금흐름이 플러스로 돌아섰습니다.', 'positive'],
+      ['What returns do you expect for investors?', '투자자 수익률은 어느 정도로 예상하시나요?', 'returns'],
+      ['That\'s a great question. Let me explain.', '좋은 질문입니다. 설명드리겠습니다.', 'explain'],
+      ['I\'ll follow up with the details by email.', '자세한 내용은 이메일로 다시 보내 드리겠습니다.', 'follow'],
+      ['You\'re welcome to visit our site anytime.', '언제든 저희 현장에 방문해 주세요.', 'visit'],
+      ['Power supply is our biggest constraint right now.', '지금은 전력 공급이 가장 큰 제약입니다.', 'constraint'],
+      ['How do you protect your margins if prices fall?', '가격이 떨어지면 마진을 어떻게 지키나요?', 'protect'],
+      ['We\'re open to a strategic investor as well.', '전략적 투자자도 환영합니다.', 'strategic'],
+      ['When do you expect to make a decision?', '언제쯤 결정하실 것으로 예상하시나요?', 'decision']
+    ],
+    dlg: [
+      ['What\'s your current valuation?', '현재 기업가치는 얼마인가요?', ['We\'re raising at a pre-money valuation of one hundred billion won.', 'Our valuation is very high and very good.', 'Why do you want to know that?'], '숫자로 분명하게 답해야 투자자가 판단할 수 있어요.'],
+      ['Who are your main competitors?', '주요 경쟁사는 어디인가요?', ['The big cloud providers, but we focus on smaller, faster projects.', 'We have no competitors at all.', 'Competitors are not our business.'], '경쟁자를 인정하고 차별점을 말해야 믿음을 줘요.'],
+      ['How long until you\'re profitable?', '흑자까지 얼마나 걸리나요?', ['We expect to break even in about eighteen months.', 'We were profitable since next year.', 'Profit is not important for us.'], '구체적인 시점을 말하면 계획이 있다는 인상을 줘요.'],
+      ['Can you send us your financial statements?', '재무제표를 보내 주실 수 있나요?', ['Of course. I\'ll have our CFO send them today.', 'Yes, I sent them to you tomorrow.', 'No, those are only for us.'], '바로 보내겠다고 하고 담당자와 시점을 말하면 좋아요.'],
+      ['We\'d want a seat on the board.', '저희는 이사회 한 자리를 원합니다.', ['That\'s possible for a lead investor. Let\'s discuss the terms.', 'Sure, we have many chairs in the boardroom.', 'No, the board is only for our family.'], '조건부로 열어 두고 세부 조건을 논의하자고 하는 게 좋아요.'],
+      ['What happens if the project gets delayed?', '프로젝트가 지연되면 어떻게 되나요?', ['We have enough runway to cover a six-month delay.', 'It will never be delayed, I promise.', 'Then we will ask you for more money.'], '지연에 대비한 자금 여유를 말하면 안심을 줘요.']
+    ]
+  }
+});
+Object.assign(EXTRA, {
+  finance: {
+    phr: [
+      ['Revenue was flat compared to last quarter.', '매출은 지난 분기와 비슷한 수준이었습니다.', 'flat'],
+      ['Our gross margin improved by two points.', '매출총이익률이 2%포인트 개선됐습니다.', 'improved'],
+      ['Operating expenses came in lower than expected.', '영업비용이 예상보다 적게 나왔습니다.', 'expenses'],
+      ['We are raising our full-year guidance.', '연간 실적 전망을 상향 조정합니다.', 'raising'],
+      ['Most of the growth came from new customers.', '성장의 대부분은 신규 고객에게서 나왔습니다.', 'growth'],
+      ['The weaker won helped our export sales.', '원화 약세가 수출 매출에 도움이 됐습니다.', 'export'],
+      ['We ended the quarter with a solid cash position.', '분기 말 현금 보유 상태가 탄탄했습니다.', 'cash'],
+      ['Can you explain the jump in receivables?', '매출채권이 크게 늘어난 이유를 설명해 주시겠어요?', 'receivables'],
+      ['That was a one-time gain from an asset sale.', '그건 자산 매각에 따른 일회성 이익이었습니다.', 'gain'],
+      ['We expect costs to normalize next year.', '내년에는 비용이 정상 수준으로 돌아올 것으로 봅니다.', 'normalize'],
+      ['Our debt levels remain very manageable.', '부채 수준은 충분히 관리 가능한 범위에 있습니다.', 'manageable'],
+      ['Capital spending will peak this year.', '설비 투자는 올해 정점을 찍을 것입니다.', 'peak'],
+      ['We don\'t comment on potential acquisitions.', '잠재적인 인수 건에 대해서는 말씀드리지 않습니다.', 'acquisitions'],
+      ['Let me put that number in context.', '그 수치를 앞뒤 맥락과 함께 설명드리겠습니다.', 'context'],
+      ['The decline was mostly due to timing.', '감소는 주로 시점 차이 때문이었습니다.', 'timing'],
+      ['We had a very strong fourth quarter.', '4분기 실적이 아주 좋았습니다.', 'strong'],
+      ['Sales slightly missed our internal forecast.', '매출이 내부 전망치에 약간 못 미쳤습니다.', 'missed'],
+      ['Excluding one-time items, profit was up.', '일회성 항목을 빼면 이익은 늘었습니다.', 'Excluding'],
+      ['We\'re keeping a close eye on costs.', '비용을 꼼꼼히 지켜보고 있습니다.', 'eye'],
+      ['The audit was completed without any issues.', '회계 감사는 아무 문제 없이 마무리됐습니다.', 'completed'],
+      ['Could you walk us through the cash flow?', '현금흐름을 차근차근 설명해 주시겠어요?', 'walk'],
+      ['Our order backlog is at a record high.', '수주 잔고가 사상 최고 수준입니다.', 'backlog'],
+      ['Pricing pressure has started to ease.', '가격 인하 압박이 줄어들기 시작했습니다.', 'ease'],
+      ['We plan to return more cash to shareholders.', '주주에게 현금을 더 많이 돌려드릴 계획입니다.', 'shareholders'],
+      ['Our results will be released next Tuesday.', '실적은 다음 주 화요일에 발표됩니다.', 'released'],
+      ['What drove the increase in operating profit?', '영업이익이 늘어난 요인은 무엇인가요?', 'drove']
+    ],
+    dlg: [
+      ['What\'s your outlook for next year?', '내년 전망은 어떻게 보시나요?', ['We expect steady growth, driven by new contracts.', 'Next year will come right after this year.', 'I am expecting that it grows very much.'], '전망은 방향과 근거를 함께 말하면 신뢰를 줘요.'],
+      ['Why did receivables go up so much?', '매출채권이 왜 그렇게 많이 늘었나요?', ['A few large invoices went out near quarter end.', 'Because our customers really like us.', 'Receivables always go up, so no problem.'], '분기 말 대금 청구처럼 구체적인 원인을 말해야 해요.'],
+      ['Is that one-time cost going to repeat?', '그 일회성 비용이 또 생기나요?', ['No, we don\'t expect it to recur.', 'Yes, one-time costs happen one time.', 'Please don\'t ask me about costs.'], '반복되는지 여부를 분명하게 답해 주면 돼요.'],
+      ['Are you planning to raise more capital?', '추가로 자금을 조달할 계획이 있나요?', ['Not right now. Our current cash covers our plans.', 'Yes, we always need more and more money.', 'We are raising capital since last year.'], '지금 계획이 없다는 답에 그 이유를 붙이면 안심시켜요.'],
+      ['Can you give us more color on the margin?', '이익률에 대해 좀 더 자세히 말씀해 주시겠어요?', ['Sure. Lower input costs added about two points.', 'The margin color is green this quarter.', 'No, margins are not very interesting.'], 'give more color는 더 자세히 설명해 달라는 뜻이라 원인을 구체적으로 말해요.'],
+      ['How much of your revenue is recurring?', '매출 중 반복적으로 들어오는 매출은 얼마나 되나요?', ['About two thirds comes from multi-year contracts.', 'Our revenue recurs every day, I think.', 'All of it is coming again and again.'], '비중과 그 근거인 장기 계약을 함께 말하면 명확해요.']
+    ]
+  },
+  call: {
+    phr: [
+      ['Do you have a few minutes to chat?', '잠깐 몇 분 통화 가능하세요?', 'minutes'],
+      ['May I ask who\'s calling?', '전화 주신 분이 누구신지 여쭤봐도 될까요?', 'ask'],
+      ['She\'s in a meeting right now.', '그분은 지금 회의 중이십니다.', 'meeting'],
+      ['Can I take a message?', '메시지 남겨 드릴까요?', 'message'],
+      ['I\'ll transfer you to the right person.', '담당자에게 연결해 드리겠습니다.', 'transfer'],
+      ['Could you spell your last name for me?', '성의 철자를 불러 주시겠어요?', 'spell'],
+      ['Let me check my calendar and confirm.', '제 일정을 확인하고 확정해 드릴게요.', 'calendar'],
+      ['I\'m following up on my last email.', '지난번 보낸 메일 관련해서 다시 연락드립니다.', 'following'],
+      ['Thanks for your quick reply.', '빠른 답장 감사합니다.', 'quick'],
+      ['Sorry for the late reply.', '답장이 늦어 죄송합니다.', 'late'],
+      ['I\'ve copied our legal team on this.', '이 메일에 저희 법무팀을 참조로 넣었습니다.', 'copied'],
+      ['Could you resend the attachment?', '첨부 파일을 다시 보내 주시겠어요?', 'resend'],
+      ['The file didn\'t come through.', '파일이 도착하지 않았어요.', 'file'],
+      ['Please let me know if anything changes.', '바뀌는 게 있으면 알려 주세요.', 'changes'],
+      ['Does Thursday afternoon work for you?', '목요일 오후 괜찮으세요?', 'work'],
+      ['I\'ll send a calendar invite shortly.', '곧 일정 초대를 보내 드릴게요.', 'invite'],
+      ['I think you\'re on mute.', '음소거 상태이신 것 같아요.', 'mute'],
+      ['Can everyone hear me okay?', '다들 제 말 잘 들리세요?', 'hear'],
+      ['Let\'s continue this over email.', '이 얘기는 메일로 이어서 하죠.', 'email'],
+      ['I\'m out of the office until Monday.', '월요일까지 사무실에 없습니다.', 'office'],
+      ['Please reply all on this thread.', '이 메일 스레드에 전체 회신해 주세요.', 'thread'],
+      ['I\'ll call you back in ten minutes.', '10분 뒤에 다시 전화드릴게요.', 'call'],
+      ['Who else should I include on this?', '이 건에 또 누구를 넣어야 할까요?', 'include'],
+      ['Sorry, I missed your call earlier.', '죄송해요, 아까 전화를 못 받았어요.', 'missed'],
+      ['Could you send me a summary afterward?', '끝나고 요약본을 보내 주시겠어요?', 'summary'],
+      ['Is there a better number to reach you?', '연락드리기 더 좋은 번호가 있을까요?', 'number']
+    ],
+    dlg: [
+      ['He\'s not available right now. Can I take a message?', '지금 자리에 안 계세요. 메시지 남기시겠어요?', ['Yes, please ask him to call me back.', 'No, I will wait on the phone all day.', 'Yes, please take him a message to me.'], '다시 전화해 달라고 부탁하는 게 가장 자연스러워요.'],
+      ['Could you send that in writing?', '그 내용을 서면으로 보내 주시겠어요?', ['Sure, I\'ll email it to you this afternoon.', 'I already said it, so there\'s no need.', 'Sure, I will writing it now for you.'], '언제 보낼지까지 말해 주면 좋아요.'],
+      ['We can\'t hear you. Are you on mute?', '안 들려요. 음소거하셨어요?', ['Sorry about that. Can you hear me now?', 'Yes, I am on mute right now.', 'No, I can hear you just fine.'], '음소거를 풀고 들리는지 확인하는 게 자연스러워요.'],
+      ['When would be a good time for a call?', '언제 통화하면 좋을까요?', ['How about Wednesday at ten, your time?', 'A good time is always a good time.', 'I don\'t really like phone calls.'], '상대방 시간 기준으로 구체적인 시간을 제안하면 좋아요.'],
+      ['Who should I contact about the invoice?', '청구서 건은 누구에게 연락하면 되나요?', ['I\'ll connect you with our finance team.', 'Please contact to me about it.', 'The invoice is not my problem.'], '담당 부서에 연결해 주겠다고 하면 친절해요.'],
+      ['Sorry, I didn\'t catch your name.', '죄송한데 성함을 못 들었어요.', ['It\'s Kim. That\'s K-I-M.', 'My name is not so important.', 'I didn\'t catch it either.'], '이름과 함께 철자를 불러 주면 확실하게 전달돼요.']
+    ]
+  },
+  dinner: {
+    phr: [
+      ['Thank you for picking me up at the airport.', '공항에 마중 나와 주셔서 감사합니다.', 'airport'],
+      ['What would you recommend on the menu?', '메뉴에서 뭘 추천하시겠어요?', 'recommend'],
+      ['I\'ve heard great things about this place.', '이곳에 대해 좋은 얘기를 많이 들었어요.', 'heard'],
+      ['Please help yourself to anything you like.', '드시고 싶은 건 마음껏 드세요.', 'help'],
+      ['This is a local specialty.', '이건 이 지역 특산 요리예요.', 'specialty'],
+      ['I\'m afraid I can\'t eat spicy food.', '죄송하지만 매운 음식을 잘 못 먹어요.', 'spicy'],
+      ['Here\'s to a successful partnership!', '성공적인 협력을 위하여!', 'successful'],
+      ['How long are you in town for?', '여기 얼마나 머무르세요?', 'town'],
+      ['Have you had a chance to look around?', '좀 둘러보실 기회는 있으셨어요?', 'chance'],
+      ['I\'m still adjusting to the time difference.', '아직 시차에 적응하는 중이에요.', 'adjusting'],
+      ['My flight was delayed by two hours.', '비행기가 두 시간 지연됐어요.', 'delayed'],
+      ['Could you recommend a good hotel nearby?', '근처에 괜찮은 호텔을 추천해 주실 수 있나요?', 'nearby'],
+      ['I\'ll have someone pick you up at nine.', '9시에 모시러 갈 사람을 보내겠습니다.', 'pick'],
+      ['What do you like to do on weekends?', '주말에는 주로 뭐 하세요?', 'weekends'],
+      ['Do you travel much for work?', '업무로 출장을 자주 다니세요?', 'travel'],
+      ['This was a wonderful evening.', '정말 멋진 저녁이었습니다.', 'wonderful'],
+      ['Let\'s keep in touch after the trip.', '출장이 끝나도 계속 연락하고 지내요.', 'touch'],
+      ['I hope you enjoy your stay.', '즐거운 시간 보내시길 바랍니다.', 'stay'],
+      ['Next time, dinner is on me.', '다음번 저녁은 제가 살게요.', 'dinner'],
+      ['Let\'s save the business talk for tomorrow.', '사업 얘기는 내일 하시죠.', 'save'],
+      ['Where would you like to sit?', '어디에 앉으시겠어요?', 'sit'],
+      ['How long have you lived here?', '여기 사신 지 얼마나 되셨어요?', 'lived'],
+      ['I really appreciate your hospitality.', '환대해 주셔서 정말 감사합니다.', 'hospitality'],
+      ['Shall we take a taxi back to the hotel?', '호텔까지 택시 타고 갈까요?', 'taxi'],
+      ['I need to keep my receipts for expenses.', '경비 처리하려면 영수증을 챙겨야 해요.', 'receipts'],
+      ['Is it customary to tip here?', '여기서는 팁을 주는 게 관례인가요?', 'customary']
+    ],
+    dlg: [
+      ['Is there anything you don\'t eat?', '안 드시는 음식이 있나요?', ['I don\'t eat shellfish, but everything else is fine.', 'I eat food every single day, of course.', 'Anything is fine, but I don\'t like this place.'], '못 먹는 것과 괜찮은 것을 함께 말하면 상대가 고르기 쉬워요.'],
+      ['Is your hotel comfortable?', '호텔은 편하세요?', ['Yes, it\'s very nice. Thanks for arranging it.', 'It is a hotel with many rooms.', 'It\'s okay, but I wanted a bigger room.'], '마련해 준 데 고마움을 표하면 상대가 기뻐해요.'],
+      ['Would you like to try some local food tonight?', '오늘 저녁 현지 음식 드셔 보시겠어요?', ['I\'d love to. What do you recommend?', 'No, I only eat Korean food.', 'I would love trying it yesterday.'], '흔쾌히 받고 추천을 물으면 대화가 자연스럽게 이어져요.'],
+      ['Shall we talk business or just enjoy dinner?', '사업 얘기를 할까요, 그냥 식사를 즐길까요?', ['Let\'s enjoy dinner tonight and talk tomorrow.', 'Let\'s talk numbers. Dinner is boring.', 'Business, please. Show me the contract now.'], '식사 자리에서는 사업 얘기를 미루는 게 관계에 좋아요.'],
+      ['Thank you for coming all this way.', '먼 길 와 주셔서 감사합니다.', ['It\'s my pleasure. I\'ve been looking forward to it.', 'Yes, it was very far and really tiring.', 'You\'re welcome to come all this way.'], '기대하고 왔다고 답하면 따뜻한 인상을 줘요.'],
+      ['What would you like to drink?', '음료는 뭘로 하시겠어요?', ['Just a glass of red wine, please.', 'I would like to drinking a beer.', 'Anything expensive is fine with me.'], '원하는 음료를 짧고 정중하게 말하면 돼요.']
+    ]
+  },
+  dc: {
+    phr: [
+      ['Power availability is the key factor in site selection.', '부지를 고를 때 가장 중요한 건 전력 확보입니다.', 'availability'],
+      ['We\'re waiting on approval from the utility.', '전력 회사의 승인을 기다리고 있습니다.', 'utility'],
+      ['The building can handle high-density racks.', '이 건물은 고밀도 랙을 수용할 수 있습니다.', 'handle'],
+      ['Our racks are designed for the latest GPUs.', '저희 랙은 최신 GPU에 맞게 설계됐습니다.', 'designed'],
+      ['Liquid cooling helps lower our energy costs.', '액체 냉각 덕분에 에너지 비용이 줄어듭니다.', 'lower'],
+      ['We offer both full halls and individual racks.', '전산실 전체와 개별 랙을 모두 제공합니다.', 'individual'],
+      ['The site is close to a major substation.', '부지가 대형 변전소와 가깝습니다.', 'substation'],
+      ['We have redundant power and cooling systems.', '전력과 냉각 시스템을 이중화해 두었습니다.', 'redundant'],
+      ['Our energy efficiency is better than average.', '저희 에너지 효율은 업계 평균보다 좋습니다.', 'efficiency'],
+      ['Construction is about halfway done.', '공사가 절반쯤 진행됐습니다.', 'Construction'],
+      ['We\'ve signed a letter of intent with a customer.', '한 고객사와 의향서를 체결했습니다.', 'intent'],
+      ['Most of our customers are AI startups.', '저희 고객은 대부분 AI 스타트업입니다.', 'startups'],
+      ['Most contracts run for three to five years.', '계약은 대부분 3년에서 5년 단위입니다.', 'contracts'],
+      ['Pricing is based on power, not space.', '가격은 공간이 아니라 전력을 기준으로 정합니다.', 'Pricing'],
+      ['Would you like to tour the facility next week?', '다음 주에 시설을 둘러보시겠어요?', 'tour'],
+      ['We need more capacity than we planned.', '계획했던 것보다 더 많은 용량이 필요합니다.', 'planned'],
+      ['GPU deliveries have been delayed again.', 'GPU 납품이 또 지연됐습니다.', 'deliveries'],
+      ['We\'re adding more renewable energy over time.', '재생에너지 비중을 점차 늘리고 있습니다.', 'renewable'],
+      ['The site has security staff around the clock.', '현장에 보안 인력이 24시간 상주합니다.', 'security'],
+      ['Latency to the city center is very low.', '도심까지의 지연 시간이 매우 짧습니다.', 'Latency'],
+      ['We\'re expanding into a second phase next year.', '내년에 2단계로 확장합니다.', 'expanding'],
+      ['The permits should be approved this quarter.', '인허가는 이번 분기에 나올 것으로 봅니다.', 'permits'],
+      ['Our team handles installation and maintenance.', '설치와 유지보수는 저희 팀이 맡습니다.', 'maintenance'],
+      ['How soon do you need the capacity?', '용량이 언제까지 필요하신가요?', 'soon'],
+      ['We can customize the layout for your needs.', '필요에 맞게 배치를 맞춤 설계할 수 있습니다.', 'customize'],
+      ['Water use is a growing concern for regulators.', '규제 당국이 물 사용을 점점 더 우려하고 있습니다.', 'regulators']
+    ],
+    dlg: [
+      ['What\'s your uptime track record?', '가동률 실적은 어떤가요?', ['We\'ve had no unplanned outages since we opened.', 'Our uptime is the time when we are up.', 'Outages happen, but we don\'t count them.'], '계획에 없던 중단이 없었다고 구체적으로 말하면 신뢰를 줘요.'],
+      ['How is your pricing structured?', '가격 체계는 어떻게 되나요?', ['It\'s mainly based on committed power per month.', 'It is structured very well, thank you.', 'Pricing is a secret until you sign.'], '무엇을 기준으로 요금을 매기는지 말해야 해요.'],
+      ['Where does your power come from?', '전력은 어디서 공급받나요?', ['From the local grid, with renewables added over time.', 'From the power outlets in the wall.', 'It comes from somewhere far away, I think.'], '공급원과 앞으로의 계획을 함께 말하면 분명해요.'],
+      ['What happens if the main power goes out?', '주 전력이 끊기면 어떻게 되나요?', ['Backup generators start automatically within seconds.', 'Then everyone just goes home early.', 'Don\'t worry, the power never goes out here.'], '비상 발전기 같은 대비책을 말해야 고객이 안심해요.'],
+      ['Can we visit the site before we sign?', '계약 전에 현장을 방문할 수 있나요?', ['Of course. Let\'s set up a tour next week.', 'No, the site is not ready to show.', 'Yes, you can visit it after you sign.'], '흔쾌히 방문 일정을 제안하면 신뢰가 쌓여요.'],
+      ['Can you guarantee capacity if we grow?', '저희가 커지면 용량을 보장해 주실 수 있나요?', ['Yes, we can reserve expansion space for you.', 'If you grow, that\'s your problem.', 'We guarantee that you will grow fast.'], '확장 공간을 미리 잡아 줄 수 있다고 하면 고객이 안심해요.']
+    ]
+  }
+});
+Object.assign(EXTRA, {
+  greet: {
+    phr: [
+      ['It\'s a pleasure to meet you.', '만나 뵙게 되어 반갑습니다.', 'pleasure'],
+      ['Please call me by my first name.', '그냥 이름으로 불러 주세요.', 'name'],
+      ['How do you pronounce your name?', '성함을 어떻게 발음하나요?', 'pronounce'],
+      ['What should I call you?', '어떻게 불러 드리면 될까요?', 'call'],
+      ['I work in the data center business.', '저는 데이터센터 사업을 하고 있어요.', 'business'],
+      ['How do you know the host?', '주최하신 분과는 어떻게 아는 사이세요?', 'host'],
+      ['We met at a conference last year.', '작년에 콘퍼런스에서 만났어요.', 'conference'],
+      ['Have we met before?', '우리 전에 만난 적 있나요?', 'met'],
+      ['You look really familiar to me.', '낯이 정말 익네요.', 'familiar'],
+      ['I\'m originally from Korea, but I travel a lot.', '원래 한국 사람인데 해외에 자주 다녀요.', 'travel'],
+      ['How long have you lived here?', '여기 사신 지 얼마나 되셨어요?', 'lived'],
+      ['What brings you to town?', '이 도시엔 무슨 일로 오셨어요?', 'brings'],
+      ['This is my first time here.', '여기는 처음 와 봐요.', 'first'],
+      ['Here\'s my business card.', '제 명함이에요.', 'card'],
+      ['Let me give you my number.', '제 전화번호 드릴게요.', 'number'],
+      ['What do you like to do for fun?', '시간 날 때 뭐 하는 걸 좋아하세요?', 'fun'],
+      ['I\'m really into golf these days.', '요즘 골프에 푹 빠져 있어요.', 'golf'],
+      ['It was great talking with you.', '이야기 나눠서 정말 즐거웠어요.', 'talking'],
+      ['Please say hi to your family for me.', '가족분들께 안부 전해 주세요.', 'family'],
+      ['I hope to see you again soon.', '곧 다시 뵙길 바라요.', 'soon'],
+      ['So, how\'s everything going these days?', '그래서 요즘 다 잘 되세요?', 'everything'],
+      ['Sorry, I didn\'t catch your name.', '죄송해요, 성함을 잘 못 들었어요.', 'catch'],
+      ['I\'ve lived in Seoul my whole life.', '평생 서울에서 살았어요.', 'whole'],
+      ['Are you here for business or pleasure?', '일로 오셨어요, 여행으로 오셨어요?', 'business'],
+      ['Welcome to the neighborhood!', '이 동네에 오신 걸 환영해요!', 'neighborhood'],
+      ['I\'m sorry, but I have to get going.', '죄송한데 이제 가 봐야 해요.', 'going']
+    ],
+    dlg: [
+      ['This is my colleague, Daniel.', '이쪽은 제 동료 대니얼이에요.', ['Nice to meet you, Daniel.', 'Nice to meet you, colleague.', 'Yes, Daniel is your colleague.'], '소개받은 사람의 이름을 불러 인사하면 좋아요.'],
+      ['Where are you from?', '어디서 오셨어요?', ['I\'m from Seoul, South Korea.', 'I\'m from my house.', 'I came from yesterday.'], '출신 도시나 나라를 말하면 돼요.'],
+      ['What brings you here tonight?', '오늘 밤 여기엔 어떻게 오셨어요?', ['A friend of mine invited me.', 'My car brought me here.', 'I bring nothing tonight.'], '온 이유를 묻는 말이라 초대받았다는 식으로 계기를 말하면 돼요.'],
+      ['How do you two know each other?', '두 분은 어떻게 아는 사이세요?', ['We used to work together.', 'We know each other very well.', 'Yes, we know each other.'], '어떻게 알게 됐는지 계기를 말해 주는 게 자연스러워요.'],
+      ['It was really nice meeting you.', '만나서 정말 반가웠어요.', ['You too. Let\'s stay in touch.', 'Yes, I was really nice.', 'Nice to meet you first.'], '헤어질 때는 You too로 받고 연락하자고 하면 좋아요.'],
+      ['Is this your first visit to New York?', '뉴욕은 처음 오셨어요?', ['No, I\'ve been here a few times.', 'No, I visit first time.', 'Yes, it\'s my first New York.'], '처음인지 아닌지, 몇 번 와 봤는지 말하면 돼요.']
+    ]
+  },
+  cafe: {
+    phr: [
+      ['Can I get a medium americano?', '미디엄 아메리카노 한 잔 주시겠어요?', 'medium'],
+      ['Could I get that with oat milk?', '그거 귀리 우유로 해 주실 수 있나요?', 'milk'],
+      ['Can I get an extra shot?', '샷 추가해 주실 수 있나요?', 'extra'],
+      ['Could you go easy on the ice?', '얼음은 조금만 넣어 주시겠어요?', 'ice'],
+      ['What size would you like?', '사이즈는 어떤 걸로 하시겠어요?', 'size'],
+      ['I\'ll have the same, please.', '저도 같은 걸로 주세요.', 'same'],
+      ['Is this seat taken?', '이 자리 주인 있나요?', 'seat'],
+      ['Do you have any pastries left?', '남은 페이스트리 있나요?', 'pastries'],
+      ['Could I get a sleeve for this?', '컵 홀더 하나 주실 수 있나요?', 'sleeve'],
+      ['Where do I pick up my order?', '주문한 건 어디서 받나요?', 'pick'],
+      ['I think this is the wrong drink.', '이거 제가 주문한 음료가 아닌 것 같아요.', 'wrong'],
+      ['Could you make it less sweet?', '덜 달게 해 주실 수 있나요?', 'sweet'],
+      ['Do you have sugar-free syrup?', '무설탕 시럽 있나요?', 'syrup'],
+      ['Where can I find the batteries?', '건전지는 어디 있나요?', 'batteries'],
+      ['Do you sell phone chargers?', '휴대폰 충전기 파나요?', 'chargers'],
+      ['Is this on sale?', '이거 할인 중인가요?', 'sale'],
+      ['Can I use this coupon?', '이 쿠폰 쓸 수 있나요?', 'coupon'],
+      ['Can I earn points on this?', '이거 포인트 적립되나요?', 'points'],
+      ['Could I get a separate bag for this?', '이건 봉투 따로 주시겠어요?', 'separate'],
+      ['I don\'t need a receipt, thanks.', '영수증은 괜찮아요, 감사해요.', 'receipt'],
+      ['Is there a restroom I can use?', '쓸 수 있는 화장실 있나요?', 'restroom'],
+      ['How late are you open tonight?', '오늘 몇 시까지 영업하세요?', 'late'],
+      ['Can I get a cup of hot water?', '뜨거운 물 한 잔 주실 수 있나요?', 'water'],
+      ['I\'ll take this one, too.', '이것도 살게요.', 'take'],
+      ['Does this come with a drink?', '이거 음료가 같이 나오나요?', 'drink'],
+      ['It looks like my card was declined.', '카드 결제가 거절된 것 같네요.', 'declined']
+    ],
+    dlg: [
+      ['Would you like whipped cream on that?', '휘핑크림 올려 드릴까요?', ['No, thanks. Just as it is.', 'Yes, I\'m liking cream.', 'No, I don\'t want it coffee.'], '원하지 않으면 No, thanks로 간단히 거절하면 돼요.'],
+      ['Can I get a name for the order?', '주문하신 분 성함이 어떻게 되세요?', ['Sure, it\'s Min.', 'My name is order.', 'Yes, you can get it.'], '이름을 묻는 말이니 짧게 이름을 알려 주면 돼요.'],
+      ['Would you like to pay with cash or card?', '현금으로 하시겠어요, 카드로 하시겠어요?', ['Card, please.', 'Yes, I would like.', 'Cash and card, thanks.'], '둘 중 하나를 골라 짧게 답하면 돼요.'],
+      ['That\'ll be eight fifty.', '8달러 50센트입니다.', ['Here you go.', 'That\'s eight fifty.', 'Okay, you can keep it.'], '돈을 건넬 때는 Here you go라고 해요.'],
+      ['Would you like anything else?', '더 필요한 거 있으세요?', ['No, that\'s all. Thanks.', 'Yes, I would like nothing.', 'No, I\'m anything else.'], '더 필요 없으면 That\'s all로 끝내요.'],
+      ['Sorry, the card machine is down right now.', '죄송해요, 지금 카드 단말기가 안 돼요.', ['Oh, okay. I\'ll pay in cash then.', 'Then fix it quickly, please.', 'Down? Where did it go?'], '카드가 안 되면 현금으로 내겠다고 하면 돼요.']
+    ]
+  },
+  clinic: {
+    phr: [
+      ['My head has been pounding all day.', '하루 종일 머리가 지끈거려요.', 'pounding'],
+      ['I feel dizzy when I stand up.', '일어설 때 어지러워요.', 'dizzy'],
+      ['I\'ve been coughing a lot at night.', '밤에 기침을 많이 해요.', 'coughing'],
+      ['My nose is really stuffy.', '코가 꽉 막혔어요.', 'stuffy'],
+      ['I think I caught a cold.', '감기에 걸린 것 같아요.', 'cold'],
+      ['My stomach hurts after I eat.', '먹고 나면 배가 아파요.', 'stomach'],
+      ['It hurts when I swallow.', '삼킬 때 아파요.', 'swallow'],
+      ['The pain is sharp, not dull.', '통증이 둔하지 않고 찌르는 것 같아요.', 'sharp'],
+      ['I twisted my ankle yesterday.', '어제 발목을 삐었어요.', 'ankle'],
+      ['I\'m allergic to shellfish.', '갑각류 알레르기가 있어요.', 'shellfish'],
+      ['Do I need a prescription for this?', '이거 처방전이 필요한가요?', 'prescription'],
+      ['Should I take this before or after meals?', '이 약은 식전에 먹어요, 식후에 먹어요?', 'meals'],
+      ['Can I take this on an empty stomach?', '빈속에 먹어도 되나요?', 'empty'],
+      ['Will this make me sleepy?', '이거 먹으면 졸린가요?', 'sleepy'],
+      ['Can I drink alcohol with this medicine?', '이 약 먹는 동안 술 마셔도 되나요?', 'alcohol'],
+      ['Do you have something for a cough?', '기침에 먹는 약 있나요?', 'cough'],
+      ['Is there a walk-in clinic nearby?', '근처에 예약 없이 갈 수 있는 병원 있나요?', 'nearby'],
+      ['How long is the wait?', '대기 시간이 얼마나 되나요?', 'wait'],
+      ['I need to see a doctor today.', '오늘 진찰을 받아야 해요.', 'doctor'],
+      ['Could I get a medical certificate?', '진단서 받을 수 있을까요?', 'certificate'],
+      ['Do I need to fill out a form?', '서류를 작성해야 하나요?', 'form'],
+      ['It started about three days ago.', '사흘 전쯤부터 시작됐어요.', 'started'],
+      ['It\'s getting worse every day.', '날마다 점점 심해져요.', 'worse'],
+      ['I feel much better now, thanks.', '이제 훨씬 나아졌어요, 고마워요.', 'better'],
+      ['Should I come back for a checkup?', '다시 와서 검진받아야 하나요?', 'checkup'],
+      ['Can I get a receipt for my insurance?', '보험 청구용 영수증 받을 수 있나요?', 'receipt']
+    ],
+    dlg: [
+      ['How long have you had these symptoms?', '이 증상이 언제부터 있었어요?', ['Since Monday, so about four days.', 'I have them very long.', 'I had it in Monday.'], '언제부터인지 구체적으로 말하면 진료에 도움이 돼요.'],
+      ['On a scale of one to ten, how bad is the pain?', '1부터 10까지로 치면 통증이 어느 정도예요?', ['I\'d say about a six.', 'The pain is on a scale.', 'Ten is very bad pain.'], '숫자로 물었으니 숫자로 답하면 돼요.'],
+      ['Are you taking any other medication right now?', '지금 드시는 다른 약 있으세요?', ['No, nothing else right now.', 'Yes, I take a rest.', 'No, I don\'t like medicine.'], '지금 먹는 약이 있는지 없는지 분명히 말해요.'],
+      ['Do you have a prescription?', '처방전 있으세요?', ['Yes, here it is.', 'Yes, I prescribe it.', 'No, I have a receipt.'], '처방전을 건네며 Here it is라고 하면 돼요.'],
+      ['This may make you a little drowsy.', '이 약은 좀 졸릴 수 있어요.', ['Okay, so I shouldn\'t drive after taking it?', 'Okay, I will be a drowsy.', 'Good, I like drowsy medicine.'], '부작용을 들으면 생활에서 주의할 점을 되물어 확인해요.'],
+      ['Please fill out this form and have a seat.', '이 서류 작성하시고 앉아 계세요.', ['Sure. Should I bring it back to you?', 'Thanks, I\'ll fill out the seat.', 'I already have a seat at home.'], '작성한 서류를 어디에 내는지 묻는 게 자연스러워요.']
+    ]
+  },
+  bank: {
+    phr: [
+      ['I\'d like to make a deposit.', '입금하려고요.', 'deposit'],
+      ['Could you check my balance, please?', '잔액 좀 확인해 주시겠어요?', 'balance'],
+      ['I\'d like to send money overseas.', '해외로 송금하고 싶어요.', 'overseas'],
+      ['How long will the transfer take?', '송금은 얼마나 걸리나요?', 'transfer'],
+      ['I lost my debit card.', '체크카드를 잃어버렸어요.', 'debit'],
+      ['Can you block my card right away?', '제 카드 바로 정지해 주실 수 있나요?', 'block'],
+      ['I\'d like to update my address.', '주소를 변경하고 싶어요.', 'address'],
+      ['Do I need an appointment?', '예약이 필요한가요?', 'appointment'],
+      ['Which documents do I need to bring?', '어떤 서류를 가져와야 하나요?', 'documents'],
+      ['Can I exchange dollars for euros here?', '여기서 달러를 유로로 바꿀 수 있나요?', 'exchange'],
+      ['Do you charge a commission?', '수수료를 받나요?', 'commission'],
+      ['There\'s a charge I don\'t recognize.', '제가 모르는 결제 내역이 있어요.', 'recognize'],
+      ['Can I get a bank statement?', '거래 내역서를 받을 수 있나요?', 'statement'],
+      ['Where is the nearest ATM?', '가장 가까운 현금인출기가 어디예요?', 'nearest'],
+      ['The machine didn\'t give me any cash.', '기계에서 현금이 안 나왔어요.', 'machine'],
+      ['What\'s the interest rate on this account?', '이 계좌 금리가 어떻게 되나요?', 'interest'],
+      ['Is there a minimum balance?', '최소 잔액 조건이 있나요?', 'minimum'],
+      ['Can I set up online banking?', '인터넷 뱅킹을 신청할 수 있나요?', 'online'],
+      ['I\'d like to close this account.', '이 계좌를 해지하고 싶어요.', 'close'],
+      ['Can I use this card abroad?', '이 카드 해외에서 쓸 수 있나요?', 'abroad'],
+      ['Please sign here and here.', '여기랑 여기에 서명해 주세요.', 'sign'],
+      ['Could you count it again, please?', '다시 한번 세어 주시겠어요?', 'count'],
+      ['I\'m expecting a transfer from abroad.', '해외에서 송금이 올 예정이에요.', 'expecting'],
+      ['Has the money arrived yet?', '돈이 들어왔나요?', 'arrived'],
+      ['Which window should I go to?', '몇 번 창구로 가야 하나요?', 'window'],
+      ['Do I need to take a number?', '번호표를 뽑아야 하나요?', 'number']
+    ],
+    dlg: [
+      ['Do you have an account with us?', '저희 은행 계좌 있으세요?', ['No, I don\'t. I\'m just visiting.', 'Yes, I have an account to you.', 'No, I don\'t want with you.'], '계좌가 없으면 방문 중이라고 설명하면 돼요.'],
+      ['Could you enter your PIN, please?', '비밀번호를 입력해 주시겠어요?', ['Sure, one moment.', 'Okay, I will tell you it.', 'My PIN is very safe.'], '비밀번호는 말하지 않고 직접 입력하면 돼요.'],
+      ['What\'s the purpose of this transfer?', '이 송금의 목적이 뭔가요?', ['It\'s for paying a supplier.', 'It\'s for transfer purpose.', 'I\'m transferring for money.'], '송금 이유를 구체적으로 말하면 돼요.'],
+      ['Your new card will arrive in about a week.', '새 카드는 일주일쯤 뒤에 도착해요.', ['Great. Will it come by mail?', 'Okay, I will arrive in a week.', 'A week is too fast.'], '받는 방법을 확인하는 질문이 자연스러워요.'],
+      ['Is there anything else I can help you with?', '더 도와드릴 일 있으세요?', ['No, that\'s everything. Thank you.', 'Yes, you can help nothing.', 'No, I can help you.'], '볼일이 끝났으면 That\'s everything이라고 해요.'],
+      ['Your account has been temporarily locked.', '고객님 계좌가 일시적으로 잠겼어요.', ['Why? What do I need to do?', 'Okay, please lock it more.', 'Thanks, I locked it yesterday.'], '이유와 해결 방법을 물어봐야 해요.']
+    ]
+  },
+  transit: {
+    phr: [
+      ['Is this the right bus for the airport?', '공항 가는 버스 이거 맞아요?', 'right'],
+      ['Where can I buy a ticket?', '표는 어디서 사요?', 'buy'],
+      ['How many stops is it from here?', '여기서 몇 정거장이에요?', 'stops'],
+      ['Can I tap my card here?', '여기 카드 찍으면 되나요?', 'tap'],
+      ['When is the next train?', '다음 열차는 언제예요?', 'next'],
+      ['How often does this bus come?', '이 버스는 얼마나 자주 와요?', 'often'],
+      ['Could you tell me when we get there?', '거기 도착하면 알려 주시겠어요?', 'tell'],
+      ['I think I missed my stop.', '내릴 정거장을 지나친 것 같아요.', 'missed'],
+      ['Which exit should I take?', '몇 번 출구로 나가야 해요?', 'exit'],
+      ['Could you open the trunk, please?', '트렁크 좀 열어 주시겠어요?', 'trunk'],
+      ['Can you drop me off at the entrance?', '입구 앞에 내려 주시겠어요?', 'entrance'],
+      ['I\'m in a bit of a hurry.', '제가 좀 급해요.', 'hurry'],
+      ['About how much will it cost?', '요금이 대략 얼마나 나올까요?', 'cost'],
+      ['Is there a faster route?', '더 빠른 길이 있나요?', 'route'],
+      ['Could you turn up the heat a little?', '히터 좀 더 세게 해 주시겠어요?', 'heat'],
+      ['Is this the last train tonight?', '오늘 밤 이게 막차예요?', 'last'],
+      ['Where do I transfer to the green line?', '초록색 노선으로는 어디서 갈아타요?', 'transfer'],
+      ['Does this train stop at City Hall?', '이 열차 시청역에 서요?', 'stop'],
+      ['Excuse me, I\'m getting off here.', '실례합니다, 여기서 내릴게요.', 'getting'],
+      ['Could you call a taxi for me?', '택시 좀 불러 주시겠어요?', 'taxi'],
+      ['The subway is faster at this hour.', '이 시간엔 지하철이 더 빨라요.', 'subway'],
+      ['Is there a bus that goes there directly?', '거기까지 바로 가는 버스 있어요?', 'directly'],
+      ['I\'d like to add money to my card.', '교통카드를 충전하고 싶어요.', 'money'],
+      ['The train is delayed again.', '열차가 또 지연됐어요.', 'delayed'],
+      ['Please wait here for a minute.', '여기서 잠깐만 기다려 주세요.', 'wait'],
+      ['Could you go a little slower, please?', '조금만 천천히 가 주시겠어요?', 'slower']
+    ],
+    dlg: [
+      ['Here we are. That\'ll be eighteen dollars.', '도착했습니다. 18달러입니다.', ['Here\'s twenty. Keep the change.', 'Here we are, thank you.', 'Eighteen? I\'ll pay next time.'], '요금을 내며 잔돈은 가지라고 하면 자연스러워요.'],
+      ['Which terminal are you flying from?', '어느 터미널에서 출발하세요?', ['Terminal two, please.', 'I\'m flying from Seoul.', 'By airplane, please.'], '터미널을 물었으니 터미널 번호로 답해요.'],
+      ['You\'ll need to transfer at the next station.', '다음 역에서 갈아타셔야 해요.', ['Thanks. Which line do I take?', 'Okay, I\'ll transfer my money.', 'No, I want to go straight.'], '갈아탈 노선을 되물어 확인해요.'],
+      ['Do you mind if I open the window?', '창문 좀 열어도 될까요?', ['Not at all. Go ahead.', 'Yes, go ahead and open it.', 'No, I don\'t mind. Please don\'t.'], 'Do you mind로 물으면 괜찮을 때 Not at all로 답해요.'],
+      ['There\'s an accident ahead, so it might take longer.', '앞에 사고가 나서 좀 더 걸릴 수 있어요.', ['That\'s okay. Is there another way?', 'Okay, I\'ll take the accident.', 'Why did you make an accident?'], '괜찮다고 하고 다른 길이 있는지 물어요.'],
+      ['Excuse me, this seat is reserved for seniors.', '실례지만 이 자리는 노약자석이에요.', ['Oh, sorry. I didn\'t notice.', 'Yes, I\'m reserved too.', 'It\'s okay, I\'m tired.'], '몰랐다고 사과하고 자리를 비켜 주면 돼요.']
+    ]
+  },
+  plans: {
+    phr: [
+      ['How about grabbing lunch next week?', '다음 주에 점심 같이 할래요?', 'lunch'],
+      ['I\'m free any time after three.', '세 시 이후엔 언제든 괜찮아요.', 'after'],
+      ['Let\'s meet in front of the station.', '역 앞에서 만나요.', 'front'],
+      ['Can we make it a little earlier?', '조금 더 일찍 만날 수 있을까요?', 'earlier'],
+      ['Can we push it back an hour?', '한 시간 늦출 수 있을까요?', 'push'],
+      ['I\'m afraid I\'m busy that day.', '죄송하지만 그날은 바빠요.', 'busy'],
+      ['Let me check my schedule.', '일정 좀 확인해 볼게요.', 'schedule'],
+      ['I\'ll text you the address.', '주소는 문자로 보낼게요.', 'text'],
+      ['Should I make a reservation?', '제가 예약할까요?', 'reservation'],
+      ['See you at the restaurant at seven.', '일곱 시에 식당에서 봐요.', 'restaurant'],
+      ['I\'m so sorry, but I can\'t make it.', '정말 미안한데 못 갈 것 같아요.', 'make'],
+      ['Let\'s plan something for next weekend.', '다음 주말에 뭐 할지 계획해 봐요.', 'plan'],
+      ['Are we still on for tomorrow?', '내일 약속 그대로죠?', 'still'],
+      ['Just let me know what works.', '편한 시간 알려 주세요.', 'works'],
+      ['I\'m at the entrance now.', '지금 입구에 있어요.', 'entrance'],
+      ['I\'ll be there in five minutes.', '5분 안에 도착해요.', 'minutes'],
+      ['Sorry, I\'m stuck in traffic.', '미안해요, 차가 막혀서 꼼짝 못 하고 있어요.', 'stuck'],
+      ['Should we invite anyone else?', '다른 사람도 부를까요?', 'invite'],
+      ['Let\'s pick a date for dinner.', '저녁 먹을 날짜를 정해요.', 'date'],
+      ['Would morning or afternoon be better?', '오전이 좋아요, 오후가 좋아요?', 'afternoon'],
+      ['I\'ll send you a calendar invite.', '캘린더 초대를 보낼게요.', 'calendar'],
+      ['Can we do it online instead?', '대신 온라인으로 할 수 있을까요?', 'instead'],
+      ['That time works perfectly for me.', '그 시간이 저한테 딱 좋아요.', 'perfectly'],
+      ['Let\'s keep it flexible for now.', '일단은 유동적으로 해 둬요.', 'flexible'],
+      ['Call me when you\'re nearby.', '근처에 오면 전화 주세요.', 'nearby'],
+      ['Sorry to keep you waiting.', '기다리게 해서 미안해요.', 'waiting']
+    ],
+    dlg: [
+      ['Are you free for coffee tomorrow morning?', '내일 아침에 커피 한잔할 시간 있어요?', ['Sure. How about ten o\'clock?', 'Yes, coffee is free tomorrow.', 'I drink coffee every morning.'], '좋다고 하고 구체적인 시간을 제안해요.'],
+      ['I\'m running about fifteen minutes late. Sorry!', '15분쯤 늦을 것 같아요. 미안해요!', ['No worries. Take your time.', 'Why are you running now?', 'Okay, I will run too.'], '괜찮으니 천천히 오라고 하면 친절해요.'],
+      ['Does Thursday at six work for you?', '목요일 여섯 시 괜찮아요?', ['Thursday\'s tough. Could we do Friday?', 'Yes, I work on Thursday.', 'I work at six every day.'], '안 되면 다른 날을 바로 제안하는 게 좋아요.'],
+      ['Should I pick you up?', '제가 데리러 갈까요?', ['That would be great, thanks.', 'Yes, pick up me, please.', 'No, I will pick you.'], '호의를 받을 땐 That would be great로 고맙게 받아요.'],
+      ['I just got here. Where are you sitting?', '방금 도착했어요. 어디 앉아 있어요?', ['By the window, in the back.', 'I\'m sitting on a chair.', 'I got here an hour.'], '찾기 쉽게 위치를 구체적으로 알려 줘요.'],
+      ['Can we move our dinner to next week?', '저녁 약속을 다음 주로 옮길 수 있을까요?', ['Sure. Which day is good for you?', 'Sure, I\'ll move the table.', 'No, dinner is this week.'], '괜찮다고 하고 상대에게 편한 날을 물어요.']
+    ]
+  },
+  chat: {
+    phr: [
+      ['It looks like it\'s going to rain.', '비가 올 것 같아요.', 'rain'],
+      ['Did you bring an umbrella?', '우산 챙겼어요?', 'umbrella'],
+      ['This weather is perfect for a walk.', '산책하기 딱 좋은 날씨네요.', 'walk'],
+      ['I heard it might snow tonight.', '오늘 밤에 눈이 올 수도 있대요.', 'snow'],
+      ['The air quality is bad today.', '오늘 공기가 안 좋아요.', 'quality'],
+      ['Spring is finally here.', '드디어 봄이 왔네요.', 'Spring'],
+      ['How was your vacation?', '휴가는 어땠어요?', 'vacation'],
+      ['Have you been busy lately?', '요즘 바빴어요?', 'lately'],
+      ['Time really flies, doesn\'t it?', '시간 정말 빠르죠?', 'flies'],
+      ['Have you tried the new restaurant downstairs?', '아래층에 새로 생긴 식당 가 봤어요?', 'downstairs'],
+      ['That sounds like a lot of fun.', '정말 재미있었겠네요.', 'fun'],
+      ['I\'m glad to hear that.', '그 말 들으니 좋네요.', 'glad'],
+      ['I\'m sorry to hear that.', '그 얘기 들으니 마음이 안 좋네요.', 'sorry'],
+      ['Are you watching any good shows?', '요즘 재미있게 보는 프로그램 있어요?', 'shows'],
+      ['I\'ve been trying to exercise more.', '요즘 운동을 더 하려고 해요.', 'exercise'],
+      ['I can\'t wait for the holidays.', '연휴가 너무 기다려져요.', 'holidays'],
+      ['How are your kids doing?', '아이들은 잘 지내요?', 'kids'],
+      ['Congratulations on your promotion!', '승진 축하해요!', 'promotion'],
+      ['You look great today.', '오늘 멋져 보이네요.', 'great'],
+      ['Have a great weekend!', '주말 잘 보내요!', 'weekend'],
+      ['It\'s been a long week.', '정말 길고 힘든 한 주였어요.', 'week'],
+      ['I hope the weather clears up.', '날씨가 개면 좋겠어요.', 'clears'],
+      ['Are you a coffee person or a tea person?', '커피파예요, 차파예요?', 'coffee'],
+      ['That\'s a nice jacket. Where did you get it?', '재킷 멋지네요. 어디서 샀어요?', 'jacket'],
+      ['I know what you mean.', '무슨 말인지 알아요.', 'mean'],
+      ['Well, I should get back to work.', '자, 이제 다시 일하러 가 봐야겠어요.', 'work']
+    ],
+    dlg: [
+      ['Crazy weather we\'re having, huh?', '날씨 참 이상하죠?', ['I know. It changes every hour.', 'Yes, I\'m having the weather.', 'No, I\'m not crazy.'], '날씨 이야기엔 맞장구치고 느낌을 덧붙이면 자연스러워요.'],
+      ['How was your trip to Tokyo?', '도쿄 여행은 어땠어요?', ['It was great, but really busy.', 'I went there by plane.', 'I will go to Tokyo.'], '어땠는지 소감을 짧게 말해요.'],
+      ['I just got promoted!', '저 방금 승진했어요!', ['Congratulations! You deserve it.', 'Really? Why did you?', 'Okay, good luck then.'], '축하할 일엔 Congratulations로 반응해요.'],
+      ['Are you doing anything fun this weekend?', '이번 주말에 재미있는 거 해요?', ['Just relaxing at home. How about you?', 'Yes, I\'m doing fun.', 'I did it last weekend.'], '계획을 말하고 되물으면 대화가 이어져요.'],
+      ['I\'ve been sick all week.', '일주일 내내 아팠어요.', ['Oh no, I\'m sorry. Are you feeling better?', 'Great, that\'s good for you.', 'Why did you get sick?'], '걱정을 표현하고 지금은 괜찮은지 물어요.'],
+      ['They say it\'ll be sunny all weekend.', '주말 내내 화창할 거래요.', ['Perfect. Maybe I\'ll play some golf.', 'Who says that to you?', 'Sunny is my favorite day.'], '좋다고 반응하고 내 계획을 덧붙이면 자연스러워요.']
+    ]
+  }
+});
+Object.assign(EXTRA, {
+  air: {
+    phr: [
+      ['Where do I check in for this flight?', '이 항공편 체크인은 어디서 하나요?', 'check'],
+      ['Is this the line for international flights?', '여기가 국제선 줄인가요?', 'international'],
+      ['Can I use the self check-in kiosk?', '셀프 체크인 기기를 써도 되나요?', 'kiosk'],
+      ['Could you print my boarding pass?', '탑승권을 출력해 주시겠어요?', 'print'],
+      ['Is there an aisle seat available?', '통로 쪽 자리 남아 있나요?', 'aisle'],
+      ['Could we sit together?', '저희 같이 앉을 수 있을까요?', 'together'],
+      ['Can I bring this bag on board?', '이 가방을 기내에 가지고 탈 수 있나요?', 'board'],
+      ['Is there a fee for extra luggage?', '추가 수하물에 요금이 붙나요?', 'fee'],
+      ['My bag is a little overweight.', '제 가방이 무게가 조금 넘네요.', 'overweight'],
+      ['Will my bags go straight to my final destination?', '제 짐이 최종 목적지까지 바로 가나요?', 'destination'],
+      ['Do I need to take my laptop out?', '노트북을 꺼내야 하나요?', 'laptop'],
+      ['Should I take off my shoes?', '신발을 벗어야 하나요?', 'shoes'],
+      ['What time does boarding start?', '탑승은 몇 시에 시작하나요?', 'boarding'],
+      ['Has the gate changed?', '탑승구가 바뀌었나요?', 'gate'],
+      ['How long is the delay?', '얼마나 지연되나요?', 'delay'],
+      ['My flight was canceled. What are my options?', '항공편이 취소됐어요. 어떤 방법이 있나요?', 'options'],
+      ['Can you put me on the next flight?', '다음 비행기로 바꿔 주실 수 있나요?', 'next'],
+      ['Will I get a meal voucher?', '식사 쿠폰을 받을 수 있나요?', 'voucher'],
+      ['I have a connecting flight to catch.', '갈아탈 비행기가 있어요.', 'connecting'],
+      ['Where do I go for transfers?', '환승하려면 어디로 가야 하나요?', 'transfers'],
+      ['How do I get to Terminal Two?', '2터미널에는 어떻게 가나요?', 'Terminal'],
+      ['Is there a lounge I can use?', '제가 이용할 수 있는 라운지가 있나요?', 'lounge'],
+      ['I\'m attending a conference in the city.', '시내에서 열리는 콘퍼런스에 참석해요.', 'conference'],
+      ['I\'ll be staying at a hotel downtown.', '시내 호텔에 묵을 거예요.', 'downtown'],
+      ['This is my first time visiting.', '이번이 첫 방문이에요.', 'first'],
+      ['I have nothing to declare.', '신고할 물건이 없어요.', 'declare'],
+      ['My suitcase didn\'t come out.', '제 여행 가방이 안 나왔어요.', 'suitcase'],
+      ['Where can I report a missing bag?', '분실 수하물은 어디에 신고하나요?', 'report']
+    ],
+    dlg: [
+      ['Did you pack this bag yourself?', '이 가방은 직접 싸셨나요?', ['Yes, I packed it myself.', 'Yes, my bag is very heavy.', 'No, I packed it by me.'], '직접 쌌는지 묻는 질문이니 그대로 답하는 게 맞아요.'],
+      ['Do you have anything to declare?', '신고할 물건이 있으신가요?', ['No, nothing to declare.', 'Yes, I am declaring now.', 'I don\'t know what is it.'], '신고할 게 없으면 "Nothing to declare."라고 짧게 답하면 돼요.'],
+      ['Where will you be staying?', '어디에 묵으실 건가요?', ['At a hotel near the city center.', 'I will stay for five days.', 'I am staying very well.'], '어디(장소)를 물었으니 숙소를 말해야 해요.'],
+      ['Your flight has been delayed by two hours.', '항공편이 두 시간 지연됐습니다.', ['I see. Will I still make my connection?', 'Great, thanks for the delay.', 'Okay, I will fly two hours.'], '지연되면 환승편을 탈 수 있는지 확인하는 게 중요해요.'],
+      ['Window or aisle?', '창가 자리요, 통로 자리요?', ['Aisle, please.', 'Yes, please.', 'Both are seats.'], '둘 중 하나를 골라 말하면 돼요.'],
+      ['Your bag is over the weight limit.', '가방이 무게 제한을 넘었어요.', ['Can I move some things to my carry-on?', 'Thank you, it is a good bag.', 'The limit is too much heavy.'], '짐을 옮겨 추가 요금을 피할 방법을 묻는 게 자연스러워요.']
+    ]
+  },
+  food: {
+    phr: [
+      ['Do you have a table by the window?', '창가 쪽 자리 있나요?', 'window'],
+      ['We have a reservation under Kim.', '김 이름으로 예약했어요.', 'reservation'],
+      ['How long is the wait?', '얼마나 기다려야 하나요?', 'wait'],
+      ['Could we sit outside?', '밖에 앉아도 될까요?', 'outside'],
+      ['Do you take reservations for tonight?', '오늘 저녁 예약 받으세요?', 'tonight'],
+      ['We\'re still looking at the menu.', '아직 메뉴를 보는 중이에요.', 'looking'],
+      ['Could we get a few more minutes?', '몇 분만 더 시간을 주시겠어요?', 'minutes'],
+      ['I\'m ready to order.', '주문할게요.', 'ready'],
+      ['What are today\'s specials?', '오늘의 특선 요리가 뭐예요?', 'specials'],
+      ['Do you have any vegetarian options?', '채식 메뉴가 있나요?', 'vegetarian'],
+      ['What comes with the steak?', '스테이크에는 뭐가 같이 나오나요?', 'steak'],
+      ['Is this dish good for sharing?', '이 요리는 나눠 먹기 좋나요?', 'sharing'],
+      ['I\'ll have the same, please.', '저도 같은 걸로 주세요.', 'same'],
+      ['Could I get the dressing on the side?', '드레싱은 따로 주시겠어요?', 'dressing'],
+      ['Does this have any nuts in it?', '이거 견과류가 들어가나요?', 'nuts'],
+      ['Can you make it without onions?', '양파 빼고 만들어 주실 수 있나요?', 'onions'],
+      ['I\'d like my steak medium rare.', '스테이크는 미디엄 레어로 주세요.', 'medium'],
+      ['Could we see the wine list?', '와인 리스트를 볼 수 있을까요?', 'wine'],
+      ['Just tap water is fine.', '그냥 수돗물이면 돼요.', 'tap'],
+      ['Can we have some more bread?', '빵 좀 더 주시겠어요?', 'bread'],
+      ['Could we get another fork?', '포크 하나 더 주시겠어요?', 'fork'],
+      ['Excuse me, this isn\'t what I ordered.', '저기요, 이건 제가 주문한 게 아니에요.', 'ordered'],
+      ['My food is a little cold.', '음식이 좀 식었어요.', 'cold'],
+      ['Everything was delicious, thank you.', '다 정말 맛있었어요, 감사합니다.', 'delicious'],
+      ['Dinner is on me tonight.', '오늘 저녁은 제가 살게요.', 'Dinner'],
+      ['Could we split the check?', '계산은 따로 해 주시겠어요?', 'split'],
+      ['Is service included in the bill?', '봉사료가 계산서에 포함돼 있나요?', 'included'],
+      ['I think there\'s a mistake on the bill.', '계산서에 잘못된 게 있는 것 같아요.', 'mistake']
+    ],
+    dlg: [
+      ['Are you ready to order?', '주문하시겠어요?', ['Not quite. Could you give us a minute?', 'Yes, we are already ordered.', 'No, I\'m not hungry for order.'], '아직이면 잠깐 시간을 달라고 정중히 말하면 돼요.'],
+      ['How would you like your steak?', '스테이크 굽기는 어떻게 해 드릴까요?', ['Medium, please.', 'I like it very much.', 'With a knife, please.'], '굽기를 묻는 질문이니 굽기 정도로 답해야 해요.'],
+      ['How is everything tasting?', '음식은 입에 맞으세요?', ['It\'s great, thank you.', 'I am tasting it now.', 'Everything is on the table.'], '맛이 어떤지 물었으니 짧게 소감을 말하면 돼요.'],
+      ['Can I get you anything else?', '더 필요하신 거 있으세요?', ['Just the check, please.', 'Yes, you can get it.', 'No, I have everything else.'], '더 필요 없으면 계산서를 달라고 하면 자연스러워요.'],
+      ['Sorry, we\'re fully booked tonight.', '죄송하지만 오늘 밤은 예약이 꽉 찼어요.', ['Oh, okay. Do you have a table tomorrow?', 'Then please book me fully.', 'Why are you so busy tonight?'], '자리가 없으면 다른 날 자리가 있는지 물어보면 돼요.'],
+      ['Would you like to start with some drinks?', '음료부터 드릴까요?', ['Sure, I\'ll have a sparkling water.', 'No, I will start with eating.', 'Yes, the drinks are starting.'], '음료를 권하면 원하는 음료를 바로 말하면 돼요.']
+    ]
+  },
+  hotel: {
+    phr: [
+      ['Is early check-in possible?', '일찍 체크인할 수 있나요?', 'early'],
+      ['Is breakfast included in the rate?', '요금에 조식이 포함돼 있나요?', 'breakfast'],
+      ['What time is breakfast served?', '조식은 몇 시에 나오나요?', 'served'],
+      ['Could I have a room on a higher floor?', '높은 층 방으로 주실 수 있나요?', 'floor'],
+      ['I\'d prefer a quiet room, please.', '조용한 방으로 부탁드려요.', 'quiet'],
+      ['Could someone help me with my bags?', '짐 좀 들어 주실 수 있나요?', 'bags'],
+      ['Is there a gym in the hotel?', '호텔에 헬스장이 있나요?', 'gym'],
+      ['Which floor is the pool on?', '수영장은 몇 층에 있나요?', 'pool'],
+      ['Where can I park my car?', '차는 어디에 주차하나요?', 'park'],
+      ['Could I get a wake-up call at six?', '6시에 모닝콜 해 주시겠어요?', 'call'],
+      ['Is there a safe in the room?', '방에 금고가 있나요?', 'safe'],
+      ['Do you have room service?', '룸서비스 되나요?', 'service'],
+      ['Could I get an extra pillow?', '베개 하나 더 주시겠어요?', 'pillow'],
+      ['Could you clean my room this afternoon?', '오늘 오후에 방 청소해 주시겠어요?', 'clean'],
+      ['My key card isn\'t working.', '카드키가 안 돼요.', 'card'],
+      ['The shower isn\'t draining.', '샤워 물이 안 빠져요.', 'draining'],
+      ['There\'s no hot water in my room.', '방에 따뜻한 물이 안 나와요.', 'hot'],
+      ['The room next door is very noisy.', '옆방이 너무 시끄러워요.', 'noisy'],
+      ['Could someone come and fix it?', '누가 와서 고쳐 주실 수 있나요?', 'fix'],
+      ['Could I switch to a different room?', '다른 방으로 바꿀 수 있을까요?', 'switch'],
+      ['The room is smaller than I expected.', '방이 생각보다 작네요.', 'expected'],
+      ['Could you call a taxi for me?', '택시 좀 불러 주시겠어요?', 'taxi'],
+      ['Does the hotel have a shuttle bus?', '호텔 셔틀버스가 있나요?', 'shuttle'],
+      ['Is there a convenience store nearby?', '근처에 편의점이 있나요?', 'nearby'],
+      ['Could you recommend a good restaurant around here?', '이 근처 괜찮은 식당을 추천해 주시겠어요?', 'recommend'],
+      ['I\'d like to extend my stay by one night.', '하루 더 묵고 싶어요.', 'extend'],
+      ['There\'s a charge on my bill I don\'t recognize.', '계산서에 모르는 요금이 있어요.', 'charge'],
+      ['Could you email me the receipt?', '영수증을 이메일로 보내 주시겠어요?', 'email']
+    ],
+    dlg: [
+      ['Could I see your ID and a credit card?', '신분증과 신용카드를 보여 주시겠어요?', ['Sure, here you go.', 'Yes, I can see them.', 'No, I don\'t give my card.'], '물건을 건넬 때는 "Here you go."가 자연스러워요.'],
+      ['Would you like a king bed or two queens?', '킹 침대 하나와 퀸 침대 두 개 중 어떤 걸로 드릴까요?', ['One king bed is fine, thanks.', 'Yes, I would like a bed.', 'I like both of them, thanks.'], '둘 중 하나를 골라 답해야 해요.'],
+      ['I\'m sorry, your room isn\'t ready yet.', '죄송하지만 방이 아직 준비되지 않았어요.', ['No problem. About how long will it be?', 'Okay, I am not ready too.', 'Then I will sleep in the lobby.'], '언제쯤 준비되는지 물어보면 다음 계획을 세울 수 있어요.'],
+      ['Is there anything else I can help you with?', '더 도와드릴 일이 있을까요?', ['No, that\'s all. Thanks for your help.', 'Yes, you can help anything.', 'No, I can help myself else.'], '더 필요 없으면 됐다고 하고 고맙다고 하면 돼요.'],
+      ['How was your stay with us?', '숙박은 어떠셨어요?', ['It was great. The staff were very kind.', 'I stayed for three nights.', 'I was staying in the room.'], '어땠는지 물었으니 기간이 아니라 소감을 말해요.'],
+      ['We\'ll send someone up in ten minutes.', '10분 뒤에 직원을 올려 보내 드릴게요.', ['Great, I\'ll be in my room.', 'No, please send me down instead.', 'Okay, I will send someone too.'], '직원이 온다니 방에서 기다리겠다고 하면 돼요.']
+    ]
+  },
+  road: {
+    phr: [
+      ['Excuse me, how do I get to the museum?', '실례지만, 박물관은 어떻게 가나요?', 'museum'],
+      ['I\'m looking for this place.', '이곳을 찾고 있어요.', 'looking'],
+      ['Is it far from here?', '여기서 먼가요?', 'far'],
+      ['Which way is the park?', '공원은 어느 쪽이에요?', 'park'],
+      ['Is it on this side of the street?', '길 이쪽 편에 있나요?', 'side'],
+      ['Should I go straight or turn right?', '직진해야 하나요, 오른쪽으로 돌아야 하나요?', 'straight'],
+      ['Go straight for two blocks.', '두 블록 직진하세요.', 'blocks'],
+      ['Turn right at the traffic light.', '신호등에서 오른쪽으로 도세요.', 'light'],
+      ['It\'s right across the street.', '바로 길 건너편에 있어요.', 'across'],
+      ['It\'s on your left.', '왼쪽에 있어요.', 'left'],
+      ['It\'s next to the bank.', '은행 옆에 있어요.', 'bank'],
+      ['Keep going until you see a church.', '교회가 보일 때까지 계속 가세요.', 'church'],
+      ['You can\'t miss it.', '금방 찾으실 거예요.', 'miss'],
+      ['Sorry, I\'m not from around here.', '죄송해요, 저도 이 동네 사람이 아니에요.', 'around'],
+      ['Could you write down the address for me?', '주소를 좀 적어 주시겠어요?', 'write'],
+      ['Is it safe to walk there at night?', '밤에 거기까지 걸어가도 안전한가요?', 'safe'],
+      ['Which line goes to the stadium?', '경기장에 가려면 몇 호선을 타야 하나요?', 'line'],
+      ['Where do I transfer to the green line?', '초록 노선으로 갈아타려면 어디서 하나요?', 'transfer'],
+      ['How many stops is it from here?', '여기서 몇 정거장이에요?', 'stops'],
+      ['Which exit should I take?', '몇 번 출구로 나가야 하나요?', 'exit'],
+      ['Where can I buy a ticket?', '표는 어디서 사나요?', 'ticket'],
+      ['How do I add money to this card?', '이 카드는 어떻게 충전하나요?', 'money'],
+      ['Does this train stop at City Hall?', '이 열차 시청역에 서나요?', 'stop'],
+      ['Is there an elevator at this station?', '이 역에 엘리베이터가 있나요?', 'elevator'],
+      ['Where do I catch the bus to the airport?', '공항 가는 버스는 어디서 타나요?', 'catch'],
+      ['How often does this bus come?', '이 버스는 얼마나 자주 오나요?', 'often'],
+      ['Could you tell me where to get off?', '어디서 내려야 하는지 알려 주시겠어요?', 'tell'],
+      ['I missed my stop.', '내릴 정거장을 지나쳤어요.', 'missed']
+    ],
+    dlg: [
+      ['Where are you trying to go?', '어디로 가시려고요?', ['I\'m trying to get to the art museum.', 'I am trying very hard.', 'I go to there yesterday.'], '목적지를 묻는 질문이니 가려는 곳을 말해요.'],
+      ['It\'s about a ten-minute walk.', '걸어서 10분쯤 걸려요.', ['Great, I\'ll walk then. Thanks!', 'Ten minutes is too short to talk.', 'Okay, I walked ten minutes ago.'], '걸을 만한 거리라면 걸어가겠다고 하고 고맙다고 하면 돼요.'],
+      ['Take the blue line and get off at the third stop.', '파란 노선을 타고 세 번째 역에서 내리세요.', ['Third stop on the blue line. Got it.', 'I will get off the blue line now.', 'Where is the third line?'], '들은 정보를 다시 말해 확인하면 실수가 줄어요.'],
+      ['I think you\'re going the wrong way.', '반대 방향으로 가시는 것 같아요.', ['Oh, thanks! Which way should I go?', 'No, I am going my way.', 'Yes, I like the wrong way.'], '방향이 틀렸다면 고맙다고 하고 어느 쪽인지 물어요.'],
+      ['This bus doesn\'t go there. Take the number 42.', '이 버스는 거기 안 가요. 42번을 타세요.', ['Thanks. Where does the 42 stop?', 'But I want this bus to go there.', 'Okay, I will take forty-two buses.'], '알려준 버스를 어디서 타는지 물어보면 돼요.'],
+      ['Do you need help with the ticket machine?', '발권기 쓰는 거 도와드릴까요?', ['Yes, please. I\'m not sure how it works.', 'No, the machine needs help.', 'Yes, I don\'t know how it is work.'], '도움이 필요하면 고맙게 받으며 사용법을 모른다고 말해요.']
+    ]
+  },
+  shop: {
+    phr: [
+      ['Where can I find the shoe section?', '신발 코너는 어디에 있나요?', 'section'],
+      ['Can I see the one in the window?', '진열창에 있는 걸 볼 수 있을까요?', 'window'],
+      ['Do you have this in another color?', '이거 다른 색도 있나요?', 'color'],
+      ['Where are the fitting rooms?', '탈의실은 어디에 있나요?', 'fitting'],
+      ['It\'s a little too tight.', '조금 너무 꽉 껴요.', 'tight'],
+      ['It\'s a bit loose around the waist.', '허리 쪽이 좀 헐렁해요.', 'waist'],
+      ['This fits me perfectly.', '이거 저한테 딱 맞아요.', 'perfectly'],
+      ['Which one do you think looks better?', '어느 쪽이 더 나아 보여요?', 'better'],
+      ['Is this made of real leather?', '이거 진짜 가죽으로 만든 건가요?', 'leather'],
+      ['Can it be machine washed?', '세탁기로 빨아도 되나요?', 'washed'],
+      ['Is this on sale?', '이거 세일 중인가요?', 'sale'],
+      ['Is this the final price?', '이게 최종 가격인가요?', 'final'],
+      ['Is tax included in the price?', '가격에 세금이 포함돼 있나요?', 'tax'],
+      ['Do you have anything less expensive?', '조금 더 저렴한 건 없나요?', 'expensive'],
+      ['Is this the only one left?', '이게 마지막 남은 건가요?', 'left'],
+      ['When will you get more in stock?', '언제 다시 입고되나요?', 'stock'],
+      ['Could you hold this for me?', '이거 잠시 맡아 주시겠어요?', 'hold'],
+      ['I\'ll think about it.', '좀 생각해 볼게요.', 'think'],
+      ['I\'ll take this one.', '이걸로 할게요.', 'take'],
+      ['It\'s a gift for a friend.', '친구에게 줄 선물이에요.', 'gift'],
+      ['Could you gift wrap this, please?', '이거 선물 포장해 주시겠어요?', 'wrap'],
+      ['Could I get a bag for this?', '이거 담을 봉투 하나 주시겠어요?', 'bag'],
+      ['Could you take the tags off?', '가격표를 떼 주시겠어요?', 'tags'],
+      ['Can I get a tax refund on this?', '이거 세금 환급 받을 수 있나요?', 'refund'],
+      ['Do you ship to Korea?', '한국으로 배송되나요?', 'ship'],
+      ['Do you have a warranty on this?', '이 제품은 보증이 되나요?', 'warranty'],
+      ['Can I exchange this for a different size?', '다른 사이즈로 교환할 수 있나요?', 'exchange'],
+      ['What is your return policy?', '반품 규정이 어떻게 되나요?', 'policy']
+    ],
+    dlg: [
+      ['Can I help you find anything?', '찾으시는 거 도와드릴까요?', ['Yes, I\'m looking for a winter jacket.', 'Yes, you can find it.', 'No, I find already.'], '도움이 필요하면 찾는 물건을 바로 말하면 돼요.'],
+      ['How does it fit?', '잘 맞으세요?', ['It\'s a little big. Do you have a medium?', 'It fits in the bag.', 'I fit it very well.'], '맞는지 물었으니 크기가 어떤지 말하고 다른 사이즈를 물어요.'],
+      ['Will that be cash or card?', '현금이세요, 카드세요?', ['Card, please.', 'Yes, that will be.', 'Both is fine to me.'], '둘 중 하나를 골라 짧게 답하면 돼요.'],
+      ['Would you like this gift-wrapped?', '선물 포장해 드릴까요?', ['Yes, please. It\'s a present.', 'No, I would like it wrapped.', 'Yes, it is wrapping.'], '포장을 원하면 고맙게 부탁하고 선물이라고 덧붙이면 돼요.'],
+      ['Sorry, that size is sold out.', '죄송해요, 그 사이즈는 품절이에요.', ['Oh, will you get more in soon?', 'Then I will buy the sold out.', 'Why did you sell it all?'], '품절이면 언제 다시 들어오는지 물어보면 돼요.'],
+      ['Do you have the receipt for that?', '그거 영수증 있으세요?', ['Yes, here it is.', 'Yes, I have a recipe.', 'No, you have it for that.'], '영수증을 건넬 때는 "Here it is."라고 하면 돼요.']
+    ]
+  }
+});
+// ===== 앱 =====
+const MINE = {id:'mine',g:'biz',nm:'내 단어',en:'My words',desc:'직접 넣은 단어',words:[]};
+const KEY = 'bizvocab.v1';
+const INT = [0, 6e5, 8.64e7, 2.592e8, 6.048e8, 1.8144e9]; // 바로, 10분, 1일, 3일, 7일, 21일
+const LINES = {biz:{nm:'비즈니스',w:'BUSINESS',col:'var(--biz)'}, life:{nm:'일상생활',w:'DAILY LIFE',col:'var(--life)'}, trip:{nm:'여행',w:'TRAVEL',col:'var(--trip)'}};
+const WORLD_ORDER = ['biz','life','trip'];
+const XP_LV = 300;
+const starsOf = p => p >= .9 ? 3 : p >= .6 ? 2 : p >= .3 ? 1 : 0;
+const starRow = (n, cls) => `<span class="stars ${cls || ''}" aria-label="별 ${n}개">${[0,1,2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
+const SPK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2c0-.6.5-1 1-1h2.9l4.3-3.6c.7-.6 1.8-.1 1.8.8v13.2c0 .9-1.1 1.4-1.8.8l-4.3-3.6H4.5c-.5 0-1-.4-1-1z" fill="currentColor"/><path class="w1" d="M16.2 9.3a3.8 3.8 0 0 1 0 5.4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path class="w2" d="M18.9 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>';
+let playingT = null, playTimer = null;
+const say = (t, sm) => `<button class="spk${sm ? ' sm' : ''}${playingT === t ? ' playing' : ''}" data-act="say" data-t="${esc(t)}" aria-label="${esc(t)} 발음 듣기">${SPK}</button>`;
+const ln = (t, cls) => `<div class="ln${cls ? ' ' + cls : ''}"><span>${esc(t)}</span>${say(t, 1)}</div>`;
+const SYN = [['positive','profitable'],['rose','tripled'],['ready','secured'],['fare','fee'],['way','phone']];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+
+function fresh() { return { prog: {}, custom: [], stats: { best: 0, answered: 0, correct: 0, xp: 0, days: {} }, opt: { mode: 'en', len: 10, rpOk: false }, cur: null, recent: {}, t: 0 }; }
+function norm0(d) {
+  const f = fresh(); d = d || {};
+  return { prog: d.prog || f.prog, custom: Array.isArray(d.custom) ? d.custom : [], stats: Object.assign(f.stats, d.stats || {}), opt: Object.assign(f.opt, d.opt || {}), cur: d.cur || null, recent: d.recent && typeof d.recent === 'object' ? d.recent : {}, t: d.t || 0 };
+}
+let S = (() => { try { return norm0(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return fresh(); } })();
+
+// ----- 항목 -----
+let ITEMS = {}, ALLU = [];
+let merged = false;
+function mergeExtra() {
+  if (merged) return; merged = true;
+  for (const u of UNITS) { const e = typeof EXTRA !== 'undefined' && EXTRA[u.id]; if (!e) continue; u.phr = (u.phr || []).concat(e.phr || []); u.dlg = (u.dlg || []).concat(e.dlg || []); }
+}
+function build() {
+  mergeExtra();
+  MINE.words = S.custom.map(w => [w.en, w.ko, w.ex || '', w.exKo || '']);
+  ALLU = UNITS.concat(S.custom.length ? [MINE] : []);
+  ITEMS = {};
+  for (const u of ALLU) {
+    (u.words || []).forEach(([en, ko, ex, exKo]) => { const id = en.toLowerCase(); if (!ITEMS[id]) ITEMS[id] = { k: 'w', id, u: u.id, en, ko, ex, exKo }; });
+    (u.phr || []).forEach(([en, ko, blank]) => { const id = 'p:' + en; if (!ITEMS[id]) ITEMS[id] = { k: 'p', id, u: u.id, en, ko, blank }; });
+    (u.dlg || []).forEach(([them, themKo, opts, why], i) => { const id = 'd:' + u.id + ':' + i; ITEMS[id] = { k: 'd', id, u: u.id, them, themKo, opts, why, en: opts[0] }; });
+    (u.trav || []).forEach(([sit, en, alt, wrong], i) => { const id = 't:' + u.id + ':' + i; ITEMS[id] = { k: 't', id, u: u.id, sit, en, alt, wrong }; });
+  }
+}
+build();
+const unit = id => ALLU.find(u => u.id === id);
+const lv = id => (S.prog[id] ? S.prog[id].lv : -1);
+const isWord = it => it.k === 'w';
+const mastered = it => lv(it.id) >= (isWord(it) ? 4 : 3);
+const itemsOf = (uid, kind) => Object.values(ITEMS).filter(it => it.u === uid && (kind === 'w' ? it.k === 'w' : it.k !== 'w'));
+const allOf = kind => Object.values(ITEMS).filter(it => kind === 'w' ? it.k === 'w' : it.k !== 'w');
+
+// ----- 저장 (이 기기 + Claude 계정) -----
+let DBDOC = null, dbBusy = false, dbAgain = false, dbTimer = null;
+function save() {
+  S.t = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  if (DBDOC) { clearTimeout(dbTimer); dbTimer = setTimeout(push, 1200); }
+}
+async function push() {
+  if (!DBDOC) return;
+  if (dbBusy) { dbAgain = true; return; }
+  dbBusy = true;
+  try { await DBDOC.set(JSON.parse(JSON.stringify(S))); } catch (e) {}
+  dbBusy = false;
+  if (dbAgain) { dbAgain = false; push(); }
+}
+let cloudOn = false;
+
+// ----- 소리 -----
+let TTS = null;
+function setPlaying(t) {
+  playingT = t; clearTimeout(playTimer);
+  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('playing', t !== null && b.dataset.t === t));
+  if (t !== null) playTimer = setTimeout(() => setPlaying(null), 4000 + t.length * 120);
+}
+function stopSpeak() { try { if (TTS) TTS.stop(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} setPlaying(null); }
+function speak(t, toggle) {
+  if (toggle && playingT === t) { stopSpeak(); return; }
+  setPlaying(t);
+  const done = () => { if (playingT === t) setPlaying(null); };
+  const fb = () => { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .9; u.onend = u.onerror = done; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { done(); } };
+  if (TTS) { TTS.speak(t, { language: 'en', rate: .95 }).then(done).catch(e => { if (playingT !== t) return; if (e && e.code === 'not_granted') TTS = null; if (e && e.code === 'viewer_stopped') done(); else fb(); }); }
+  else fb();
+}
+
+// ----- 롤플레이 -----
+let SAMPLE, sampleKnown = false;
+
+// ----- 문제 만들기 -----
+function due(it, now) { const p = S.prog[it.id]; return p && p.due <= now; }
+// 최근에 나온 문장은 한동안 빼고, 틀린 것과 처음 보는 것부터 골라요
+function pickFresh(pool, n, key) {
+  const now = Date.now(), rec = (S.recent && S.recent[key]) || [], recSet = new Set(rec);
+  const weak = shuffle(pool.filter(it => S.prog[it.id] && S.prog[it.id].lv <= 1 && S.prog[it.id].due <= now)).slice(0, Math.min(3, Math.ceil(n / 3)));
+  const taken = new Set(weak.map(it => it.id));
+  const rest = pool.filter(it => !taken.has(it.id));
+  const fresh = shuffle(rest.filter(it => !recSet.has(it.id) && !S.prog[it.id]));
+  const old = shuffle(rest.filter(it => !recSet.has(it.id) && S.prog[it.id])).sort((a, b) => S.prog[a.id].lv - S.prog[b.id].lv);
+  const back = rest.filter(it => recSet.has(it.id)).sort((a, b) => rec.indexOf(a.id) - rec.indexOf(b.id));
+  const pick = weak.concat(fresh, old, back).slice(0, n);
+  if (!S.recent) S.recent = {};
+  const cap = Math.max(0, Math.floor(pool.length * .7));
+  S.recent[key] = rec.filter(id => !pick.some(p => p.id === id)).concat(pick.map(p => p.id)).slice(-cap);
+  return shuffle(pick).map(it => it.id);
+}
+function wordRound(id) { return pickFresh(itemsOf(id, 'w'), S.opt.len, 'w:' + id); }
+function talkRound(id) {
+  const all = itemsOf(id, 's'), N = 10;
+  const dl = all.filter(it => it.k === 'd'), rest = all.filter(it => it.k !== 'd');
+  const nd = Math.min(dl.length, 3);
+  return shuffle(pickFresh(dl, nd, 'd:' + id).concat(pickFresh(rest, N - nd, 's:' + id)));
+}
+function order(pool) {
+  const now = Date.now();
+  const d = pool.filter(it => due(it, now)).sort((a, b) => S.prog[a.id].lv - S.prog[b.id].lv || S.prog[a.id].due - S.prog[b.id].due);
+  const n = shuffle(pool.filter(it => !S.prog[it.id]));
+  const l = pool.filter(it => S.prog[it.id] && !due(it, now)).sort((a, b) => S.prog[a.id].due - S.prog[b.id].due);
+  return d.concat(n, l);
+}
+const tok = s => s.split(/[,·()\s/]+/).filter(t => t.length > 1);
+function makeQ(id, n) {
+  const it = ITEMS[id];
+  if (it.k === 'w') {
+    const dir = S.opt.mode === 'mix' ? (Math.random() < .5 ? 'en' : 'ko') : S.opt.mode;
+    const wt = new Set(tok(it.ko)), ok = x => x.id !== it.id && !tok(x.ko).some(t => wt.has(t));
+    const all = allOf('w').filter(ok);
+    const pick = shuffle(all.filter(x => x.u === it.u)).concat(shuffle(all.filter(x => x.u !== it.u)));
+    const k = dir === 'en' ? 'ko' : 'en', seen = new Set([it[k]]), opts = [it[k]];
+    for (const x of pick) { if (opts.length >= 4) break; if (!seen.has(x[k])) { seen.add(x[k]); opts.push(x[k]); } }
+    return { id, type: 'w', dir, opts: shuffle(opts), ans: it[k], picked: null };
+  }
+  if (it.k === 'd') return { id, type: 'dlg', opts: shuffle(it.opts), ans: it.opts[0], picked: null };
+  if (it.k === 't') {
+    if (n % 2 === 1) return { id, type: 'type', typed: '', hint: false, picked: null };
+    return { id, type: 'pick', opts: shuffle([it.en].concat(it.wrong)), ans: it.en, picked: null };
+  }
+  const t = ['fill', 'build', 'listen'][Math.floor(Math.random() * 3)];
+  if (t === 'fill') {
+    const bad = new Set([it.blank.toLowerCase()]);
+    for (const pair of SYN) if (pair.includes(it.blank)) pair.forEach(x => bad.add(x));
+    const others = shuffle(Object.values(ITEMS).filter(x => x.k === 'p' && x.u !== it.u && !bad.has(x.blank.toLowerCase())).map(x => x.blank));
+    const opts = [it.blank]; for (const o of others) { if (opts.length >= 4) break; if (!opts.includes(o)) opts.push(o); }
+    return { id, type: 'fill', opts: shuffle(opts), ans: it.blank, picked: null };
+  }
+  if (t === 'listen') {
+    const others = shuffle(Object.values(ITEMS).filter(x => x.k === 'p' && x.id !== it.id).map(x => x.ko));
+    return { id, type: 'listen', opts: shuffle([it.ko].concat(others.slice(0, 2))), ans: it.ko, picked: null, played: false };
+  }
+  const words = it.en.split(' ');
+  let tiles = shuffle(words.map((w, i) => ({ w, i })));
+  if (tiles.every((x, i) => x.i === i) && tiles.length > 1) tiles = tiles.slice(1).concat(tiles[0]);
+  return { id, type: 'build', tiles, sel: [], picked: null };
+}
+
+// ----- 정답 비교 (직접 쓰기) -----
+function expand(s) { return String(s).toLowerCase().replace(/[’‘`]/g, "'").replace(/\bcan't\b/g, 'cannot').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/\bi'm\b/g, 'i am').replace(/'re\b/g, ' are').replace(/\b(i|you|we|they)'ve\b/g, '$1 have').replace(/\b(i|you|we|they|he|she)'d\b/g, '$1 would').replace(/\b(what|where|it|that|how|there|who)'s\b/g, '$1 is'); }
+function nrm(s) { return expand(s).replace(/\bplease\b/g, '').replace(/\bthank(s| you)\b/g, '').replace(/[^a-z0-9]/g, ''); }
+function dist(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+function judge(v, it) { const n = nrm(v); if (!n) return 'empty'; const all = [it.en].concat(it.alt || []).map(nrm); if (all.includes(n)) return 'ok'; if (n.length > 7 && all.some(x => dist(n, x) <= 1)) return 'typo'; return 'no'; }
+const hintOf = a => a.replace(/[A-Za-z]+/g, w => w[0] + '_'.repeat(w.length - 1));
+
+// ----- 상태 -----
+let showAll = false, view = 'home', uid = null, tab = 'w', R = null, CH = null, msg = '', draft = '', findTxt = '', listU = 'all', confirmReset = false;
+const app = document.getElementById('app');
+const go = v => { view = v; render(); window.scrollTo(0, 0); };
+
+function startRound(ids, label, back, kind) {
+  ids = ids.filter(id => ITEMS[id]);
+  if (!ids.length) { msg = '지금 풀 문제가 없어요.'; return render(); }
+  R = { ids, i: 0, q: makeQ(ids[0], 0), score: 0, combo: 0, maxCombo: 0, right: 0, wrong: 0, missed: [], label, back: back || null, kind: kind || 'mix' };
+  S.cur = R; save(); msg = ''; go('quiz');
+}
+function settle(good, it) {
+  const now = Date.now(), p = S.prog[it.id] || { lv: 0, due: now, seen: 0, miss: 0 };
+  p.seen++;
+  if (good) {
+    p.lv = R.missed.includes(it.id) ? 1 : Math.min(5, p.lv + 1);
+    R.right++; R.combo++; R.maxCombo = Math.max(R.maxCombo, R.combo);
+    const gain = 10 + Math.min(R.combo - 1, 5) * 2; R.score += gain; R.lastGain = gain; S.stats.xp = (S.stats.xp || 0) + gain; S.stats.correct++;
+  } else {
+    p.lv = 0; p.miss++; R.wrong++; R.combo = 0; R.lastGain = 0;
+    if (!R.missed.includes(it.id)) R.missed.push(it.id);
+    if (R.ids.length < 30) R.ids.splice(Math.min(R.i + 3, R.ids.length), 0, it.id);
+  }
+  p.due = now + INT[p.lv]; S.prog[it.id] = p;
+  S.stats.answered++; S.stats.best = Math.max(S.stats.best, R.combo);
+  const t = today(); S.stats.days = { [t]: (S.stats.days[t] || 0) + 1 };
+  S.cur = R; save(); render();
+}
+function choose(idx) {
+  const q = R.q; if (q.picked !== null) return;
+  q.picked = idx; const it = ITEMS[q.id], good = q.opts[idx] === q.ans;
+  settle(good, it);
+  if (q.type === 'pick' || q.type === 'dlg' || (q.type === 'w' && (q.dir === 'ko' || !good))) speak(it.en);
+}
+function checkBuild() {
+  const q = R.q; if (q.picked !== null || q.sel.length !== q.tiles.length) return;
+  const it = ITEMS[q.id], got = q.sel.map(k => q.tiles[k].w).join(' ');
+  q.picked = got === it.en ? 1 : 0; settle(!!q.picked, it); speak(it.en);
+}
+function checkType() {
+  const q = R.q; if (q.picked !== null) return;
+  const it = ITEMS[q.id], r = judge(q.typed, it);
+  if (r === 'empty') { q.warn = true; return render(); }
+  q.result = r; q.picked = r === 'no' ? 0 : 1; settle(r !== 'no', it); speak(it.en);
+}
+function next() {
+  R.i++;
+  if (R.i >= R.ids.length) { S.cur = null; save(); go('end'); return; }
+  R.q = makeQ(R.ids[R.i], R.i); S.cur = R; save(); render(); window.scrollTo(0, 0);
+}
+
+// ===== 화면 =====
+function ring(p, col, label) {
+  return `<span class="ring" style="--p:${Math.round(p * 100)};--c:${col}"><span>${label}</span></span>`;
+}
+function uProg(u) {
+  const w = itemsOf(u.id, 'w'), s = itemsOf(u.id, 's');
+  const wm = w.filter(mastered).length, sm = s.filter(mastered).length;
+  const tot = w.length + s.length, done = wm + sm;
+  return { w, s, wm, sm, p: tot ? done / tot : 0 };
+}
+function hud() {
+  const xp = S.stats.xp || 0, lvN = Math.floor(xp / XP_LV) + 1, into = xp % XP_LV;
+  const us = ALLU.filter(u => u.id !== 'mine'), stars = us.reduce((n, u) => n + starsOf(uProg(u).p), 0);
+  return `<div class="hud"><span class="lvl"><small>LEVEL</small><b>${lvN}</b></span>
+    <span class="xpw"><span class="xpt"><b>${into}</b> / ${XP_LV} XP</span><span class="xpb"><i style="width:${into / XP_LV * 100}%"></i></span></span>
+    <span class="tot">★ <b>${stars}</b><small>/${us.length * 3}</small></span></div>`;
+}
+function header() {
+  const ws = allOf('w'), ss = allOf('s');
+  return `<header class="hero"><div class="in">
+    ${ONSITE && !OWNICON ? '<div class="toprow"><a class="exitb" href="../home/">‹ 나가기</a></div>' : ''}${hud()}
+    <h1><span>상황별</span>필수회화게임</h1>
+    <p class="sub">스테이지를 깨면서 비즈니스·일상·여행 영어를 익혀요.</p>
+    <div class="stats">
+      <div><b>${ws.filter(mastered).length}</b><span>외운 단어</span></div>
+      <div><b>${ss.filter(mastered).length}</b><span>익힌 문장</span></div>
+      <div><b>${S.stats.days[today()] || 0}</b><span>오늘 푼 문제</span></div>
+    </div></div></header>`;
+}
+function lineBlock(g) {
+  const us = ALLU.filter(u => u.g === g), L = LINES[g];
+  const got = us.reduce((n, u) => n + starsOf(uProg(u).p), 0);
+  return `<section class="world" style="--lc:${L.col}"><h2><span class="wtag">${L.w}</span>${L.nm} 월드<small>★ ${got}/${us.length * 3}</small></h2>
+  <div class="stages">${us.map((u, i) => { const p = uProg(u), st = starsOf(p.p); return `<button class="stage${st === 3 ? ' clear' : ''}" data-act="unit" data-u="${u.id}">
+    <span class="sno">STAGE ${i + 1}</span>
+    <b>${esc(u.nm)}</b><em>${esc(u.desc)}</em>
+    ${starRow(st)}
+    <span class="sbar"><i style="width:${Math.round(p.p * 100)}%"></i></span>
+    <span class="mini">${p.w.length ? `단어 ${p.wm}/${p.w.length}` : ''}${p.w.length && p.s.length ? ' · ' : ''}${p.s.length ? `회화 ${p.sm}/${p.s.length}` : ''}</span></button>`; }).join('')}</div></section>`;
+}
+function home() {
+  const now = Date.now(), all = Object.values(ITEMS);
+  const dueN = all.filter(it => due(it, now)).length;
+  const weak = all.filter(it => S.prog[it.id] && S.prog[it.id].lv <= 1).length;
+  const c = S.cur && S.cur.ids && S.cur.ids.every(id => ITEMS[id]) ? S.cur : null;
+  return header() + `<main><div class="in">
+  ${msg ? `<p class="note warn">${esc(msg)}</p>` : ''}
+  ${c ? `<button class="resume" data-act="resume"><span><small>이어하기</small><b>${esc(c.label)}</b><em>${c.i + 1}번째 문제부터 · 지금 ${c.score}점</em></span><span class="go-dot">▶</span></button>` : ''}
+  <div class="quick">
+    <button class="qk" data-act="review" ${dueN ? '' : 'disabled'}><b>${dueN}</b><span>오늘 복습</span></button>
+    <button class="qk" data-act="notes"><b>${weak}</b><span>복습 노트</span></button>
+    <button class="qk" data-act="list"><b>${allOf('w').length}</b><span>단어장</span></button>
+  </div>
+  ${WORLD_ORDER.map(lineBlock).join('')}
+  <section class="card tools"><h3>내 단어 넣기</h3><p class="note">회의나 메일에서 본 단어를 넣으면 비즈니스 월드 끝에 '내 단어' 스테이지가 생겨요.</p>
+    <button class="btn ghost" data-act="add">단어 추가하기</button></section>
+  <p class="foot">${cloudOn ? '진도는 이 기기와 Claude 계정에 함께 저장돼요.' : '진도는 이 기기에 저장돼요.'} 최고 콤보 ${S.stats.best} · 지금까지 ${S.stats.answered}문제, 정답률 ${S.stats.answered ? Math.round(S.stats.correct / S.stats.answered * 100) : 0}%<br>버전 ${BUILD}</p>
+  </div></main>`;
+}
+function unitView() {
+  const u = unit(uid); if (!u) { view = 'home'; return home(); }
+  const L = LINES[u.g], p = uProg(u), idx = ALLU.filter(x => x.g === u.g).indexOf(u) + 1;
+  const tabs = [];
+  if (p.w.length) tabs.push(['w', '단어 퀴즈']);
+  if (p.s.length) tabs.push(['s', '회화 연습']);
+  if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
+  let body = '';
+  if (tab === 'w') {
+    const chip = (k, v, l, cur) => `<button class="chip" data-act="opt" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`;
+    body = `<section class="card"><h3>단어 퀴즈</h3>
+      <p class="lab">문제 방식</p><div class="chips">${[['en', '영어 → 뜻'], ['ko', '뜻 → 영어'], ['mix', '섞어서']].map(([v, l]) => chip('mode', v, l, S.opt.mode)).join('')}</div>
+      <p class="lab">문제 수</p><div class="chips">${[10, 20].map(n => chip('len', n, n + '문제', S.opt.len)).join('')}</div>
+      <button class="btn" data-act="startw">단어 퀴즈 시작</button></section>
+      <section class="card"><h3>이 스테이지 단어 ${p.w.length}개</h3><div class="list">${p.w.map(rowW).join('')}</div></section>`;
+  } else if (tab === 's') {
+    const s = p.s;
+    const kinds = u.g === 'trip' ? '헷갈리는 보기 고르기, 직접 써 보기, 대화 이어 가기, 빈칸 채우기, 문장 만들기, 듣고 뜻 고르기' : '대화 이어 가기, 빈칸 채우기, 문장 만들기, 듣고 뜻 고르기';
+    body = `<section class="card"><h3>회화 연습</h3><p class="note">${kinds}가 섞여 나와요. 틀린 문장은 몇 문제 뒤에 다시 나와요.</p>
+      <button class="btn" data-act="starts">회화 연습 시작 (10문제)</button></section>
+      <section class="card"><h3>이 스테이지 문장 ${s.length}개</h3><p class="note" style="margin-top:0">한 판에 10문제씩, 최근에 나온 문장은 한동안 빼고 새 문장부터 나와요.</p><div class="list">${(showAll ? s : s.slice(0, 8)).map(rowS).join('')}</div>${s.length > 8 ? `<button class="btn ghost" data-act="more">${showAll ? '접기' : `모두 보기 (${s.length}개)`}</button>` : ''}</section>`;
+  } else {
+    body = roleIntro(u);
+  }
+  return `<header class="uhero" style="--lc:${L.col}"><div class="in">
+    <div class="utop"><button class="back" data-act="home">‹ 메인</button>${starRow(starsOf(p.p), 'big')}</div>
+    <p class="kick">${L.nm} 월드 · STAGE ${idx}</p>
+    <h1>${esc(u.nm)}</h1><p class="sub">${esc(u.desc)}</p>
+    <div class="ubar"><i style="width:${p.p * 100}%"></i></div>
+  </div></header>
+  <nav class="tabs" style="--lc:${L.col}">${tabs.map(([k, l]) => `<button data-act="tab" data-v="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</nav>
+  <main><div class="in">${body}</div></main>`;
+}
+function dots(id, max) { const v = lv(id); return `<span class="dots">${Array.from({ length: max }, (_, i) => `<i class="${v > i ? 'on' : ''}"></i>`).join('')}</span>`; }
+function rowW(it) { return `<div class="it"><div><b>${esc(it.en)}</b><p>${esc(it.ko)}</p></div><div class="r">${dots(it.id, 4)}${say(it.en, 1)}</div></div>`; }
+function rowS(it) {
+  const en = it.k === 'd' ? it.opts[0] : it.en;
+  const ko = it.k === 'd' ? '상대: ' + it.them : it.k === 't' ? it.sit : it.ko;
+  return `<div class="it"><div><b>${esc(en)}</b><p>${esc(ko)}</p></div><div class="r">${dots(it.id, 3)}${say(en, 1)}</div></div>`;
+}
+
+function quiz() {
+  const q = R.q, it = ITEMS[q.id], u = unit(it.u) || UNITS[0], L = LINES[u.g], done = q.picked !== null;
+  const total = R.ids.length;
+  let kind = '', main = '', fbk = '';
+  const optBtns = (show) => q.opts.map((o, i) => {
+    let c = 'opt'; if (done) c += o === q.ans ? ' right' : i === q.picked ? ' wrong' : ' dim';
+    return `<div class="orow"><button class="${c}" data-act="ch" data-i="${i}"><span class="n">${i + 1}</span><span>${esc(o)}</span></button>${show ? `${say(o)}` : ''}</div>`;
+  }).join('');
+  if (q.type === 'w') {
+    kind = q.dir === 'en' ? '알맞은 뜻 고르기' : '알맞은 영어 고르기';
+    main = `<div class="wrow"><h2 class="word${q.dir === 'ko' ? ' ko' : ''}">${esc(q.dir === 'en' ? it.en : it.ko)}</h2>${q.dir === 'en' || done ? `${say(it.en)}` : ''}</div><div class="opts">${optBtns(q.dir === 'ko')}</div>`;
+    fbk = `${ln(it.en, 'strong')}<p class="exk">${esc(it.ko)}</p>${it.ex ? `${ln(it.ex, 'ex')}<p class="exk">${esc(it.exKo)}</p>` : ''}`;
+  } else if (q.type === 'dlg') {
+    kind = '대화 이어 가기';
+    main = `<div class="bub them"><span class="who">상대</span><p>${esc(it.them)}</p>${say(it.them, 1)}</div>
+      ${done ? `<p class="exk" style="margin:-4px 0 12px">${esc(it.themKo)}</p>` : ''}<p class="lab">나의 가장 알맞은 대답은?</p><div class="opts">${optBtns(true)}</div>`;
+    fbk = `${ln(it.opts[0], 'strong')}<p class="ans">${esc(it.why)}</p>`;
+  } else if (q.type === 'fill') {
+    kind = '빈칸 채우기';
+    const re = new RegExp('\\b' + it.blank.replace(/[-]/g, '\\-') + '\\b');
+    const shown = done ? esc(it.en).replace(re, `<u>${esc(it.blank)}</u>`) : esc(it.en).replace(re, '<span class="gap">　　　</span>');
+    main = `<div class="wrow"><h2 class="sent" style="flex:1">${shown}</h2>${done ? say(it.en) : ''}</div><p class="hint">${esc(it.ko)}</p><div class="opts">${optBtns(true)}</div>`;
+    fbk = ln(it.en, 'strong');
+  } else if (q.type === 'listen') {
+    kind = '듣고 뜻 고르기';
+    main = `<button class="play${playingT === it.en ? ' playing' : ''}" data-act="listen" data-t="${esc(it.en)}"><span class="pi">${SPK}</span><span>${done ? esc(it.en) : '눌러서 문장 듣기'}</span></button><p class="lab">들은 문장의 뜻은?</p><div class="opts">${optBtns(false)}</div>`;
+    fbk = `${ln(it.en, 'strong')}<p class="exk">${esc(it.ko)}</p>`;
+  } else if (q.type === 'build') {
+    kind = '문장 만들기';
+    const selSet = new Set(q.sel);
+    main = `<h2 class="sent ko">${esc(it.ko)}</h2><p class="hint">단어를 순서대로 눌러 영어 문장을 만드세요.</p>
+      <div class="slot ${done ? (q.picked ? 'good' : 'bad') : ''}">${q.sel.length ? q.sel.map((k, j) => `<button class="tile in" data-act="unpick" data-j="${j}" ${done ? 'disabled' : ''}>${esc(q.tiles[k].w)}</button>`).join('') : '<span class="ph">여기에 문장이 만들어져요</span>'}</div>
+      <div class="bank">${q.tiles.map((t, k) => `<button class="tile" data-act="pick" data-k="${k}" ${selSet.has(k) || done ? 'disabled' : ''}>${esc(t.w)}</button>`).join('')}</div>
+      ${done ? '' : `<div class="two"><button class="btn ghost" data-act="clear">다시 놓기</button><button class="btn" data-act="checkb" ${q.sel.length === q.tiles.length ? '' : 'disabled'}>확인</button></div>`}`;
+    fbk = ln(it.en, 'strong');
+  } else if (q.type === 'pick') {
+    kind = '헷갈리는 보기 고르기';
+    main = `<h2 class="sent ko">${esc(it.sit)}</h2><p class="hint">비슷한 문장이 많아요. 스피커로 발음도 들어 보세요.</p><div class="opts">${optBtns(true)}</div>`;
+    fbk = ln(it.en, 'strong');
+  } else if (q.type === 'type') {
+    kind = '직접 써 보기';
+    main = `<h2 class="sent ko">${esc(it.sit)}</h2><p class="hint">영어로 써 보세요. 대소문자와 마침표는 상관없어요.</p>
+      <input class="tin" id="typein" type="text" value="${esc(q.typed)}" placeholder="영어로 써 보세요" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" ${done ? 'disabled' : ''}>
+      ${q.hint && !done ? `<p class="htxt">${esc(hintOf(it.en))}</p>` : ''}${q.warn && !done ? '<p class="note warn">먼저 영어로 답을 써 주세요.</p>' : ''}
+      ${done ? '' : `<div class="two"><button class="btn ghost" data-act="hint">힌트 보기</button><button class="btn" data-act="checkt">확인</button></div>`}`;
+    fbk = `<div class="orow"><span class="opt right" style="flex:1">${esc(it.en)}</span>${say(it.en)}</div>`;
+  }
+  const good = done && !!(q.type === 'build' || q.type === 'type' ? q.picked : q.opts[q.picked] === q.ans);
+  const head = good ? (q.result === 'typo' ? '거의 맞았어요! 철자를 비교해 보세요.' : R.combo > 1 ? `정답! ${R.combo} 콤보` : '정답!') + ` <span class="xpg">+${R.lastGain || 10} XP</span>` : '아쉬워요. 잠시 뒤 다시 나와요.';
+  const again = R.missed.includes(it.id) && !done ? ' · 다시 나온 문제' : '';
+  const stopsN = Math.min(total, 30);
+  return `<header class="qhero" style="--lc:${L.col}"><div class="in">
+    <div class="qtop"><button class="back" data-act="saveexit">저장하고 나가기</button><span class="qcount">${Math.min(R.i + 1, total)} / ${total}</span></div>
+    <p class="qlabel">${esc(R.label)}</p>
+    <div class="track">${Array.from({ length: stopsN }, (_, i) => `<i class="${i < R.i + (done ? 1 : 0) ? 'on' : i === R.i ? 'now' : ''}"></i>`).join('')}</div>
+    <div class="meter"><span class="sc"><b>${R.score}</b>점</span><span class="cb${R.combo > 1 ? ' hot' : ''}"><b>${R.combo}</b>콤보</span><span><b>${R.right}</b>맞힘</span><span><b>${R.wrong}</b>틀림</span></div>
+  </div></header>
+  <main class="qmain"><div class="in"><article class="qcard">
+    <p class="tag"><span style="color:${L.col}">●</span> ${esc(u.nm)} · ${kind}${again}</p>
+    ${main}
+    ${done ? `<div class="fb ${good ? 'ok' : 'no'}"><p class="res">${head}</p>${fbk}<button class="btn" data-act="next" id="nextBtn">${R.i + 1 >= total ? '결과 보기' : '다음 문제'}</button></div>` : ''}
+  </article></div></main>`;
+}
+function end() {
+  const tot = R.right + R.wrong, pct = tot ? Math.round(R.right / tot * 100) : 0;
+  const missed = R.missed.map(id => ITEMS[id]).filter(Boolean);
+  return `<header class="hero slim"><div class="in">${hud()}</div></header><main><div class="in">
+  <section class="card result"><p class="kick dark">${esc(R.label)}</p><p class="rtitle">${pct >= 90 ? '스테이지 클리어!' : pct >= 60 ? '잘했어요!' : '조금만 더!'}</p>${starRow(pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0, 'huge')}<p class="big">${R.score}<small>점</small></p><p class="xpg big2">+${R.score} XP</p>
+    <p>정답 ${R.right} · 오답 ${R.wrong} · 정답률 ${pct}% · 최고 콤보 ${R.maxCombo}</p>
+    <button class="btn" data-act="again">한 판 더</button>
+    <div class="two"><button class="btn ghost" data-act="retry" ${missed.length ? '' : 'disabled'}>틀린 것만 다시 (${missed.length})</button><button class="btn ghost" data-act="${R.back ? 'unit' : 'home'}" data-u="${R.back || ''}">${R.back ? '스테이지로' : '메인으로'}</button></div>
+  </section>
+  ${missed.length ? `<section class="card"><h3>이번에 틀린 것</h3><div class="list">${missed.map(it => it.k === 'w' ? rowW(it) : rowS(it)).join('')}</div></section>` : ''}
+  </div></main>`;
+}
+function notes() {
+  const weak = Object.values(ITEMS).filter(it => S.prog[it.id] && S.prog[it.id].lv <= 1).sort((a, b) => (S.prog[b.id].miss || 0) - (S.prog[a.id].miss || 0));
+  return `<header class="uhero" style="--lc:var(--ink2)"><div class="in"><button class="back" data-act="home">‹ 메인</button><h1>복습 노트</h1><p class="sub">최근에 틀렸거나 아직 약한 단어와 문장이에요. 다시 맞히면 빠져요.</p></div></header>
+  <main><div class="in"><section class="card"><button class="btn" data-act="weak" ${weak.length ? '' : 'disabled'}>약한 것만 다시 풀기 (${Math.min(weak.length, 12)}문제)</button>
+  <div class="list" style="margin-top:8px">${weak.length ? weak.map(it => it.k === 'w' ? rowW(it) : rowS(it)).join('') : '<p class="note">아직 틀린 게 없어요. 스테이지를 골라 풀어 보세요.</p>'}</div></section></div></main>`;
+}
+function listRows() {
+  const f = findTxt.trim().toLowerCase();
+  const ws = allOf('w').filter(w => (listU === 'all' || w.u === listU) && (!f || w.en.toLowerCase().includes(f) || w.ko.includes(f)));
+  return ws.length ? ws.map(rowW).join('') : '<p class="note">맞는 단어가 없어요.</p>';
+}
+function list() {
+  const us = ALLU.filter(u => (u.words || []).length);
+  return `<header class="uhero" style="--lc:var(--biz)"><div class="in"><button class="back" data-act="home">‹ 메인</button><h1>단어장</h1><p class="sub">점 네 개가 다 차면 외운 단어예요.</p></div></header>
+  <main><div class="in"><section class="card">
+    <input type="search" id="find" placeholder="영어나 뜻으로 찾기" value="${esc(findTxt)}" autocomplete="off">
+    <div class="chips" style="margin-top:12px">${[['all', '전체']].concat(us.map(u => [u.id, u.nm])).map(([v, l]) => `<button class="chip" data-act="lu" data-v="${v}" aria-pressed="${listU === v}">${esc(l)}</button>`).join('')}</div>
+    <div class="list" id="rows" style="margin-top:8px">${listRows()}</div></section></div></main>`;
+}
+function add() {
+  return `<header class="uhero" style="--lc:var(--biz)"><div class="in"><button class="back" data-act="home">‹ 메인</button><h1>단어 추가</h1><p class="sub">한 줄에 하나씩, 세로 막대(|)로 나눠 적어요. 예문은 없어도 돼요.</p></div></header>
+  <main><div class="in">
+  <section class="card"><p class="note" style="margin-top:0"><b>영어 | 뜻 | 예문 | 예문 해석</b><br>예) term sheet | 투자 조건 요약서 | We signed the term sheet. | 투자 조건 요약서에 서명했습니다.</p>
+    <textarea id="addtxt" placeholder="term sheet | 투자 조건 요약서">${esc(draft)}</textarea>
+    ${msg ? `<p class="note">${esc(msg)}</p>` : ''}
+    <button class="btn" data-act="doadd">추가하기</button></section>
+  <section class="card"><h3>내가 넣은 단어 ${S.custom.length}개</h3>
+    ${S.custom.length ? `<div class="list">${S.custom.map((w, i) => `<div class="it"><div><b>${esc(w.en)}</b><p>${esc(w.ko)}</p></div><div class="r"><button class="del" data-act="del" data-i="${i}">지우기</button></div></div>`).join('')}</div>` : '<p class="note">아직 없어요.</p>'}</section>
+  <section class="card"><h3>처음부터 다시</h3><p class="note" style="margin-top:0">외운 기록과 점수를 모두 지워요. 직접 넣은 단어는 남아요.</p>
+    <button class="btn ghost danger" data-act="reset">${confirmReset ? '한 번 더 누르면 기록이 지워져요' : '기록 초기화'}</button></section>
+  </div></main>`;
+}
+
+// ----- 롤플레이 화면 -----
+function roleIntro(u) {
+  const r = u.role;
+  if (sampleKnown && !SAMPLE) return `<section class="card"><h3>Claude와 롤플레이</h3><p class="note">지금 이 화면에서는 롤플레이를 쓸 수 없어요. 단어 퀴즈와 회화 연습은 그대로 쓸 수 있어요.</p></section>`;
+  return `<section class="card role"><h3>Claude와 롤플레이</h3>
+    <div class="fact"><span>상대역</span><b>${esc(r.who)}</b></div>
+    <div class="fact"><span>목표</span><b>${esc(r.goal)}</b></div>
+    <p class="note">영어로 대답해 보세요. 막히면 한국어로 써도 돼요. Claude가 상대역으로 답하고, 내 문장을 더 자연스러운 영어로 고쳐 줘요.</p>
+    ${S.opt.rpOk ? '' : '<p class="note warn">롤플레이는 메시지를 보낼 때마다 Claude 사용량을 조금 써요.</p>'}
+    <button class="btn" data-act="rpstart" ${sampleKnown ? '' : 'disabled'}>${sampleKnown ? (S.opt.rpOk ? '대화 시작' : '알겠어요, 대화 시작') : '준비 중…'}</button></section>`;
+}
+function role() {
+  const u = unit(CH.uid), L = LINES[u.g];
+  const turns = CH.msgs.filter(m => m.r === 'me').length, MAX = 10;
+  const bubbles = CH.msgs.map((m, i) => m.r === 'them'
+    ? `<div class="bub them"><span class="who">${esc(u.role.who)}</span><p>${esc(m.en)}</p>${m.ko ? `<p class="ko">${esc(m.ko)}</p>` : ''}${say(m.en, 1)}</div>`
+    : `<div class="bub me"><p>${esc(m.en)}</p>${say(m.en, 1)}${m.better ? `<div class="fix"><span>더 자연스럽게</span><b>${esc(m.better)}</b>${say(m.better, 1)}</div>` : ''}${m.tip ? `<p class="tip">${esc(m.tip)}</p>` : ''}</div>`).join('');
+  return `<header class="qhero" style="--lc:${L.col}"><div class="in">
+    <div class="qtop"><button class="back" data-act="rpexit">‹ 그만하기</button><span class="qcount">${turns} / ${MAX}번 말함</span></div>
+    <p class="qlabel">${esc(u.nm)} 롤플레이 · ${esc(u.role.goal)}</p></div></header>
+  <main class="qmain"><div class="in"><div class="chat">${bubbles}
+    ${CH.busy ? '<div class="bub them typing"><span class="who">' + esc(u.role.who) + '</span><p>답을 쓰는 중…</p></div>' : ''}
+    ${CH.err ? `<p class="note warn">${esc(CH.err)}</p>` : ''}</div>
+    ${turns >= MAX ? `<section class="card"><p class="note" style="margin-top:0">대화를 끝까지 했어요. 수고했어요.</p><button class="btn" data-act="rpstart">새로 시작</button></section>` : `
+    <div class="composer"><textarea id="rpin" rows="2" placeholder="영어로 대답해 보세요 (한국어도 돼요)" ${CH.busy ? 'disabled' : ''}>${esc(CH.draft || '')}</textarea>
+    <button class="btn send" data-act="rpsend" ${CH.busy ? 'disabled' : ''}>보내기</button></div>`}
+  </div></main>`;
+}
+async function rpSend() {
+  const text = (CH.draft || '').trim(); if (!text || CH.busy || !SAMPLE) return;
+  const u = unit(CH.uid), r = u.role;
+  CH.msgs.push({ r: 'me', en: text }); CH.draft = ''; CH.busy = true; CH.err = ''; render(); scrollEnd();
+  const convo = CH.msgs.map(m => (m.r === 'them' ? 'Partner: ' : 'Learner: ') + m.en).join('\n');
+  const prompt = `You are the conversation partner in an English practice app for a Korean business executive.
+Scene: you are ${r.whoEn}. The learner's goal: ${r.goal} (Korean).
+Stay in character. Reply in natural, clear business English, 1 or 2 short sentences, and end with something the learner can respond to. Never break character in "reply".
+The learner may write imperfect English, or Korean. Treat Korean as what they meant to say.
+Conversation so far:
+${convo}
+
+Return only JSON with these keys:
+"reply": your next line in English,
+"reply_ko": a natural Korean translation of your reply,
+"better": a natural English version of the learner's last message with the same meaning (if it was already natural, return it unchanged; if they wrote Korean, translate it),
+"tip": one short tip in Korean about the learner's last message, or "" if there is nothing to fix.`;
+  try {
+    const res = await SAMPLE.json(prompt, { modelTier: 'default' });
+    const s = v => typeof v === 'string' ? v.slice(0, 600) : '';
+    const me = CH.msgs[CH.msgs.length - 1];
+    me.better = s(res && res.better); if (me.better && nrm(me.better) === nrm(me.en)) me.better = '';
+    me.tip = s(res && res.tip);
+    if (res && s(res.reply)) { CH.msgs.push({ r: 'them', en: s(res.reply), ko: s(res.reply_ko) }); }
+    else CH.err = '답을 받지 못했어요. 다시 보내 보세요.';
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'not_granted') { SAMPLE = null; CH.err = '롤플레이를 쓸 수 없게 설정돼 있어요.'; }
+    else if (code === 'rate_limited') CH.err = '잠시 사용량이 많아요. 조금 뒤에 다시 보내 주세요.';
+    else CH.err = '답을 받지 못했어요. 다시 보내 보세요.';
+    const me = CH.msgs.pop(); CH.draft = me ? me.en : '';
+  }
+  CH.busy = false;
+  if (view === 'role') { render(); scrollEnd(); const last = CH.msgs[CH.msgs.length - 1]; if (last && last.r === 'them' && !CH.err) speak(last.en); }
+}
+function scrollEnd() { try { window.scrollTo(0, document.body.scrollHeight); } catch (e) {} }
+
+function render() {
+  if (view === 'quiz' && !R) view = 'home';
+  if (view === 'end' && !R) view = 'home';
+  if (view === 'role' && !CH) view = 'unit';
+  app.innerHTML = view === 'unit' ? unitView() : view === 'quiz' ? quiz() : view === 'end' ? end() : view === 'notes' ? notes() : view === 'list' ? list() : view === 'add' ? add() : view === 'role' ? role() : home();
+  if (view === 'quiz' && R.q.picked !== null) { const b = document.getElementById('nextBtn'); if (b) b.focus({ preventScroll: true }); }
+}
+
+// ----- 클릭 -----
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const a = b.dataset.act;
+  if (a !== 'reset') confirmReset = false;
+  if (a === 'home') { msg = ''; go('home'); }
+  else if (a === 'unit') { uid = b.dataset.u; if (!uid) return go('home'); const u = unit(uid); tab = u && u.words && u.words.length ? 'w' : 's'; msg = ''; go('unit'); }
+  else if (a === 'tab') { tab = b.dataset.v; showAll = false; render(); }
+  else if (a === 'more') { showAll = !showAll; render(); }
+  else if (a === 'opt') { const k = b.dataset.k; S.opt[k] = k === 'len' ? +b.dataset.v : b.dataset.v; save(); render(); }
+  else if (a === 'startw') { startRound(wordRound(uid), unit(uid).nm + ' 단어 퀴즈', uid, 'w'); }
+  else if (a === 'starts') { startRound(talkRound(uid), unit(uid).nm + ' 회화 연습', uid, 's'); }
+  else if (a === 'review') { const now = Date.now(); startRound(shuffle(order(Object.values(ITEMS).filter(it => due(it, now))).slice(0, 12).map(it => it.id)), '오늘 복습', null); }
+  else if (a === 'weak') { startRound(shuffle(Object.values(ITEMS).filter(it => S.prog[it.id] && S.prog[it.id].lv <= 1)).slice(0, 12).map(it => it.id), '약한 것 다시 풀기', null); }
+  else if (a === 'resume') { if (S.cur && S.cur.ids.every(id => ITEMS[id])) { R = S.cur; if (!R.q || !ITEMS[R.q.id]) R.q = makeQ(R.ids[R.i], R.i); go('quiz'); } }
+  else if (a === 'saveexit') { S.cur = R; save(); const back = R && R.back; R = null; if (back) { uid = back; go('unit'); } else go('home'); }
+  else if (a === 'again') {
+    const back = R.back, k = R.kind;
+    if (back && k === 'w') { uid = back; startRound(wordRound(back), unit(back).nm + ' 단어 퀴즈', back, 'w'); }
+    else if (back && k === 's') { uid = back; startRound(talkRound(back), unit(back).nm + ' 회화 연습', back, 's'); }
+    else { const now = Date.now(); const d = Object.values(ITEMS).filter(it => due(it, now)); startRound(shuffle((d.length ? d : order(Object.values(ITEMS)).slice(0, 12)).map(it => it.id)).slice(0, 12), '오늘 복습', null, 'mix'); }
+  }
+  else if (a === 'retry') startRound(shuffle(R.missed.slice()), R.label.replace(/ \(틀린 것\)$/, '') + ' (틀린 것)', R.back, R.kind);
+  else if (a === 'ch') choose(+b.dataset.i);
+  else if (a === 'next') next();
+  else if (a === 'say') speak(b.dataset.t, true);
+  else if (a === 'listen') { R.q.played = true; speak(ITEMS[R.q.id].en, true); }
+  else if (a === 'pick') { const k = +b.dataset.k; if (!R.q.sel.includes(k)) { R.q.sel.push(k); render(); } }
+  else if (a === 'unpick') { R.q.sel.splice(+b.dataset.j, 1); render(); }
+  else if (a === 'clear') { R.q.sel = []; render(); }
+  else if (a === 'checkb') checkBuild();
+  else if (a === 'hint') { R.q.hint = true; render(); }
+  else if (a === 'checkt') checkType();
+  else if (a === 'notes') go('notes');
+  else if (a === 'list') go('list');
+  else if (a === 'lu') { listU = b.dataset.v; render(); }
+  else if (a === 'add') { msg = ''; go('add'); }
+  else if (a === 'doadd') {
+    const have = new Set(Object.keys(ITEMS)); let n = 0, skip = 0;
+    for (const line of draft.split('\n')) {
+      const p = line.split('|').map(s => s.trim());
+      if (!p[0] || !p[1]) { if (line.trim()) skip++; continue; }
+      const id = p[0].toLowerCase(); if (have.has(id)) { skip++; continue; }
+      have.add(id); S.custom.push({ en: p[0].slice(0, 80), ko: p[1].slice(0, 80), ex: (p[2] || '').slice(0, 200), exKo: (p[3] || '').slice(0, 200) }); n++;
+    }
+    save(); build();
+    msg = n ? `${n}개 넣었어요.${skip ? ` ${skip}줄은 형식이 맞지 않거나 이미 있는 단어라 건너뛰었어요.` : ''}` : '넣을 단어를 찾지 못했어요. "영어 | 뜻" 형식인지 확인해 주세요.';
+    if (n) draft = ''; render();
+  }
+  else if (a === 'del') { S.custom.splice(+b.dataset.i, 1); save(); build(); render(); }
+  else if (a === 'reset') {
+    if (!confirmReset) { confirmReset = true; render(); }
+    else { const c = S.custom; S = fresh(); S.custom = c; save(); build(); confirmReset = false; msg = '기록을 지웠어요.'; render(); }
+  }
+  else if (a === 'rpstart') {
+    if (!SAMPLE) return;
+    S.opt.rpOk = true; save();
+    const u = unit(uid); CH = { uid, msgs: [{ r: 'them', en: u.role.open, ko: u.role.openKo }], draft: '', busy: false, err: '' };
+    go('role'); speak(u.role.open);
+  }
+  else if (a === 'rpsend') rpSend();
+  else if (a === 'rpexit') { CH = null; tab = 'r'; go('unit'); }
+});
+app.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'find') { findTxt = t.value; document.getElementById('rows').innerHTML = listRows(); }
+  else if (t.id === 'addtxt') draft = t.value;
+  else if (t.id === 'typein' && R) { R.q.typed = t.value; R.q.warn = false; }
+  else if (t.id === 'rpin' && CH) CH.draft = t.value;
+});
+app.addEventListener('keydown', e => {
+  if (e.target.id === 'typein' && e.key === 'Enter') { e.preventDefault(); checkType(); }
+  if (e.target.id === 'rpin' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); rpSend(); }
+});
+document.addEventListener('keydown', e => {
+  if (view !== 'quiz' || !R || e.target.matches('input,textarea')) return;
+  const q = R.q;
+  if (q.picked === null && q.opts && /^[1-4]$/.test(e.key) && +e.key <= q.opts.length) choose(+e.key - 1);
+  else if (q.picked !== null && e.key === 'Enter' && document.activeElement !== document.getElementById('nextBtn')) next();
+});
+
+// ----- 시작 -----
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ view, uid, tab, R, CH: CH ? Object.assign({}, CH, { busy: false }) : null, draft, findTxt, listU }));
+function start(d) {
+  d = d || {};
+  uid = d.uid && unit(d.uid) ? d.uid : null; tab = d.tab || 'w';
+  draft = d.draft || ''; findTxt = d.findTxt || ''; listU = d.listU || 'all';
+  if (d.R && d.R.ids && d.R.ids.every(id => ITEMS[id]) && (d.view === 'quiz' || d.view === 'end')) { R = d.R; view = d.view; }
+  else if (d.CH && d.view === 'role' && unit(d.CH.uid)) { CH = d.CH; view = 'role'; }
+  else if (['unit', 'notes', 'list', 'add'].includes(d.view) && (d.view !== 'unit' || uid)) view = d.view;
+  render();
+}
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data ? hot.data : {});
+}
+</script>
+</body>
+</html>
