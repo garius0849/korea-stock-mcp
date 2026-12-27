@@ -81,7 +81,7 @@
   // ---------- 그래프 ----------
   function ticks(lo, hi, n) {
     if (hi === lo) { hi += 1; lo -= 1; }
-    var s = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / s, t = []; s *= e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1;
+    var s = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / s, t = []; s = Math.max(1, s * (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1)); // 주가 눈금은 1원보다 잘게 나누지 않는다
     for (var v = Math.floor(lo / s) * s; v <= Math.ceil(hi / s) * s + s / 2; v += s) t.push(Math.round(v / s) * s);
     return t;
   }
