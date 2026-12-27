@@ -302,9 +302,10 @@
       var won = function (v) { return v == null ? '–' : v > 0 && v < 0.5 ? '1원 미만' : fmt(Math.round(v)) + '원'; }, as = W.assume;
       var left = function (o) { var m = Math.round(o.years * 12); return o.state === 'over' ? '끝남' : (m < 1 ? '1개월 미만' : (m >= 12 ? Math.floor(m / 12) + '년 ' : '') + (m % 12 ? m % 12 + '개월' : '')).trim() + (o.state === 'before' ? ' (시작 전)' : ''); };
       var ok = function (o) { return !o.why; }, why = function (o) { return o.why; }, B = W.cb.filter(ok), S = W.bw.filter(ok);
-      if (B.length) f.table([['전환사채', 48], ['액면 1만 원당 이론가', 92, 'r'], ['채권 가치', 66, 'r'], ['주식으로 바꿀 권리', 84, 'r'], ['지금 주식으로 바꾸면', 90, 'r'], ['남은 전환 기간', 112]], B.map(function (o) {
-        return [o.no + '회차', { t: won(o.value), b: 1 }, won(o.bond), won(Math.max(0, o.opt)), o.state === 'over' ? '–' : won(o.parity), left(o)];
+      if (B.length) f.table([['전환사채', 46], ['전환가', 56, 'r'], ['전환가당 이론가', 74, 'r'], ['채권 가치', 60, 'r'], ['주식으로 바꿀 권리', 82, 'r'], ['지금 주식으로 바꾸면', 86, 'r'], ['남은 전환 기간', 88]], B.map(function (o) {
+        return [o.no + '회차', won(o.strike), { t: won(o.value), b: 1 }, won(o.bond), won(Math.max(0, o.opt)), o.state === 'over' ? '–' : won(o.parity), left(o)];
       }));
+      if (B.length) f.note('전환사채 금액은 모두 전환가만큼, 곧 주식 1주로 바뀌는 몫의 값이라 주가와 바로 견줄 수 있습니다.');
       if (S.length) f.table([['신주인수권', 48], ['1주를 살 권리의 이론가', 100, 'r'], ['지금 행사하면 남는 돈', 96, 'r'], ['남은 기간의 가치', 80, 'r'], ['행사가', 62, 'r'], ['남은 행사 기간', 106]], S.map(function (o) {
         return [o.no + '회차', { t: won(o.value), b: 1 }, won(o.now), won(Math.max(0, o.time)), won(o.strike), left(o)];
       }));
