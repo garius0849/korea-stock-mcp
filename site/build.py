@@ -9,7 +9,7 @@ OUT = os.path.join(HERE, "..", "docs")
 # 화면 버전: 화면을 만드는 코드(build.py와 assets 원본)가 바뀔 때만 바뀐다. 매일 데이터 갱신으로는 안 바뀜.
 # 파일 주소 뒤에 ?v=버전을 붙여 아이폰(사파리·홈 화면 아이콘)이 예전 파일을 다시 쓰지 않게 하고, 맨 아래에 보여 준다.
 BUILD = hashlib.sha1(b"".join(open(os.path.join(HERE, f), "rb").read()
-                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "detail.js", "review.js", "member.js"))).hexdigest()[:7]
+                             for f in ("build.py", "style.css", "app.js", "finder.js", "insight.js", "detail.js", "review.js", "member.js", "pdf.js", "report.js"))).hexdigest()[:7]
 BASE = "https://garius0849.github.io/korea-stock-mcp/"
 SITE = "저평가 주식찾기"
 MAXCAP = 500  # 시가총액 이 값(억 원) 미만만 순위에 올린다
@@ -103,7 +103,7 @@ def head(title, desc, path, depth=0):
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 '''
 
-MENU = [("index.html", "순위", "home"), ("finder.html", "조건 검색", "finder"), ("review.html", "종목 리뷰", "review"),
+MENU = [("index.html", "순위", "home"), ("finder.html", "조건 검색", "finder"), ("review.html", "종목 리뷰", "review"), ("report.html", "PDF 리포트", "report"),
         ("member.html", "내 종목", "member"), ("market.html", "시장 비교", "market"), ("method.html", "기준·용어", "method")]
 
 def nav(cur, depth=0):
@@ -723,6 +723,32 @@ def review():
     h += foot()
     open(f"{OUT}/review.html", "w", encoding="utf-8").write(h)
 
+# ---------- PDF 리포트 ----------
+def report():
+    desc = "회사를 고르면 주가, 최근 6년 실적, 동종 비교, 전환사채와 희석, 대주주, 상장 기준, 회계 점검, 최근 공시를 정리한 PDF를 만들어 저장하거나 보낼 수 있습니다."
+    h = head("PDF 리포트", desc, "report.html")
+    h += nav("report")
+    # 회사 찾기는 review.js가 맡으므로 id와 틀이 종목 리뷰와 같다. report.js가 먼저 실려야 review.js가 PDF 쪽으로 넘긴다
+    h += f'''<main id="rv" data-api="{API_BASE}" data-fonts="assets/fonts/"><span id="main"></span>
+<section class="hero fd-hero rv-hero"><div class="wrap">
+{stamp([("범위", "코스피·코스닥 상장사 전체"), ("자료", "DART·네이버 금융")])}
+<h1>PDF 리포트</h1>
+<p class="lead">회사 이름이나 종목코드를 넣으면 종목 리뷰 내용을 A4 몇 쪽으로 정리해 드려요. 파일로 저장하거나 바로 보낼 수 있어요.</p>
+<form class="fd-form rv-form" id="rf" autocomplete="off" role="search">
+<label class="rv-q"><span>회사</span><input id="q" name="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" placeholder="이름 또는 종목코드 (예: 삼성전자, 005930)" aria-label="회사 이름 또는 종목코드"></label>
+<button class="btn big-btn" type="submit">PDF 만들기</button>
+</form>
+<div id="sug" class="rv-sugw" hidden aria-live="polite"></div>
+</div></section>
+<div id="out" hidden></div>
+</main>
+<script src="assets/pdf.js?v={BUILD}" defer></script>
+<script src="assets/report.js?v={BUILD}" defer></script>
+<script src="assets/review.js?v={BUILD}" defer></script>
+'''
+    h += foot()
+    open(f"{OUT}/report.html", "w", encoding="utf-8").write(h)
+
 # ---------- 내 종목 (회원) ----------
 def member():
     desc = "관심 종목을 담아 두면 새 공시와 전환사채(CB) 변동을 아이폰 알림으로 알려 드립니다. 비밀번호와 이메일 없이 버튼 한 번으로 시작합니다."
@@ -867,8 +893,13 @@ shutil.copy(os.path.join(HERE, "insight.js"), f"{OUT}/assets/insight.js")
 shutil.copy(os.path.join(HERE, "detail.js"), f"{OUT}/assets/detail.js")
 shutil.copy(os.path.join(HERE, "review.js"), f"{OUT}/assets/review.js")
 shutil.copy(os.path.join(HERE, "member.js"), f"{OUT}/assets/member.js")
+for _j in ("pdf.js", "report.js"):
+    shutil.copy(os.path.join(HERE, _j), f"{OUT}/assets/{_j}")
+os.makedirs(f"{OUT}/assets/fonts", exist_ok=True)
+for _t in ("report-r.ttf", "report-b.ttf", "OFL.txt"):  # PDF에 넣는 글꼴과 사용 허락 글
+    shutil.copy(os.path.join(HERE, "fonts", _t), f"{OUT}/assets/fonts/{_t}")
 shutil.copy(os.path.join(HERE, "sw.js"), f"{OUT}/sw.js")  # 알림 받기. 사이트 맨 위에 있어야 모든 화면에서 통한다
-home(); market(); method(); finder(); review(); member(); privacy()
+home(); market(); method(); finder(); review(); report(); member(); privacy()
 for i, s in enumerate(S): stock(i, s)
 for code, name in GONE.items(): gone(code, name)
 notfound()
@@ -876,7 +907,7 @@ open(f"{OUT}/.nojekyll", "w").write("")
 if VER.get("google_file"):  # 구글 Search Console 소유 확인 파일 (지우면 확인이 풀림)
     open(f"{OUT}/{VER['google_file']}", "w").write(f"google-site-verification: {VER['google_file']}")
 open(f"{OUT}/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n")
-urls = ["", "finder.html", "review.html", "market.html", "method.html", "privacy.html"] + [f"stocks/{s['code']}.html" for s in S]
+urls = ["", "finder.html", "review.html", "report.html", "market.html", "method.html", "privacy.html"] + [f"stocks/{s['code']}.html" for s in S]
 sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{BASE}{u}</loc><lastmod>{LASTMOD}</lastmod></url>\n" for u in urls) + "</urlset>\n"
 open(f"{OUT}/sitemap.xml", "w").write(sm)
 print("OK", ASOF, len(S), "stocks")
