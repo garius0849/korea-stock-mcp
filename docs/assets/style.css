@@ -379,7 +379,7 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
  .tbl table:not(.rank){font-size:14px}
  .tbl th,.tbl td{padding-inline:4px}
  .tbl th:first-child,.tbl td:first-child{padding-left:0}.tbl th:last-child,.tbl td:last-child{padding-right:0}
- .two .chart:not(.fx) .ax,.two .chart:not(.fx) .bv{font-size:16.5px}
+ .two .chart.tln .ax{font-size:17px}.two .chart.tln .bv{font-size:18.5px}.two .chart.tln .axt{font-size:19px}
  /* 순위표: 종목마다 한 줄 묶음, 사이는 가는 선 */
  .tbl:has(table.rank){overflow:visible}
  table.rank tbody{display:grid}
