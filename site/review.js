@@ -175,7 +175,10 @@
     out.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
 
     load('summary', '#rv-h', renderHead, true);
-    load('profile', '#c-profile .rv-b', function (box, d) { renderProfile(box, d); renderListing($('#r-listing'), d); }, false, function (e) {
+    load('profile', '#c-profile .rv-b', function (box, d) {
+      var lc = num((d.listing || {})['시가총액(억 원)']); facts.capAlt = lc > 0 ? lc : null; showCap();
+      renderProfile(box, d); renderListing($('#r-listing'), d);
+    }, false, function (e) {
       var m = notDeployed(e) ? '서버 업데이트 뒤에 보여요.' : e.message;
       $('#r-listing').innerHTML = '<p class="fd-none">상장 유지 기준·관리종목 위험: ' + esc(m) + '</p>';
     });
@@ -213,7 +216,8 @@
   function renderHead(box, d) {
     document.title = d.name + ' 종목 리뷰 | 소형주 저평가 레이더';
     var cap = num(d.cap), op = num(d.op), ni = num(d.ni), eq = num(d.eq), up = num(d.chg);
-    facts.name = d.name; facts.cap = cap; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
+    if (!(cap > 0)) cap = null; // 0이나 빈 값은 '없음'으로
+    facts.name = d.name; facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
     var ratio = function (base, bad) { return cap == null || base == null ? { v: null, t: '–' } : base > 0 ? { v: cap / base } : { v: null, t: bad }; };
     var per = ratio(ni, '적자'), pbr = ratio(eq, '자본잠식'), por = ratio(op, '영업적자');
     var roe = op != null && eq > 0 ? op / eq * 100 : null;
@@ -222,10 +226,20 @@
       '<div class="tags"><span class="tag num">' + esc(d.code) + '</span>' + (d.market ? '<span class="tag">' + mk(d.market) + '</span>' : '') + (d.ind ? '<span class="tag">' + esc(d.ind) + '</span>' : '') + (d.fs ? '<span class="tag">' + esc(d.fs) + '재무제표</span>' : '') + '</div>' +
       '<div class="mb-starw" data-star="' + esc(d.code) + '"></div>' +
       '<p class="fd-price"><b class="num">' + (d.price != null ? fmt(d.price) + '원' : '–') + '</b>' + (up != null ? '<span class="' + (up > 0 ? 'up' : up < 0 ? 'dn' : '') + '">' + (up > 0 ? '▲ ' : up < 0 ? '▼ ' : '') + fmt(Math.abs(up), 2) + '%</span>' : '') + '</p>' +
-      '<div class="kpis rv-kpis">' + kp({ v: cap }, '억', '시가총액') + kp(per, '배', 'PER', 2) + kp(pbr, '배', 'PBR', 2) + kp(por, '배', 'POR', 2) + kp({ v: roe }, '%', '영업ROE', 1) + kp({ v: num(d.debt_ratio) }, '%', '부채비율', 1) + '</div>' +
+      '<p class="rv-cap" id="rv-cap"></p>' +
+      '<div class="kpis rv-kpis">' + kp(per, '배', 'PER', 2) + kp(pbr, '배', 'PBR', 2) + kp(por, '배', 'POR', 2) + kp({ v: roe }, '%', '영업ROE', 1) + kp({ v: num(d.debt_ratio) }, '%', '부채비율', 1) + '</div>' +
       '<p class="fd-src">' + esc(d.fiscal || '') + (d.sales != null ? ' 매출 ' + eok(d.sales) + ' · 영업이익 ' + eok(op) + ' · 순이익 ' + eok(ni) : '') + (d.traded_at ? ' · 시세 ' + esc(String(d.traded_at).slice(0, 16).replace('T', ' ')) : '') + '</p>';
+    showCap();
     if (window.KSMember) window.KSMember.scan(box); // 관심 종목 담기(member.js)
     $('#rv-top', box).onclick = function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); input.focus(); };
+  }
+
+  // 주가 바로 아래 시가총액. 먼저 네이버 금융 시세(summary), 없으면 상장 점검 자료(profile) 값, 둘 다 없으면 '없음'
+  function showCap() {
+    var el = $('#rv-cap'); if (!el) return;
+    var v = facts.cap != null ? facts.cap : facts.capAlt, src = facts.cap != null ? '네이버 금융 시세 기준' + (facts.capAt ? ' · ' + facts.capAt : '') : facts.capAlt != null ? '상장 점검 자료 기준' : '시세 자료를 찾지 못했어요';
+    el.className = 'rv-cap' + (v == null ? ' none' : '');
+    el.innerHTML = '<span class="rv-cap-l">시가총액</span><b class="num">' + (v == null ? '없음' : eok(v) + ' 원') + '</b><small>' + src + '</small>';
   }
 
   function row(k, v) { return v == null || v === '' ? '' : '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }
@@ -401,7 +415,7 @@
     var f = facts, L = [];
     if (f.name) {
       var who = [f.market, f.ind].filter(Boolean).join(' ');
-      L.push((who ? who + ' 회사' : '상장사') + (f.cap != null ? ', 시가총액 ' + eok(f.cap) + ' 원' : '') + '.');
+      L.push((who ? who + ' 회사' : '상장사') + (f.cap != null || f.capAlt != null ? ', 시가총액 ' + eok(f.cap != null ? f.cap : f.capAlt) + ' 원' : '') + '.');
     }
     if (f.trend) {
       var t = f.trend, w = String(t.wins || '').match(/^(\d+)\/(\d+)/);
