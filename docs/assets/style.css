@@ -243,7 +243,6 @@ td.fl .ok{font-size:13.5px}
 .card p{margin:0;color:var(--mut);font-size:15px}
 .big{font-size:clamp(26px,3.4vw,34px);font-weight:700;line-height:1.2;letter-spacing:-.035em;color:var(--ink)}
 .card p.big{color:var(--ink);font-size:clamp(26px,3.4vw,34px);margin-bottom:4px}
-.cards .card:has(.waffle):not(.ok-card) .big{color:var(--warn)}
 .cards .ok-card .big{color:var(--em)}
 .note{font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:18px;margin-top:32px}
 
@@ -306,15 +305,11 @@ footer b{color:var(--ink);font-size:15.5px}
 .chart .med{stroke:var(--mut);stroke-dasharray:3 5;opacity:.7}
 .chart .medt{fill:var(--mut);font-size:11.5px}
 .spark{display:block}
-.spark .sp{fill:var(--deep2)}.spark .sp.last{fill:var(--em)}.spark .sp.neg{fill:var(--warn)}
+.spark .z{stroke:var(--line);stroke-width:1.5}.spark polyline{fill:none;stroke:var(--em);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.spark circle{fill:var(--em)}.spark circle.neg{fill:var(--warn)}
 td.sk{padding-block:8px}td.sk .spark{margin-left:auto}
 .meter{display:inline-block;width:46px;height:6px;background:var(--fill);margin-right:8px;vertical-align:middle;overflow:hidden;border-radius:3px}
 .meter i{display:block;height:100%;background:var(--em);border-radius:3px}
 @media(max-width:640px){td.sk .spark{margin-left:0;margin-top:2px}}
-.waffle{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:12px 0 16px;max-width:220px}
-.waffle i{aspect-ratio:1;border-radius:4px;background:var(--fill)}
-.waffle i.on{background:var(--warn)}
-.ok-card .waffle i.on{background:var(--em)}
 .strips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px 56px;margin-top:28px}
 .st-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .st-h b{font-size:16.5px}.st-h span{font-size:13.5px;color:var(--mut)}
@@ -324,34 +319,10 @@ td.sk{padding-block:8px}td.sk .spark{margin-left:auto}
 .st-t em span{position:absolute;bottom:24px;left:50%;transform:translateX(-30%);white-space:nowrap;font-size:13.5px;font-weight:700;background:var(--em);color:var(--on-em);padding:2px 8px;border-radius:var(--r1)}
 .st-t em.r span{transform:translateX(-70%)}
 .st-l{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);margin-top:12px}
-.scw{position:relative;overflow-x:auto;margin-top:20px;-webkit-overflow-scrolling:touch;padding:10px 0 4px}
-.scw .chart{min-width:640px}
-.swipe{display:none;font-size:13.5px;color:var(--mut);margin:14px 0 -8px}
 
 /* 산점도 움직임 */
-.sc .pt{transform:translate(var(--x),var(--y1));transition:transform .8s cubic-bezier(.3,.9,.3,1),opacity .35s}
-.sc.m-pbr .pt{transform:translate(var(--x),var(--y2))}
-.sc .dot{transform-box:fill-box;transform-origin:center;transition:transform .4s cubic-bezier(.3,1.4,.5,1),fill-opacity .2s;cursor:pointer}
-.sc .pt.on .dot,.sc .pt.hl .dot{transform:scale(1.35);fill-opacity:1;stroke:var(--ink);stroke-width:2.5}
-.sc .pt.dim{opacity:.12;pointer-events:none}
-.sc .ym{transition:opacity .5s}
-.sc .ym-pbr,.sc.m-pbr .ym-roe{opacity:0}
-.sc.m-pbr .ym-pbr{opacity:1}
-.tip{position:absolute;z-index:3;width:220px;background:var(--card);color:var(--ink);border-radius:16px;padding:14px 16px;font-size:13.5px;line-height:1.55;box-shadow:0 0 0 1px var(--line),0 10px 30px rgb(10 30 20/.16);display:grid;gap:2px}
-.tip[hidden]{display:none}
-.tip b{font-size:16px}
-.tip .w{color:var(--warn);font-weight:600}.tip .g{color:var(--em);font-weight:600}
-.tip a{margin-top:8px;font-weight:700;min-height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--fill);text-decoration:none}
 
 /* 상위 5곳: 점 안에 순위 숫자, 이름은 그래프 아래 */
-.sc .labn{fill:#fff;font-size:17px;font-weight:700;pointer-events:none}
-.sc .pt:has(.labn) .dot{fill-opacity:1}
-.top5{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;font-size:14.5px;align-items:center}
-.top5 span{color:var(--mut);font-size:13.5px;margin-right:4px}
-.top5 a{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px 0 8px;border-radius:20px;background:var(--fill);color:var(--ink);text-decoration:none;font-weight:600}
-.top5 b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--card);font-size:13px}
-html.js .rev .sc .labn{opacity:0;transition:opacity .4s .9s}
-html.js .rev.in .sc .labn{opacity:1}
 
 /* 첫 화면: 제목은 짧게, 바로 아래 순위 */
 .hero.home{padding-bottom:clamp(8px,1.4vw,18px)}
@@ -381,14 +352,11 @@ html.js .rev.in .sc .labn{opacity:1}
 .rv-xb .two{grid-template-columns:minmax(0,1fr)}
 
 /* 화면에 들어올 때 그래프가 그려지는 움직임(그래프에만) */
-html.js .rev .sc .dot{transform:scale(0)}
-html.js .rev.in .sc .dot{transform:none;transition-delay:calc(var(--i)*30ms)}
-html.js .rev.in .sc .pt.on .dot,html.js .rev.in .sc .pt.hl .dot{transform:scale(1.35);transition-delay:0s}
 html.js .rev .bar .t i,html.js .rev .meter i{transform:scaleX(0);transform-origin:left}
 html.js .rev.in .bar .t i,html.js .rev.in .meter i{transform:none;transition:transform .9s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*60ms)}
-html.js .rev .gb,html.js .rev .sp{transform:scaleY(0);transform-box:fill-box;transform-origin:bottom}
-html.js .rev .gb.neg,html.js .rev .sp.neg{transform-origin:top}
-html.js .rev.in .gb,html.js .rev.in .sp{transform:none;transition:transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*80ms)}
+html.js .rev .gb{transform:scaleY(0);transform-box:fill-box;transform-origin:bottom}
+html.js .rev .gb.neg{transform-origin:top}
+html.js .rev.in .gb{transform:none;transition:transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*80ms)}
 html.js .rev .chart .bv{opacity:0}
 html.js .rev.in .chart .bv{opacity:1;transition:opacity .4s .7s}
 html.js .rev .st-t em{left:0;opacity:0}
@@ -408,14 +376,9 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
  .ctl .grp .seg{border-radius:var(--r2)}
  .ctl .seg::-webkit-scrollbar{display:none}
  .ctl .seg button{flex:0 0 auto;padding:0 13px}
- .swipe{display:block}
  .tbl table:not(.rank){font-size:14px}
  .tbl th,.tbl td{padding-inline:4px}
  .tbl th:first-child,.tbl td:first-child{padding-left:0}.tbl th:last-child,.tbl td:last-child{padding-right:0}
- .scw .chart.sc{min-width:600px}
- .sc .ax,.sc .axt{font-size:19px}
- .sc .medt,.sc .sweet-t{font-size:18px}
- .tip{width:210px}
  .two .chart:not(.fx) .ax,.two .chart:not(.fx) .bv{font-size:16.5px}
  /* 순위표: 종목마다 한 줄 묶음, 사이는 가는 선 */
  .tbl:has(table.rank){overflow:visible}
@@ -491,7 +454,7 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
 .fd-card{background:var(--card);border-radius:var(--r3);padding:clamp(20px,2.6vw,26px);margin-top:14px}
 .fd-card h3{font-size:19px;margin-bottom:4px}
 .fd-card .sub{font-size:14.5px;color:var(--mut);margin:4px 0 10px;line-height:1.55}
-.fd-card .scw{padding:0}
+.scw{position:relative}
 .fd-ch{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .fd-h3{font-size:18px;margin:32px 0 0}
 .fd-none{color:var(--mut);font-size:15px;margin:10px 0 0}
@@ -528,15 +491,7 @@ html.js .sc2c.in .dot{transition-delay:calc(var(--i)*25ms)}
 .chart .k7,.chart .tl.k7,.legend .k7,.tl-list .k7{fill:var(--k7);background:var(--k7)}
 .legend .k4,.tl-list .k4{background:var(--em2)}
 .legend i.k0,.legend i.k1,.legend i.k2,.legend i.k3,.legend i.k4,.legend i.k5,.legend i.k6,.legend i.k7{border-radius:3.5px}
-.fd-card:has(.op2) .legend .k5{background:var(--em-t)}
 .legend i.k4{height:3px;border-radius:2px;width:16px}
-.chart .gb.neg{fill-opacity:.6}
-.chart .op2{fill:var(--em-t)}
-.chart .mline{fill:none;stroke:var(--em2);stroke-width:2.5}
-.chart .mdot{fill:var(--card);stroke:var(--em2);stroke-width:2.5}
-.chart .mlab{fill:var(--em2);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:4px}
-html.js .chart.fx:not(.in) .mline,html.js .chart.fx:not(.in) .mdot,html.js .chart.fx:not(.in) .mlab{opacity:0}
-.chart.fx.in .mline,.chart.fx.in .mdot,.chart.fx.in .mlab{transition:opacity .6s .7s}
 html.js .chart.fx:not(.in) .gb{transform:scaleY(0)}
 .chart.fx .gb{transform-box:fill-box;transform-origin:bottom}
 .chart.fx .gb.neg{transform-origin:top}
@@ -620,7 +575,6 @@ html.js .donut:not(.in) .seg{stroke-dasharray:0 999!important}.donut.in .seg{tra
 .hl li i{width:10px;height:10px;border-radius:3.5px}.hl small{color:var(--mut)}
 .two .fd-card{margin-top:14px}
 .two:has(>.fd-card){gap:0 16px}
-.scw .chart.sc2c{min-width:0}
 
 /* ===== 깊이 보기: 시장 안 위치 · 동종 비교 · 6년 추세 · 회계 신호 · 주가 통계 (insight.js) ===== */
 .ins-h{margin-bottom:18px}
@@ -691,13 +645,6 @@ html.js .peer-grid:not(.in) .pr-t em,html.js .peer-grid:not(.in) .pr-t .pd{left:
 .peer-grid.in .pr-t em,.peer-grid.in .pr-t .pd{transition:left 1s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*70ms),opacity .3s calc(var(--i,0)*70ms)}
 
 /* 6년 추세 */
-.tally{display:flex;gap:3px;margin-top:6px}
-.tally i{width:12px;height:12px;border-radius:4px;background:var(--line)}
-.tally i.p{background:var(--em)}.tally i.n{background:var(--warn)}
-.trc .sal{fill:var(--deep2)}.trc .mpos{fill:var(--em)}.trc .mneg{fill:var(--warn)}
-.trc .bv.n{fill:var(--warn)}
-.trc .mdl{stroke:var(--mut);stroke-width:1.5;stroke-dasharray:5 4}
-.trc .mdt{fill:var(--rule);font-size:11.5px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:4px}
 
 /* 회계 이상 신호 */
 .an-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;align-items:center;padding:20px;border-radius:16px;background:var(--bg2);margin-bottom:10px}
@@ -743,7 +690,6 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .ma-t i.p{transform-origin:left}.ma-t i.n{transform-origin:right}
 .mab.in .ma-t i{transition:transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0)*90ms)}
 .tl-list.days li{grid-template-columns:10px 6.4em minmax(0,1fr)}
-.trc .gb.mneg{fill-opacity:1}
 .tl-list.days i.ku{background:var(--up)}.tl-list.days i.kd{background:var(--dn)}
 
 /* ---------- 종목 리뷰 (review.html) ---------- */
@@ -795,11 +741,6 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .rv-two{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
 .rv-two div{grid-template-columns:minmax(0,1fr);gap:0}
 .rv-two dt{font-size:12.5px}
-.rv-trend{margin-top:8px;font-size:14px}
-.rv-tr{display:grid;grid-template-columns:3.2em minmax(0,1fr) minmax(0,1fr) 4.4em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
-.rv-th{font-size:13px;color:var(--mut);font-weight:500}
-.rv-tr>span:last-child{text-align:end}
-.rv-tr>span b{display:block;font-size:13.5px;font-weight:600;margin-top:2px}
 .rv-bar{display:block;height:8px;background:var(--fill);border-radius:4px;overflow:hidden}
 .rv-bar i{display:block;height:100%;background:var(--em);border-radius:4px}
 .rv-bar i.k5{background:var(--deep2)}
@@ -832,13 +773,12 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 #r-listing,#r-anom,#r-px{margin-top:4px}
 
 /* ---------- 좁은 아이폰 화면에서 글자 겹침 막기 (2026-12-26) ---------- */
-.kpis b,.fd-sum b,.cb-k b,.rv-tr b,.rv-dl dd,.rv-hold .nm{overflow-wrap:anywhere}
+.kpis b,.fd-sum b,.cb-k b,.rv-dl dd,.rv-hold .nm{overflow-wrap:anywhere}
 .rv-big{flex-wrap:wrap;gap:4px 14px}
 .rv-big b{flex:none;white-space:nowrap}
 .rv-big span{flex:1 1 180px}
 @media(max-width:420px){
  .rv-kpis b{font-size:19px}
- .rv-tr{grid-template-columns:2.8em minmax(0,1fr) minmax(0,1fr) 3.9em;gap:8px}
  .rv-hold li{grid-template-columns:minmax(0,1fr) 4.6em}
  .rv-hold .rv-bar{display:none}
  .fd-sum b{font-size:20px}
@@ -907,3 +847,25 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .how p+p{margin-top:6px;color:var(--mut);font-size:14px}
 /* 자료가 며칠째 새로 고쳐지지 않았을 때 */
 .stale{margin:0 0 14px;padding:10px 14px;border-radius:var(--r2);background:var(--pk);color:var(--warn);font-size:14px;line-height:1.55}
+
+/* 추세선: 0 위는 초록, 아래(적자)는 빨강. 최근 1년은 점선과 빈 점 */
+.tln .tll{fill:none;stroke-width:2.5;stroke-linecap:round;stroke:var(--em)}
+.tln .tll.n{stroke:var(--warn)}
+.tln .tll.ttm{stroke-dasharray:2 6}
+.tln .tld{fill:var(--em);stroke:var(--card);stroke-width:1.5}
+.tln .tld.n{fill:var(--warn)}
+.tln .tld.ttm{fill:var(--card);stroke:var(--em);stroke-width:2.5}
+.tln .tld.ttm.n{stroke:var(--warn)}
+.tln .bv{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.tln .bv.n{fill:var(--warn)}
+.tln .zero{opacity:.55}.tln .ax.z0{font-size:11px}
+.tln .axt{font-size:13px;fill:var(--ink);font-weight:700}
+.rv-tl{margin-top:10px;min-height:396px}
+.rv-tn{margin-top:4px}
+/* 사면 안 되는 이유: 해당 회사 */
+.cos{list-style:none;margin:12px 0 0;padding:0}
+.cos li+li{border-top:1px solid var(--line)}
+.cos a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:8px 0;text-decoration:none;color:var(--ink);font-size:15px}
+.cos b{font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;flex:none}
+.cos span{color:var(--mut);font-size:13.5px;text-align:end;line-height:1.45}
+@media(max-width:380px){.cos a{font-size:14.5px}.cos span{font-size:13px}}

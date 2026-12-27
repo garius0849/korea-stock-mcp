@@ -146,7 +146,7 @@
 
   var CARDS = [
     ['profile', '회사 개요', '업종·대표·설립일 (DART 기업개황)'],
-    ['trend', '재무 추세', '최근 6년 사업보고서, 단위 억 원'],
+    ['trend', '재무 추세', '최근 6년 사업보고서와 최근 1년, 단위 억 원'],
     ['capital', '전환사채·유상증자와 희석', '미전환 CB, 최근 3년 자금조달·자본 변동 공시'],
     ['holders', '대주주 지분', '최대주주·5% 대량보유·임원 지분 변동'],
     ['risk', '상장 위험과 이상 신호', '상장 유지 기준, 관리종목 지정 위험, 회계 점검, 1년 주가'],
@@ -155,7 +155,7 @@
   // 카드에서 [그래프로 보기]를 누르면 같은 자료를 그래프로 펼친다. 이미 받은 자료를 쓰므로 서버에 다시 묻지 않는다
   var I = window.KSInsight ? window.KSInsight.render : {}, D = window.KSDetail || {};
   var MORE = {
-    trend: I.trend, anomaly: I.anomaly, pstats: I.pstats,
+    anomaly: I.anomaly, pstats: I.pstats,
     capital: D.capital && function (b, d) { D.capital(b, d, facts.price); }, holders: D.holders
   };
   function more(box, kind, d) {
@@ -210,7 +210,7 @@
       var m = notDeployed(e) ? '서버 업데이트 뒤에 보여요.' : e.message;
       $('#r-listing').innerHTML = '<p class="fd-none">상장 유지 기준·관리종목 위험: ' + esc(m) + '</p>';
     });
-    load('trend', '#c-trend .rv-b', function (box, d) { renderTrend(box, d); more(box, 'trend', d); });
+    load('trend', '#c-trend .rv-b', function (box, d) { renderTrend(box, d); });
     load('holders', '#c-holders .rv-b', function (box, d) { renderHolders(box, d.holders || {}); more(box, 'holders', d); renderDisc($('#c-disc .rv-b'), d.disclosures); }, false, function (e) {
       $('#c-disc .rv-b').innerHTML = '<p class="fd-none">' + esc(e.message) + '</p>';
     });
@@ -268,6 +268,7 @@
       '<div class="kpis rv-kpis">' + kp(per, '배', 'PER', 2) + kp(pbr, '배', 'PBR', 2) + kp(por, '배', 'POR', 2) + kp({ v: roe }, '%', '영업ROE', 1) + kp({ v: num(d.debt_ratio) }, '%', '부채비율', 1) + '</div>' +
       '<p class="fd-src">' + esc(d.fiscal || '') + (d.sales != null ? ' 매출 ' + eok(d.sales) + ' · 영업이익 ' + eok(op) + ' · 순이익 ' + eok(ni) : '') + (d.traded_at ? ' · 시세 ' + esc(String(d.traded_at).slice(0, 16).replace('T', ' ')) : '') + '</p>' + howLine(d) +
       (d.flags && d.flags.length ? '<div class="tags">' + d.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') + '</div>' : '');
+    if (d.calc && /^최근 1년/.test(d.fiscal || '')) { facts.ttm = { sales: num(d.sales), op: op, fs: d.fs, label: d.fiscal }; drawTrend(); }
     showCap();
     if (window.KSMember) window.KSMember.scan(box); // 관심 종목 담기(member.js)
     $('#rv-top', box).onclick = function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); input.focus(); };
@@ -296,28 +297,40 @@
       '</dl><p class="ok">사업 내용은 사업보고서의 \'II. 사업의 내용\'에서 확인하세요. <a href="https://dart.fss.or.kr/dsab007/main.do" rel="noopener">DART 공시 검색</a></p>';
   }
 
-  // 재무 추세 (trend)
+  // 재무 추세 (trend): 매출·영업이익·영업이익률 추세선. 머리 자료(summary)가 오면 맨 끝에 최근 1년을 덧붙인다
   function renderTrend(box, d) {
     var Y = d['연도별'] || [], S = d['요약'] || {};
     if (!Y.length) { box.innerHTML = '<p class="fd-none">재무 자료가 없습니다.</p>'; return; }
-    var mx = Math.max.apply(null, Y.map(function (y) { return Math.max(Math.abs(num(y['매출액']) || 0), Math.abs(num(y['영업이익']) || 0)); })) || 1;
-    var bar = function (v, cls) { v = num(v); if (v == null) return '<span class="rv-bar"></span>'; return '<span class="rv-bar"><i class="' + cls + (v < 0 ? ' neg' : '') + '" style="width:' + Math.max(1.5, Math.abs(v) / mx * 100).toFixed(1) + '%"></i></span>'; };
     var last = Y[Y.length - 1];
     facts.trend = { n: Y.length, wins: S['영업흑자 연수'], year: last['연도'], sales: num(last['매출액']), g: num(last['매출 증가율(%)']), op: num(last['영업이익']) };
-    box.innerHTML = '<div class="rv-trend" role="table" aria-label="연도별 매출·영업이익">' +
-      '<div class="rv-tr rv-th" role="row"><span>연도</span><span>매출액</span><span>영업이익</span><span>이익률</span></div>' +
-      Y.map(function (y) {
-        var op = num(y['영업이익']);
-        return '<div class="rv-tr" role="row"><span class="num">' + y['연도'] + '</span><span>' + bar(y['매출액'], 'k5') + '<b class="num">' + fmt(y['매출액']) + '</b></span>' +
-          '<span>' + bar(op, 'k0') + '<b class="num' + (op < 0 ? ' neg' : '') + '">' + fmt(op) + '</b></span><span class="num' + (num(y['영업이익률(%)']) < 0 ? ' neg' : '') + '">' + fmt(y['영업이익률(%)'], 1) + '%</span></div>';
-      }).join('') + '</div>' +
+    var cols = [['매출액', 0], ['영업이익', 0], ['당기순이익', 0], ['영업이익률(%)', 1], ['ROE(%)', 1], ['부채비율(%)', 0]];
+    box.innerHTML = '<div class="rv-tl"></div><p class="ok rv-tn"></p>' +
       '<dl class="rv-dl rv-two">' +
       row('매출 연평균 성장률', S['매출 연평균 성장률(CAGR, %)'] != null ? sg(S['매출 연평균 성장률(CAGR, %)'], 1) + '%' : '계산 안 됨') +
       row('영업흑자 연수', esc(S['영업흑자 연수'])) + row('이익 안정성', esc(S['이익 안정성'])) +
       row('부채비율(' + last['연도'] + ')', fmt(last['부채비율(%)'], 1) + '%') + '</dl>' +
       ((d['눈여겨볼 점'] || []).length ? '<ul class="list">' + d['눈여겨볼 점'].map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
-      '<p class="ok">' + esc(d['기준'] || '') + '. 막대 길이는 6년 중 가장 큰 값 기준, 빨간 글씨는 적자.</p>';
+      '<details class="ins-more"><summary>연도별 숫자 보기 (억 원, %)</summary><div class="tbl"><table><thead><tr><th class="l">항목</th>' + Y.map(function (y) { return '<th>' + esc(y['연도']) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      cols.map(function (c) { return '<tr><td class="l">' + c[0] + '</td>' + Y.map(function (y) { var v = num(y[c[0]]); return '<td class="num' + (v < 0 ? ' neg' : '') + '">' + fmt(v, c[1]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></details>' +
+      '<p class="ok">' + esc(d['기준'] || '') + '</p>';
+    facts.trendRaw = d; drawTrend();
   }
+  function drawTrend() {
+    var d = facts.trendRaw, box = $('#c-trend .rv-tl'), t = facts.ttm;
+    if (!d || !box || !D.lines) return;
+    var Y = d['연도별'], by = {}, a = +Y[0]['연도'], b = +Y[Y.length - 1]['연도'], xs = [], y;
+    Y.forEach(function (r) { by[r['연도']] = r; });
+    for (y = a; y <= b; y++) xs.push(String(y)); // 빠진 해도 자리를 비워 둔다
+    var col = function (k) { return xs.map(function (x) { return by[x] ? num(by[x][k]) : null; }); };
+    var sales = col('매출액'), op = col('영업이익'), mg = col('영업이익률(%)');
+    // 연결·별도 기준이 같을 때만 최근 1년을 잇는다
+    var add = t && t.fs && (d['기준'] || '').indexOf('(' + t.fs + ' ') >= 0;
+    if (add) { xs = xs.concat('최근 1년'); sales.push(t.sales); op.push(t.op); mg.push(t.sales > 0 && t.op != null ? t.op / t.sales * 100 : null); }
+    D.lines(box, xs, [{ name: '매출액(억)', v: sales }, { name: '영업이익(억)', v: op }, { name: '영업이익률', v: mg, unit: '%', dec: 1 }], { dash: add, label: '재무 추세' });
+    var gap = sales.concat(op).some(function (v) { return v == null; });
+    $('#c-trend .rv-tn').textContent = (add ? '점선 끝의 빈 점은 ' + t.label + '예요. 올해 분기 누적이 아니라 가장 최근 네 분기를 더한 값입니다. ' : '') + '칸마다 눈금이 따로이고, 빨간색은 적자입니다.' + (gap ? ' 자료가 없는 해는 잇지 않았어요.' : '');
+  }
+  window.addEventListener('resize', function () { clearTimeout(drawTrend.t); drawTrend.t = setTimeout(drawTrend, 150); });
 
   // 자본 변동·희석 (capital)
   function renderCapital(box, d) {
