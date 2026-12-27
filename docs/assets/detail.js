@@ -63,6 +63,8 @@
   function renderPrice(box, d) {
     var rows = d.rows, per = $('#per');
     var P = [['1개월', 22], ['3개월', 66], ['6개월', 126], ['1년', 250], ['3년', 9999]], cur = 250;
+    P = P.filter(function (p, i) { return !i || rows.length > P[i - 1][1]; }); // 자료가 짧은 회사는 더 긴 기간 단추를 빼 둔다
+    if (cur > P[P.length - 1][1]) cur = P[P.length - 1][1];
     per.innerHTML = P.map(function (p) { return '<button type="button" data-n="' + p[1] + '" aria-pressed="' + (p[1] === cur) + '">' + p[0] + '</button>'; }).join('');
     $$('button', per).forEach(function (b) { b.onclick = function () { cur = +b.dataset.n; $$('button', per).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); draw(); }; });
     function draw() {
@@ -79,6 +81,13 @@
       el('stop', { offset: '0', class: 'gs0' }, gr); el('stop', { offset: '1', class: 'gs1' }, gr);
       el('path', { class: 'area', d: 'M' + pts.join('L') + 'L' + X(R.length - 1).toFixed(1) + ',' + (H - B - VB) + 'L' + X(0) + ',' + (H - B - VB) + 'Z', fill: 'url(#pg)' }, s);
       var line = el('path', { class: 'line', d: 'M' + pts.join('L') }, s);
+      // 거래가 없던 날(거래정지 등)은 회색 띠
+      var off = R.map(function (r) { return !r[2]; }), halt = off.filter(Boolean).length, dx = (W - L - Rr) / Math.max(1, R.length - 1);
+      if (halt) for (var i0 = 0; i0 < R.length; i0++) if (off[i0]) {
+        for (var i1 = i0; off[i1 + 1]; i1++);
+        s.insertBefore(el('rect', { class: 'halt', x: Math.max(L, X(i0) - dx / 2).toFixed(1), y: T, width: Math.max(2, (i1 - i0 + 1) * dx).toFixed(1), height: H - B - T }), s.firstChild);
+        i0 = i1;
+      }
       var vmax = Math.max.apply(null, R.map(function (r) { return r[2] || 0; })) || 1, bw = Math.max(1, (W - L - Rr) / R.length - 1);
       var vg = el('g', { class: 'vol' }, s);
       R.forEach(function (r, i) { var h = (r[2] || 0) / vmax * (VB - 8); el('rect', { x: (X(i) - bw / 2).toFixed(1), y: (H - B - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1) }, vg); });
@@ -104,7 +113,7 @@
       s.addEventListener('pointerleave', function () { cross.style.opacity = 0; tip.hidden = true; });
       box.innerHTML = '<div class="fd-sum sm"><div><b class="num cu ' + cls + '">' + (chg >= 0 ? '+' : '') + fmt(chg, 1) + '%</b><span>기간 수익률</span></div><div><b class="num cu">' + fmt(hi) + '</b><span>최고 종가</span></div><div><b class="num cu">' + fmt(lo) + '</b><span>최저 종가</span></div><div><b class="num cu">' + fmt(c[c.length - 1]) + '</b><span>마지막 종가</span></div></div>';
       var wrap = document.createElement('div'); wrap.className = 'pxw'; wrap.appendChild(s); wrap.appendChild(tip); box.appendChild(wrap);
-      var n = document.createElement('p'); n.className = 'ok'; n.textContent = '그래프 위를 손가락으로 훑으면 날짜별 값이 보여요. ' + (d.note || ''); box.appendChild(n);
+      var n = document.createElement('p'); n.className = 'ok'; n.textContent = ymd(R[0][0]) + '부터 ' + ymd(R[R.length - 1][0]) + '까지의 종가예요. ' + (rows.length < 700 && R.length === rows.length ? '시세 자료가 있는 첫날부터 그렸어요. ' : '') + (halt ? '회색 띠는 거래가 없던 ' + halt + '일(거래정지 등)이에요. ' : '') + '그래프 위를 손가락으로 훑으면 날짜별 값이 보여요. ' + (d.note || ''); box.appendChild(n);
       countUp(box);
       if (!still) { var len = line.getTotalLength ? line.getTotalLength() : 0; if (len) { line.style.strokeDasharray = len; line.style.strokeDashoffset = len; line.getBoundingClientRect(); line.style.transition = 'stroke-dashoffset 1.2s cubic-bezier(.3,.7,.3,1)'; line.style.strokeDashoffset = 0; } }
       reveal(s);
@@ -113,17 +122,17 @@
     onResize(function () { if (document.body.contains(box)) draw(); });
   }
 
-  // 실적: 매출+영업이익률, 이익·현금 묶음 막대, 비율 타일
+  // 실적: 매출·영업이익률, 이익·현금 추세선, 비율 타일
   function renderFin(box, d) {
     $('#finb').textContent = (d.basis || '') + ' · 단위 억 원';
     var P = d.periods, yrs = P.map(function (p) { return p['기간'].replace('년', ''); });
     var m = function (k) { return P.map(function (p) { return num((p['금액(억원)'] || {})[k]); }); };
     var r = function (k) { return P.map(function (p) { return num((p['지표'] || {})[k]); }); };
     var ni = m('지배주주순이익').some(function (v) { return v != null; }) ? m('지배주주순이익') : m('당기순이익');
-    box.innerHTML = '<div class="two"><div class="fd-card"><h3>매출액과 영업이익률</h3><div id="c1"></div></div><div class="fd-card"><h3>이익은 현금으로 들어왔나</h3><div class="legend"><span><i class="k0"></i>영업이익</span><span><i class="k1"></i>순이익</span><span><i class="k2"></i>영업현금흐름</span><span><i class="k3"></i>FCF</span></div><div id="c2"></div></div></div><div class="tiles" id="c3"></div><ul class="list" id="c4"></ul>';
+    box.innerHTML = '<div class="two"><div class="fd-card"><h3>매출액과 영업이익률</h3><div id="c1"></div></div><div class="fd-card"><h3>이익은 현금으로 들어왔나</h3><p class="ok">네 칸의 눈금이 같아서 높이를 그대로 견줄 수 있어요.</p><div id="c2"></div></div></div><div class="tiles" id="c3"></div><ul class="list" id="c4"></ul>';
     function draw() {
-      bars1($('#c1'), yrs, m('매출액'), r('영업이익률(%)'));
-      groups($('#c2'), yrs, [m('영업이익'), ni, m('영업현금흐름'), m('FCF')]);
+      lines($('#c1'), yrs, [{ name: '매출액', v: m('매출액') }, { name: '영업이익률', v: r('영업이익률(%)'), unit: '%', dec: 1 }]);
+      lines($('#c2'), yrs, [{ name: '영업이익', v: m('영업이익') }, { name: '순이익', v: ni }, { name: '영업현금흐름', v: m('영업현금흐름') }, { name: 'FCF(잉여현금흐름)', v: m('FCF') }], { shared: true, h: 92 });
     }
     draw(); onResize(function () { if (document.body.contains(box)) draw(); });
     var T = [['매출총이익률(%)', '매출총이익률', '%', 1], ['영업이익률(%)', '영업이익률', '%', 1], ['ROE(%)', 'ROE', '%', 1], ['부채비율(%)', '부채비율', '%', 0], ['이자보상배율(배)', '이자보상배율', '배', 1]];
@@ -141,43 +150,39 @@
     var lp = pts[pts.length - 1].split(',');
     return '<svg class="tsp" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts.join(' ') + '"/><circle cx="' + lp[0] + '" cy="' + lp[1] + '" r="3"/></svg>';
   }
-  function bars1(box, yrs, sales, margin) {
-    var W = width(box), H = 260, L = 8, Rr = 8, T = 30, B = 26, n = yrs.length;
-    var mx = Math.max.apply(null, sales.map(function (v) { return v || 0; })) || 1;
-    var s = svg(W, H, '매출액과 영업이익률'), gw = (W - L - Rr) / n, bw = Math.min(46, gw * 0.55);
-    var Y = function (v) { return H - B - v / mx * (H - T - B); };
-    el('line', { class: 'zero', x1: L, x2: W - Rr, y1: H - B, y2: H - B }, s);
-    sales.forEach(function (v, i) {
-      var cx = L + gw * i + gw / 2;
-      if (v != null) { el('rect', { class: 'gb op2', style: '--i:' + i, x: cx - bw / 2, y: Y(Math.max(v, 0)), width: bw, height: Math.max(2, H - B - Y(Math.max(v, 0))), rx: 4 }, s); text(s, cx, Y(Math.max(v, 0)) - 6, eok(v).replace('억', ''), 'bv', 'middle'); }
-      text(s, cx, H - 8, yrs[i], 'ax', 'middle');
-    });
-    var mm = margin.filter(function (v) { return v != null; });
-    if (mm.length) {
-      var lo = Math.min(0, Math.min.apply(null, mm)), hi = Math.max.apply(null, mm), mY = function (v) { return T + 6 + (hi - v) / ((hi - lo) || 1) * (H - T - B - 40); };
-      var pts = []; margin.forEach(function (v, i) { if (v != null) pts.push([L + gw * i + gw / 2, mY(v), v]); });
-      el('polyline', { class: 'mline', points: pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') }, s);
-      pts.forEach(function (p) { el('circle', { class: 'mdot', cx: p[0], cy: p[1], r: 4 }, s); text(s, p[0], p[1] - 9, fmt(p[2], 1) + '%', 'mlab', 'middle'); });
-    }
-    box.innerHTML = '<div class="legend"><span><i class="k5"></i>매출액(억)</span><span><i class="k4"></i>영업이익률</span></div>'; box.appendChild(s); reveal(s);
-  }
-  function groups(box, yrs, series) {
-    var W = width(box), H = 280, L = 8, Rr = 8, T = 22, B = 28, n = yrs.length, k = series.length;
-    var all = [].concat.apply([], series).filter(function (v) { return v != null; });
-    var top = Math.max(0, Math.max.apply(null, all)), bot = Math.min(0, Math.min.apply(null, all)), rng = (top - bot) || 1;
-    var Y = function (v) { return T + (top - v) / rng * (H - T - B); };
-    var s = svg(W, H, '이익과 현금흐름'), gw = (W - L - Rr) / n, bw = Math.min(18, (gw * 0.8) / k);
-    el('line', { class: 'zero', x1: L, x2: W - Rr, y1: Y(0), y2: Y(0) }, s);
-    for (var i = 0; i < n; i++) {
-      var cx = L + gw * i + gw / 2;
-      series.forEach(function (ser, j) {
-        var v = ser[i]; if (v == null) return;
-        var x = cx - (k * bw) / 2 + j * bw, ya = Math.min(Y(0), Y(v)), h = Math.max(1.5, Math.abs(Y(v) - Y(0)));
-        var rc = el('rect', { class: 'gb k' + j + (v < 0 ? ' neg' : ''), style: '--i:' + (i * k + j), x: x + 1, y: ya, width: bw - 2, height: h, rx: 2 }, s);
-        var tt = el('title', {}, rc); tt.textContent = yrs[i] + ' ' + ['영업이익', '순이익', '영업현금흐름', 'FCF'][j] + ' ' + fmt(v) + '억';
+  // 추세선: 항목마다 칸을 나눠 제 눈금으로 그린다(shared면 칸끼리 같은 눈금). 0 기준선, 점마다 값, 적자는 빨강.
+  // 값이 없는 해는 잇지 않고 '없음'으로 적는다. dash: 마지막 칸이 '최근 1년'이면 점선과 빈 점으로 구분
+  var clipN = 0;
+  function lines(box, xs, series, opt) {
+    opt = opt || {};
+    var W = width(box), n = xs.length, PH = opt.h || 112, TT = 24, PT = 20, PB = 24, B = 24, L = 4, R = 4;
+    var H = series.length * (TT + PH) + B, gw = (W - L - R) / n, X = function (i) { return L + gw * i + gw / 2; };
+    var s = svg(W, H, (opt.label || '연도별 추세') + ': ' + series.map(function (q) { return q.name + ' ' + xs.map(function (x, i) { return x + ' ' + (q.v[i] == null ? '없음' : fmt(q.v[i], q.dec) + (q.unit || '억')); }).join(', '); }).join(' / '));
+    s.classList.add('tln');
+    var all = [].concat.apply([], series.map(function (q) { return q.v; })).filter(function (v) { return v != null; });
+    xs.forEach(function (x, i) { el('line', { class: 'gl', x1: X(i), x2: X(i), y1: TT, y2: H - B }, s); text(s, X(i), H - 6, x, 'ax', 'middle'); });
+    series.forEach(function (q, k) {
+      var y0 = k * (TT + PH), ok = q.v.filter(function (v) { return v != null; });
+      // 10조 원이 넘는 회사는 칸 전체를 조 단위로 적는다(숫자가 옆 해와 겹치지 않게)
+      var jo = q.unit !== '%' && (opt.shared ? all : ok).some(function (v) { return Math.abs(v) >= 1e5; });
+      text(s, L, y0 + 15, q.name + (q.unit === '%' ? '(%)' : jo ? '(조)' : '(억)'), 'axt');
+      if (!ok.length) { text(s, W / 2, y0 + TT + PH / 2, '자료 없음', 'ax', 'middle'); return; }
+      var ref = opt.shared ? all : ok, hi = Math.max(0, Math.max.apply(null, ref)), lo = Math.min(0, Math.min.apply(null, ref)); if (hi === lo) hi = lo + 1;
+      var Y = function (v) { return y0 + TT + PT + (hi - v) / (hi - lo) * (PH - PT - PB); }, z = Y(0);
+      el('line', { class: 'zero', x1: L, x2: W - R, y1: z, y2: z }, s); text(s, W - R, z - 3, '0', 'ax z0', 'end');
+      // 0 위는 초록, 아래는 빨강
+      var id = 'tl' + (++clipN), defs = el('defs', {}, s);
+      [['p', y0, z - y0], ['n', z, y0 + TT + PH - z]].forEach(function (c) { el('rect', { x: 0, y: c[1], width: W, height: Math.max(0, c[2]) }, el('clipPath', { id: id + c[0] }, defs)); });
+      for (var i = 1; i < n; i++) if (q.v[i] != null && q.v[i - 1] != null) ['p', 'n'].forEach(function (c) {
+        el('path', { class: 'tll ' + c + (opt.dash && i === n - 1 ? ' ttm' : ''), d: 'M' + X(i - 1).toFixed(1) + ',' + Y(q.v[i - 1]).toFixed(1) + 'L' + X(i).toFixed(1) + ',' + Y(q.v[i]).toFixed(1), 'clip-path': 'url(#' + id + c + ')' }, s);
       });
-      text(s, cx, H - 8, yrs[i], 'ax', 'middle');
-    }
+      q.v.forEach(function (v, i) {
+        if (v == null) { text(s, X(i), z - 6, '없음', 'ax', 'middle'); return; }
+        var a = q.v[i - 1], b = q.v[i + 1], dip = (a != null || b != null) && (a == null || v < a) && (b == null || v < b);
+        el('circle', { class: 'tld' + (v < 0 ? ' n' : '') + (opt.dash && i === n - 1 ? ' ttm' : ''), cx: X(i).toFixed(1), cy: Y(v).toFixed(1), r: 4 }, s);
+        text(s, X(i), Y(v) + (dip ? 17 : -9), jo ? fmt(v / 1e4, 1) : fmt(v, q.dec), 'bv' + (v < 0 ? ' n' : ''), 'middle');
+      });
+    });
     box.innerHTML = ''; box.appendChild(s); reveal(s);
   }
 
@@ -265,6 +270,6 @@
   }
 
   window.KSDetail = {
-    price: renderPrice, fin: renderFin, capital: renderCapital, holders: renderHolders
+    price: renderPrice, fin: renderFin, capital: renderCapital, holders: renderHolders, lines: lines
   };
 })();
