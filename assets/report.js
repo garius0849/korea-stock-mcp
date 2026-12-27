@@ -81,7 +81,7 @@
   // ---------- 그래프 ----------
   function ticks(lo, hi, n) {
     if (hi === lo) { hi += 1; lo -= 1; }
-    var s = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / s, t = []; s *= e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1;
+    var s = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / s, t = []; s = Math.max(1, s * (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1)); // 주가 눈금은 1원보다 잘게 나누지 않는다
     for (var v = Math.floor(lo / s) * s; v <= Math.ceil(hi / s) * s + s / 2; v += s) t.push(Math.round(v / s) * s);
     return t;
   }
@@ -302,15 +302,16 @@
       var won = function (v) { return v == null ? '–' : v > 0 && v < 0.5 ? '1원 미만' : fmt(Math.round(v)) + '원'; }, as = W.assume;
       var left = function (o) { var m = Math.round(o.years * 12); return o.state === 'over' ? '끝남' : (m < 1 ? '1개월 미만' : (m >= 12 ? Math.floor(m / 12) + '년 ' : '') + (m % 12 ? m % 12 + '개월' : '')).trim() + (o.state === 'before' ? ' (시작 전)' : ''); };
       var ok = function (o) { return !o.why; }, why = function (o) { return o.why; }, B = W.cb.filter(ok), S = W.bw.filter(ok);
-      if (B.length) f.table([['전환사채', 48], ['액면 1만 원당 이론가', 92, 'r'], ['채권 가치', 66, 'r'], ['주식으로 바꿀 권리', 84, 'r'], ['지금 주식으로 바꾸면', 90, 'r'], ['남은 전환 기간', 112]], B.map(function (o) {
-        return [o.no + '회차', { t: won(o.value), b: 1 }, won(o.bond), won(Math.max(0, o.opt)), o.state === 'over' ? '–' : won(o.parity), left(o)];
+      if (B.length) f.table([['전환사채', 46], ['전환가', 56, 'r'], ['전환가당 이론가', 74, 'r'], ['채권 가치', 60, 'r'], ['주식으로 바꿀 권리', 82, 'r'], ['지금 주식으로 바꾸면', 86, 'r'], ['남은 전환 기간', 88]], B.map(function (o) {
+        return [o.no + '회차', won(o.strike), { t: won(o.value), b: 1 }, won(o.bond), won(Math.max(0, o.opt)), o.state === 'over' ? '–' : won(o.parity), left(o)];
       }));
+      if (B.length) f.note('전환사채 금액은 모두 전환가만큼, 곧 주식 1주로 바뀌는 몫의 값이라 주가와 바로 견줄 수 있습니다.');
       if (S.length) f.table([['신주인수권', 48], ['1주를 살 권리의 이론가', 100, 'r'], ['지금 행사하면 남는 돈', 96, 'r'], ['남은 기간의 가치', 80, 'r'], ['행사가', 62, 'r'], ['남은 행사 기간', 106]], S.map(function (o) {
         return [o.no + '회차', { t: won(o.value), b: 1 }, won(o.now), won(Math.max(0, o.time)), won(o.strike), left(o)];
       }));
       W.cb.concat(W.bw).filter(why).forEach(function (o) { f.para(o.no + '회차 ' + (o.kind === 'cb' ? '전환사채' : '신주인수권') + ': ' + stiff(o.why), { c: MUT }); });
       if (W.cbError || W.bwError) f.note(tidy(W.cbError || W.bwError));
-      if (B.length || S.length) f.note('넣은 값: 주가 ' + won(as.price) + (KV.when(s.traded_at, s.open) ? '(' + KV.when(s.traded_at, s.open, '-') + ')' : '') + ', 최근 1년 변동성 ' + fmt(as.vol, 1) + '%, 무위험 금리 ' + fmt(as.rf, 2) + '%(국고채 3년, ' + KV.RATE.rfDay + ')' + (B.length ? ', 채권 할인율 ' + fmt(as.credit, 2) + '%(회사채 BBB- 3년, ' + KV.RATE.creditDay + ')' : '') + '. 값을 바꾸면 결과도 달라집니다.' + (hal ? ' 최근 1년에 거래가 없던 날이 ' + hal + '일 있어 실제와 더 다를 수 있습니다.' : ''));
+      if (B.length || S.length) f.note('넣은 값: 주가 ' + won(as.price) + (KV.when(s.traded_at, s.open) ? '(' + KV.when(s.traded_at, s.open, '-') + ')' : '') + ', 최근 1년 변동성 ' + fmt(as.vol, 1) + '%, 무위험 금리 ' + fmt(as.rf, 3) + '%(국고채 3년, ' + KV.RATE.day + ')' + (B.length ? ', 채권 할인율 ' + fmt(as.credit, 3) + '%(회사채 BBB- 3년, ' + KV.RATE.day + ')' : '') + '. 금리 출처: ' + KV.RATE_SRC + '.' + (KV.rateNote() ? ' ' + stiff(KV.rateNote()) : '') + ' 값을 바꾸면 결과도 달라집니다.' + (hal ? ' 최근 1년에 거래가 없던 날이 ' + hal + '일 있어 실제와 더 다를 수 있습니다.' : ''));
       f.note('모형으로 계산한 참고용 값입니다. 적정 가격이 아니며 사고팔라는 뜻도 아닙니다. ' + (W.bwOld ? '신주인수권은 서버 업데이트 뒤에 나옵니다.' : W.bw.length ? stiff(KV.SCOPE) : ''));
       if (B.length || S.length) f.sub('이 값에 들어 있지 않은 것', KV.LIMITS.length * 14);
       if (B.length || S.length) KV.LIMITS.forEach(function (x) { f.para(x[0] + ': ' + stiff(x[1]), { z: 8.5, x: 10, dot: EM, gap: 0 }); });

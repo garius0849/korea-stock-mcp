@@ -37,6 +37,7 @@
     if (hi === lo) { hi = lo + 1; }
     var span = hi - lo, step = Math.pow(10, Math.floor(Math.log10(span / n))), err = span / n / step;
     step *= err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+    step = Math.max(1, step); // 주가는 1원 단위라 눈금도 1원보다 잘게 나누지 않는다
     var a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
     for (var v = a; v <= b + step / 2; v += step) t.push(Math.round(v / step) * step);
     return t;

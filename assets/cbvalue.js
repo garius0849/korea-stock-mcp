@@ -4,9 +4,19 @@
 //     at 그 주가의 시각, open 장이 열려 있는지(모르면 비움), fail 지금 주가를 못 받았는지(셋 다 화면 안내용) }
 (function (root) {
   'use strict';
-  // 처음 보여 주는 금리. 화면에 날짜와 함께 적고 이용자가 바꿀 수 있다. 새로 고칠 때는 이 네 값만 바꾼다
-  var RATE = { rf: 3.46, rfDay: '2026.12.24', credit: 10.05, creditDay: '2026.12.18' }; // 국고채 3년, 회사채 BBB- 3년(금융투자협회 최종호가)
   var DAY = 864e5;
+  // 처음 보여 주는 금리: 국고채 3년(rf), 회사채 BBB- 3년(credit). 화면에 날짜와 함께 적고 이용자가 바꿀 수 있다.
+  // 평일마다 update_rates.py가 받은 값을 build.py가 화면에 KSRATE로 넣어 준다. 그 값이 없거나 이상할 때만 아래 값을 쓴다
+  var RATE = rate(root.KSRATE) || { rf: 3.456, credit: 9.972, day: '2026.12.24' };
+  var RATE_SRC = '한국은행 경제통계시스템(ECOS) 시장금리(일별)';
+  function rate(r) {
+    var ok = r && typeof r.rf === 'number' && typeof r.credit === 'number' && r.rf > 0 && r.rf < r.credit && r.credit < 40 && /^\d{4}-\d\d-\d\d$/.test(r.day);
+    return ok ? { rf: r.rf, credit: r.credit, day: r.day.replace(/-/g, '.') } : null;
+  }
+  // 금리가 오래됐으면 알린다. 긴 연휴에도 헛알림이 뜨지 않게 열흘을 넘을 때만
+  function rateNote(today) {
+    return (day(today) || day(todayKST())) - day(RATE.day) > 10 * DAY ? '새 금리를 받지 못해 ' + RATE.day + ' 금리를 쓰고 있어요. 지금 금리와 다를 수 있어요.' : '';
+  }
 
   // ---------- 계산 ----------
   // 표준정규분포 누적확률 (Hart 근사, 오차 1e-14 안팎)
@@ -62,7 +72,7 @@
     return '';
   }
 
-  // CB 한 회차. 금액은 액면 1만 원 기준, all은 잔액 전체(원)
+  // CB 한 회차. 금액은 모두 전환가만큼의 CB(주식 1주로 바꿀 수 있는 몫) 기준이라 주가와 바로 견줄 수 있다. all은 잔액 전체(원)
   function cbOne(r, a) {
     var now = day(a.today) || day(todayKST()), k = n(r['현재 전환가(원)']), left = n(r['미전환 잔액(원)']), w = span(r['전환청구기간']), end = day(r['만기']), i = rates(r['표면/만기 이자율(%)']);
     var o = { kind: 'cb', no: r['회차'], strike: k, left: left, own: n(r['회사 보유분(원)']) || 0, from: w.from, to: w.to, end: end, basis: r['전환가 기준'] || '', start: day(r['납입일']) };
@@ -72,19 +82,19 @@
     else if (i.coupon == null || i.ytm == null) o.why = '공시에서 이자율을 찾지 못해 계산할 수 없어요.';
     else if ((o.red = redemption(i.coupon, i.ytm, o.start, end)) == null) o.why = '발행일(납입일)을 몰라 만기에 받을 돈을 계산할 수 없어요.';
     if (o.why || (o.why = badAssume(a))) return o;
-    var t = Math.max(0, (w.to - now) / DAY / 365), q = 1e4 / k;
+    var t = Math.max(0, (w.to - now) / DAY / 365);
     o.years = t; o.state = now > w.to ? 'over' : now < w.from ? 'before' : 'now';
     o.unpaid = o.start != null && o.start > now;
     o.x = k * o.red;                                              // 주식으로 바꾸려면 포기해야 하는 만기상환금(1주당)
     o.opt1 = call(a.price, o.x, t, a.vol / 100, Math.log(1 + a.rf / 100)); // 권리 1주 몫
-    o.bond = 1e4 * bond(i.coupon, o.red, now, end, a.credit);
-    o.redeem = 1e4 * o.red;
-    o.parity = q * a.price;                                       // 지금 주식으로 바꾼 값
-    o.value = o.bond + q * o.opt1;
+    o.bond = k * bond(i.coupon, o.red, now, end, a.credit);
+    o.redeem = o.x;
+    o.parity = a.price;                                           // 지금 주식으로 바꾼 값(1주)
+    o.value = o.bond + o.opt1;
     o.floor = o.state === 'now' && o.parity > o.value;            // 지금 바꿀 수 있으면 그 값보다 쌀 수 없다
     if (o.floor) o.value = o.parity;
     o.opt = o.value - o.bond;
-    o.all = left == null ? null : left * o.value / 1e4;
+    o.all = left == null ? null : left / k * o.value;
     return o;
   }
   // BW에서 떼어 낸 신주인수권. 금액은 1주를 살 권리 기준
@@ -143,10 +153,11 @@
     var h = '<li><div class="rv-cbh"><b>' + esc(o.no) + '회차 ' + (isCb ? '전환사채' : '신주인수권') + '</b>' + (st ? '<span class="vb">' + st + '</span>' : '') + '</div>';
     if (o.why) return h + '<p class="kv-why">' + esc(o.why) + '</p>' + (o.basis ? '<p class="ok">' + src(o.basis) + '</p>' : '') + '</li>';
     if (isCb) {
-      h += '<div class="rv-big"><b class="num">' + won(o.value) + '</b><span>액면 1만 원당 참고용 이론가' + (o.all != null ? '<br><small class="num">남은 ' + eok(o.left) + ' 전체로는 약 ' + eok(o.all) + '</small>' : '') + '</span></div>' +
+      h += '<div class="rv-big"><b class="num">' + won(o.value) + '</b><span>전환가 ' + won(o.strike) + '당 참고용 이론가' + (o.all != null ? '<br><small class="num">남은 ' + eok(o.left) + ' 전체로는 약 ' + eok(o.all) + '</small>' : '') + '</span></div>' +
         bar(o.bond, Math.max(0, o.opt), '채권', '주식으로 바꿀 권리') +
         '<dl>' + cell('전환가', won(o.strike)) + cell('지금 주식으로 바꾸면', o.state === 'over' ? '바꿀 수 없음' : won(o.parity)) + cell('만기에 받는 돈', won(o.redeem)) +
         cell('남은 전환 기간', o.state === 'over' ? '없음' : long(o.years)) + '</dl>';
+      h += '<p class="ok">' + (o.state === 'over' ? '금액은 모두 이 CB를 ' + won(o.strike) + '어치 가졌을 때의 값이에요.' : '이 CB는 ' + won(o.strike) + '어치가 주식 1주로 바뀌어요. 금액은 모두 그 1주 몫이라 주가와 바로 견줄 수 있어요.') + '</p>';
       if (o.floor) h += '<p class="ok">지금 주식으로 바꾼 값이 모형 값보다 높아서, 바꾼 값을 그대로 적었어요.</p>';
       if (o.state === 'over') h += '<p class="ok">전환할 수 있는 기간이 ' + dot(o.to) + '에 끝나 채권 가치만 남았어요. 만기는 ' + dot(o.end) + '이에요.</p>';
       if (o.own > 0) h += '<p class="ok">남은 금액에는 회사가 사들여 갖고 있는 ' + eok(o.own) + '이 들어 있어요.</p>';
@@ -179,7 +190,7 @@
     if (a.fail) return '지금 주가를 받지 못해 ' + p + '으로 계산했어요. 잠시 뒤 다시 받아 볼게요.';
     return p + '으로 계산했어요.' + (a.open === true ? ' 장이 열려 있는 동안 30초마다 현재 주가로 바뀌어요.' : a.open === false ? ' 장이 열리면 현재 주가를 따라 바뀌어요.' : '');
   }
-  var F = [['price', '주가', '원', 0], ['vol', '변동성', '%', 1], ['rf', '무위험 금리', '%', 2], ['credit', '채권 할인율', '%', 2]];
+  var F = [['price', '주가', '원', 0], ['vol', '변동성', '%', 1], ['rf', '무위험 금리', '%', 3], ['credit', '채권 할인율', '%', 3]];
 
   // box에 그린다. a.price·a.vol이 늦게 오면 같은 box로 다시 부르면 되고, 이용자가 고친 칸은 건드리지 않는다
   function render(box, cap, a) {
@@ -197,6 +208,7 @@
         '<details class="ins-more kv-m"><summary>어떻게 계산했나요</summary><ul class="kv-lim">' +
         '<li><b>신주인수권</b> 주가, 행사가, 남은 기간, 변동성, 무위험 금리를 블랙숄즈 식에 넣었어요. 배당은 없다고 봤어요.</li>' +
         '<li><b>전환사채</b> 남은 이자와 만기에 받는 돈을 채권 할인율로 지금 값으로 바꾸고, 주식으로 바꿀 권리의 블랙숄즈 값을 더했어요.</li>' +
+        '<li><b>금액의 기준</b> 전환사채는 전환가만큼, 그러니까 주식 1주로 바뀌는 몫의 값이에요. 신주인수권은 1주를 살 권리의 값이에요. 전환가가 바뀌면 이 기준도 바뀌어요.</li>' +
         '<li><b>전환의 행사가</b> 주식으로 바꾸면 만기에 받을 돈을 포기하니, 전환가에 만기상환율을 곱한 값을 썼어요. 만기상환율은 만기이자를 3개월 복리로 쌓아 계산했어요.</li>' +
         '<li><b>범위</b> ' + SCOPE + '</li></ul></details>' +
         '<p class="ok">모형으로 계산한 참고용 값이에요. 적정 가격이나 사고팔라는 뜻이 아니에요.</p>';
@@ -219,11 +231,11 @@
       if (st.sig !== sig || st.drawn !== st.cap) { box.querySelector('.kv-out').innerHTML = list(calc(st.cap, x)); st.sig = sig; st.drawn = st.cap; } // 값이 그대로면 다시 그리지 않는다
       box.querySelector('.kv-at').textContent = st.own.price ? atLine(st.a, true) : atLine(st.used, false);
       box.querySelector('.kv-re').hidden = !Object.keys(st.own).length;
-      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 주가 말고 나머지 칸에는 최근 1년 주가 변동성, 국고채 3년 금리(' + RATE.rfDay + '), 회사채 BBB- 3년 금리(' + RATE.creditDay + ')를 넣어 두었어요. 변동성이 클수록 권리 값이 커져요.' + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
+      box.querySelector('.kv-src').textContent = '네 칸을 바꾸면 바로 다시 계산돼요. 주가 말고 나머지 칸에는 최근 1년 주가 변동성, 국고채 3년 금리와 회사채 BBB- 3년 금리(' + RATE.day + ')를 넣어 두었어요. 변동성이 클수록 권리 값이 커져요. 금리 출처: ' + RATE_SRC + '.' + (rateNote() ? ' ' + rateNote() : '') + (st.halt ? ' 최근 1년에 거래가 없던 날이 ' + st.halt + '일 있어, 주가와 변동성이 실제와 다를 수 있어요.' : '');
     }
     fill(); draw();
   }
 
-  var api = { RATE: RATE, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, when: when, atLine: atLine, calc: calc, render: render };
+  var api = { RATE: RATE, RATE_SRC: RATE_SRC, rate: rate, rateNote: rateNote, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, when: when, atLine: atLine, calc: calc, render: render };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KSValue = api;
 })(typeof window !== 'undefined' ? window : this);
