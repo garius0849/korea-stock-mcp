@@ -122,7 +122,7 @@
     var ni = m('지배주주순이익').some(function (v) { return v != null; }) ? m('지배주주순이익') : m('당기순이익');
     box.innerHTML = '<div class="two"><div class="fd-card"><h3>매출액과 영업이익률</h3><div id="c1"></div></div><div class="fd-card"><h3>이익은 현금으로 들어왔나</h3><p class="ok">네 칸의 눈금이 같아서 높이를 그대로 견줄 수 있어요. 단위 억 원.</p><div id="c2"></div></div></div><div class="tiles" id="c3"></div><ul class="list" id="c4"></ul>';
     function draw() {
-      lines($('#c1'), yrs, [{ name: '매출액(억)', v: m('매출액') }, { name: '영업이익률', v: r('영업이익률(%)'), unit: '%', dec: 1 }]);
+      lines($('#c1'), yrs, [{ name: '매출액', v: m('매출액') }, { name: '영업이익률', v: r('영업이익률(%)'), unit: '%', dec: 1 }]);
       lines($('#c2'), yrs, [{ name: '영업이익', v: m('영업이익') }, { name: '순이익', v: ni }, { name: '영업현금흐름', v: m('영업현금흐름') }, { name: 'FCF(잉여현금흐름)', v: m('FCF') }], { shared: true, h: 92 });
     }
     draw(); onResize(function () { if (document.body.contains(box)) draw(); });
@@ -144,10 +144,9 @@
   // 추세선: 항목마다 칸을 나눠 제 눈금으로 그린다(shared면 칸끼리 같은 눈금). 0 기준선, 점마다 값, 적자는 빨강.
   // 값이 없는 해는 잇지 않고 '없음'으로 적는다. dash: 마지막 칸이 '최근 1년'이면 점선과 빈 점으로 구분
   var clipN = 0;
-  function short(v, dec) { return dec ? fmt(v, dec) : Math.abs(v) >= 10000 ? fmt(v / 10000, 1) + '조' : fmt(v); }
   function lines(box, xs, series, opt) {
     opt = opt || {};
-    var W = width(box), n = xs.length, PH = opt.h || 108, TT = 24, PT = 20, PB = 20, B = 24, L = 4, R = 4;
+    var W = width(box), n = xs.length, PH = opt.h || 112, TT = 24, PT = 20, PB = 24, B = 24, L = 4, R = 4;
     var H = series.length * (TT + PH) + B, gw = (W - L - R) / n, X = function (i) { return L + gw * i + gw / 2; };
     var s = svg(W, H, (opt.label || '연도별 추세') + ': ' + series.map(function (q) { return q.name + ' ' + xs.map(function (x, i) { return x + ' ' + (q.v[i] == null ? '없음' : fmt(q.v[i], q.dec) + (q.unit || '억')); }).join(', '); }).join(' / '));
     s.classList.add('tln');
@@ -155,7 +154,9 @@
     xs.forEach(function (x, i) { el('line', { class: 'gl', x1: X(i), x2: X(i), y1: TT, y2: H - B }, s); text(s, X(i), H - 6, x, 'ax', 'middle'); });
     series.forEach(function (q, k) {
       var y0 = k * (TT + PH), ok = q.v.filter(function (v) { return v != null; });
-      text(s, L, y0 + 15, q.name + (q.unit === '%' ? '(%)' : ''), 'axt');
+      // 10조 원이 넘는 회사는 칸 전체를 조 단위로 적는다(숫자가 옆 해와 겹치지 않게)
+      var jo = q.unit !== '%' && (opt.shared ? all : ok).some(function (v) { return Math.abs(v) >= 1e5; });
+      text(s, L, y0 + 15, q.name + (q.unit === '%' ? '(%)' : jo ? '(조)' : '(억)'), 'axt');
       if (!ok.length) { text(s, W / 2, y0 + TT + PH / 2, '자료 없음', 'ax', 'middle'); return; }
       var ref = opt.shared ? all : ok, hi = Math.max(0, Math.max.apply(null, ref)), lo = Math.min(0, Math.min.apply(null, ref)); if (hi === lo) hi = lo + 1;
       var Y = function (v) { return y0 + TT + PT + (hi - v) / (hi - lo) * (PH - PT - PB); }, z = Y(0);
@@ -170,7 +171,7 @@
         if (v == null) { text(s, X(i), z - 6, '없음', 'ax', 'middle'); return; }
         var a = q.v[i - 1], b = q.v[i + 1], dip = (a != null || b != null) && (a == null || v < a) && (b == null || v < b);
         el('circle', { class: 'tld' + (v < 0 ? ' n' : '') + (opt.dash && i === n - 1 ? ' ttm' : ''), cx: X(i).toFixed(1), cy: Y(v).toFixed(1), r: 4 }, s);
-        text(s, X(i), Y(v) + (dip ? 17 : -9), short(v, q.dec), 'bv' + (v < 0 ? ' n' : ''), 'middle');
+        text(s, X(i), Y(v) + (dip ? 17 : -9), jo ? fmt(v / 1e4, 1) : fmt(v, q.dec), 'bv' + (v < 0 ? ' n' : ''), 'middle');
       });
     });
     box.innerHTML = ''; box.appendChild(s); reveal(s);

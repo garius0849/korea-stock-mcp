@@ -326,7 +326,7 @@
     // 연결·별도 기준이 같을 때만 최근 1년을 잇는다
     var add = t && t.fs && (d['기준'] || '').indexOf('(' + t.fs + ' ') >= 0;
     if (add) { xs = xs.concat('최근 1년'); sales.push(t.sales); op.push(t.op); mg.push(t.sales > 0 && t.op != null ? t.op / t.sales * 100 : null); }
-    D.lines(box, xs, [{ name: '매출액(억)', v: sales }, { name: '영업이익(억)', v: op }, { name: '영업이익률', v: mg, unit: '%', dec: 1 }], { dash: add, label: '재무 추세' });
+    D.lines(box, xs, [{ name: '매출액', v: sales }, { name: '영업이익', v: op }, { name: '영업이익률', v: mg, unit: '%', dec: 1 }], { dash: add, label: '재무 추세' });
     var gap = sales.concat(op).some(function (v) { return v == null; });
     $('#c-trend .rv-tn').textContent = (add ? '점선 끝의 빈 점은 ' + t.label + '예요. 올해 분기 누적이 아니라 가장 최근 네 분기를 더한 값입니다. ' : '') + '칸마다 눈금이 따로이고, 빨간색은 적자입니다.' + (gap ? ' 자료가 없는 해는 잇지 않았어요.' : '');
   }
