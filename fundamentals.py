@@ -8,7 +8,9 @@
 자본과 부채는 가장 최근 보고서의 잔액이다. 올해 분기·반기 보고서가 없으면 지난 사업보고서를 그대로 쓴다.
 
 쓰는 법
-  python fundamentals.py collect    DART에서 읽어 data/fin_ttm.json에 저장 (DART_API_KEY 필요, 1분 안팎)
+  python fundamentals.py collect          지난번 뒤로 보고서를 낸 회사만 다시 읽어 data/fin_ttm.json에 저장 (DART_API_KEY 필요)
+  python fundamentals.py collect --all    모든 회사를 다시 읽음
+  python fundamentals.py collect 005930   그 종목만 다시 읽음
 금액 단위는 백만 원.
 """
 import json
@@ -268,13 +270,14 @@ def gather(ids, today, fetch):
             by.setdefault(c, {})[(yy, q)] = v
         return [c for c in want if c not in got]
 
-    left = ids
-    for yy in (y, y - 1, y - 2):  # 그해 번호의 사업보고서가 이미 있는 곳은 3월·6월 결산 회사다
-        left = take(left, yy, 4)
+    left = take(ids, y - 1, 4)
+    odd = [c for c in ids if c in by and (end_of(by[c][(y - 1, 4)]) or "")[5:7] != "12"]
+    take(left + odd, y, 4)  # 3월·6월 결산 회사는 올해 번호의 사업보고서가 이미 있을 수 있다
+    take([c for c in left if c not in by], y - 2, 4)
     groups = {}
     for c, reps in by.items():
-        (yy, _), rep = next(iter(reps.items()))
-        groups.setdefault((yy, (end_of(rep) or "")[5:7] == "12"), []).append(c)
+        yy = max(k[0] for k in reps)
+        groups.setdefault((yy, (end_of(reps[(yy, 4)]) or "")[5:7] == "12"), []).append(c)
     first = {3: 10, 2: 7, 1: 4}  # 그 해 분기 보고서가 나올 수 있는 달
     for (base, dec), want in sorted(groups.items()):
         if dec:
@@ -290,35 +293,61 @@ def gather(ids, today, fetch):
     return by
 
 
-def collect():
+def fetch(ids, y, q):
+    t, out = time.time(), {}
+    chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
+    call = lambda ch: dart("fnlttMultiAcnt.json", corp_code=",".join(ch), bsns_year=str(y), reprt_code=REPORT[q])
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        for d in ex.map(call, chunks):
+            out.update(parse((d or {}).get("list", []), q))
+    print(f"{y}년 {QNAME.get(q, '사업보고서')}: {len(ids)}곳 중 {len(out)}곳, {time.time() - t:.0f}초", flush=True)
+    return out
+
+
+def filers(since, today):
+    """그동안 사업·반기·분기보고서(정정 포함)를 낸 상장사의 corp_code."""
+    out = set()
+    for cls in ("Y", "K"):
+        page, last = 1, 1
+        while page <= last:
+            d = dart("list.json", bgn_de=since.strftime("%Y%m%d"), end_de=today.strftime("%Y%m%d"),
+                     pblntf_ty="A", corp_cls=cls, page_no=page, page_count=100)
+            if not d:
+                break
+            out |= {r["corp_code"] for r in d["list"]}
+            page, last = page + 1, int(d.get("total_page", 1))
+    return out
+
+
+def collect(only=None, full=False):
+    """평소에는 지난번 뒤로 보고서를 낸 회사만 다시 읽는다(전부 읽으면 40MB가 넘어 DART가 느려진다).
+    처음이거나 두 달 넘게 멈췄거나 --all이면 전부, 종목코드를 주면 그 회사만."""
     import industry
     today = datetime.now(KST).date()
     corps = industry._corps(os.environ["DART_API_KEY"].strip())   # {종목코드: corp_code}
-
-    def fetch(ids, y, q):
-        t, out = time.time(), {}
-        chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
-        call = lambda ch: dart("fnlttMultiAcnt.json", corp_code=",".join(ch), bsns_year=str(y), reprt_code=REPORT[q])
-        with ThreadPoolExecutor(max_workers=3) as ex:  # 더 늘리면 DART가 응답을 붙잡아 오히려 느려진다
-            for d in ex.map(call, chunks):
-                out.update(parse((d or {}).get("list", []), q))
-        print(f"{y}년 {QNAME.get(q, '사업보고서')}: {len(ids)}곳 중 {len(out)}곳, {time.time() - t:.0f}초", flush=True)
-        return out
-
-    by = gather(sorted(set(corps.values())), today, fetch)
-    codes = {}
-    for stock, c in sorted(corps.items()):
-        rec = combine(by.get(c) or {})
-        if rec and (rec["end"] or "") >= (today - timedelta(days=400)).isoformat():  # 보고서를 오래 못 낸 회사는 뺀다
-            codes[stock] = rec
     old = load(PATH)
+    codes = dict(old.get("codes") or {})
+    last = datetime.strptime(old["checked"], "%Y-%m-%d").date() if old.get("checked") else None
+    if only:
+        ids = {corps[c] for c in only if c in corps}
+    elif full or len(codes) < 1500 or not last or (today - last).days > 60:
+        ids, codes = set(corps.values()), {}
+    else:
+        ids = filers(last - timedelta(days=3), today) & set(corps.values())
+    by = gather(sorted(ids), today, fetch) if ids else {}
+    for stock, c in corps.items():
+        if c in ids:
+            codes.pop(stock, None)
+            rec = combine(by.get(c) or {})
+            if rec:
+                codes[stock] = rec
+    fresh = (today - timedelta(days=400)).isoformat()  # 보고서를 오래 못 낸 회사는 뺀다
+    codes = {c: codes[c] for c in sorted(codes) if c in corps and (codes[c]["end"] or "") >= fresh}
     if len(codes) < 1500 or len(codes) < 0.9 * len(old.get("codes") or {}):
         raise SystemExit(f"읽은 회사가 너무 적어 저장하지 않습니다: {len(codes)}곳")
-    print(f"상장사 {len(corps)}곳 중 {len(codes)}곳, 기준 {common_label(codes.values())}")
-    if codes == old.get("codes"):
-        print("새 보고서 없음")
-        return
-    save(PATH, {"asof": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "label": common_label(codes.values()),
+    n = sum(1 for c, r in codes.items() if (old.get("codes") or {}).get(c) != r)
+    print(f"다시 읽은 회사 {len(ids)}곳, 숫자가 바뀐 회사 {n}곳, 모두 {len(codes)}곳, 기준 {common_label(codes.values())}")
+    save(PATH, {"checked": (last if only and last else today).isoformat(), "label": common_label(codes.values()),
                 "source": "DART 다중회사 주요계정, 백만 원", "codes": codes})
 
 
@@ -346,6 +375,6 @@ def save(path, data):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "collect":
-        collect()
+        collect([a for a in sys.argv[2:] if a != "--all"], "--all" in sys.argv)
     else:
         print(__doc__)

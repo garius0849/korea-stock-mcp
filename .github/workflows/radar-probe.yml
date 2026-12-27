@@ -15,7 +15,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: |
           set -e
-          for c in "fundamentals.py collect" "site/update_rank.py status" "site/update_rank.py rank" "site/update_rank.py cb 100" "site/update_rank.py rank" "site/update_rank.py fin" "site/build.py"; do date; timeout 600 python -u $c; done; date
+          for c in "fundamentals.py collect 001080 001720 002630 0030R0 003610 004310 005390 008110 008870 017250 018500 020180 021820 021880 030960 032800 033200 039670 042520 050860 060310 067010 084440 088260 092440 093240 093380 097870 099750 169330 189690 190650 289080 330590 334890 334970 338100 348950 350520 357120 357250 365550 400760 404990 417310 432320 448730 451800 481850 900120 900290 950110 950170 950210" "fundamentals.py collect" "site/update_rank.py status" "site/update_rank.py rank" "site/update_rank.py cb 100" "site/update_rank.py rank" "site/update_rank.py fin" "site/build.py"; do date; timeout 600 python -u $c; done; date
       - if: always()
         run: |
           git config user.name x; git config user.email x@users.noreply.github.com

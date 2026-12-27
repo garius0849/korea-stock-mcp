@@ -8,7 +8,8 @@
 GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시 50분과 저녁 8시 30분에 돈다. 손으로 `rank.json`이나 `universe.json`을 만들 필요가 없고, 만들어도 사이트는 읽지 않는다.
 지금 바로 돌리려면 GitHub의 Actions 탭 → 순위 갱신 → Run workflow.
 
-1. `python fundamentals.py collect`: DART 다중회사 주요계정으로 모든 상장사의 최근 1년 실적을 계산해 `data/fin_ttm.json`에 둔다.
+1. `python fundamentals.py collect`: 지난번 뒤로 보고서를 낸 회사만 DART 다중회사 주요계정으로 다시 읽어 최근 1년 실적을 `data/fin_ttm.json`에 둔다.
+   한꺼번에 많이 읽으면 DART가 응답을 붙잡아 느려지므로 모두 다시 읽기(`--all`)는 꼭 필요할 때만 한다.
    최근 1년 = 지난 사업보고서 1년치 − 작년 같은 기간 누적 + 올해 누적. 자본·부채는 가장 최근 보고서의 잔액.
 2. `python site/update_rank.py status`: KIND 관리종목 목록과 거래소의 관리종목 지정 우려 공지를 `data/status.json`에 둔다.
 3. `python site/update_rank.py rank`: 네이버 시세와 1·2번으로 순위 30곳과 시장 비교 100곳을 계산해 `site/data/ranking.json`에 둔다.
@@ -18,7 +19,7 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 
 읽은 회사 수가 갑자기 줄거나 DART가 답하지 않으면 저장하지 않고 멈춘다(지난 순위가 그대로 남는다). 며칠째 멈추면 첫 화면에 안내가 뜬다(app.js의 `.stale`).
 조건 검색·종목 리뷰(web_api.py)도 1·2번 파일을 GitHub에서 3시간마다 읽으므로 화면끼리 숫자와 신호가 같다. 신호의 기준은 `fundamentals.py`의 `flags()` 한 곳에 있다.
-시험: `python -m unittest tests.test_fundamentals -v`
+시험: `python -m unittest tests.test_fundamentals tests.test_web_rank -v`
 
 ## 파일
 

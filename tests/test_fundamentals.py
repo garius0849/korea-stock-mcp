@@ -106,7 +106,7 @@ class Gather(unittest.TestCase):
         by, calls = self.run_on(date(2026, 12, 27), {
             "a": {(2025, 4), (2026, 3), (2026, 2), (2025, 3)}, "b": {(2025, 4), (2026, 1)}, "c": {(2025, 4), (2025, 3)}, "d": set()})
         self.assertEqual(by, {"a": [(2025, 4), (2026, 3)], "b": [(2025, 4), (2026, 1)], "c": [(2025, 3), (2025, 4)]})
-        self.assertEqual(calls, [(2026, 4, ["a", "b", "c", "d"]), (2025, 4, ["a", "b", "c", "d"]), (2024, 4, ["d"]),
+        self.assertEqual(calls, [(2025, 4, ["a", "b", "c", "d"]), (2026, 4, ["d"]), (2024, 4, ["d"]),
                                  (2026, 3, ["a", "b", "c"]), (2026, 2, ["b", "c"]), (2026, 1, ["b", "c"]), (2025, 3, ["c"])])
 
     def test_march(self):
@@ -117,7 +117,37 @@ class Gather(unittest.TestCase):
 
     def test_other_year_end(self):
         by, _ = self.run_on(date(2026, 12, 27), {"m": {(2026, 4), (2025, 4), (2026, 2), (2025, 3)}}, "03-31")
-        self.assertEqual(by, {"m": [(2025, 3), (2026, 2), (2026, 4)]})
+        self.assertEqual(by, {"m": [(2025, 3), (2025, 4), (2026, 2), (2026, 4)]})
+
+
+class Collect(unittest.TestCase):
+    """평소에는 보고서를 낸 회사만 다시 읽고 나머지는 그대로 둔다."""
+
+    def test_only_filers(self):
+        import tempfile
+        from unittest import mock
+        import industry
+        r = fu.combine({(2025, 4): one(ANN, 4)})
+        corps = {f"{i:06d}": str(i) for i in range(1600)}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "fin.json")
+            codes = {c: r for c in corps}
+            codes["000007"] = dict(r, end="2020-12-31")
+            fu.save(path, {"checked": fu.datetime.now(fu.KST).date().isoformat(), "codes": codes})
+            seen = []
+
+            def gather(ids, today, fetch):
+                seen.append(ids)
+                return {"5": {(2025, 4): one(ANN, 4), (2026, 3): one(Q3, 3)}}
+            with mock.patch.object(fu, "PATH", path), mock.patch.object(industry, "_corps", lambda k: corps), \
+                    mock.patch.object(fu, "filers", lambda a, b: {"5", "99999"}), mock.patch.object(fu, "gather", gather), \
+                    mock.patch.dict(os.environ, {"DART_API_KEY": "x"}), mock.patch("builtins.print"):
+                fu.collect()
+            out = fu.load(path)
+        self.assertEqual(seen, [["5"]])
+        self.assertEqual(out["codes"]["000005"]["q"], 3)
+        self.assertEqual(out["codes"]["000006"], r)
+        self.assertNotIn("000007", out["codes"])  # 오래된 보고서뿐인 회사
 
 
 class Flags(unittest.TestCase):
