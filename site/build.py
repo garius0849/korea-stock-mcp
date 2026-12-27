@@ -745,6 +745,7 @@ def report():
 </main>
 <script src="assets/pdf.js?v={BUILD}" defer></script>
 <script src="assets/report.js?v={BUILD}" defer></script>
+<script src="assets/cbvalue.js?v={BUILD}" defer></script>
 <script src="assets/review.js?v={BUILD}" defer></script>
 '''
     h += foot()

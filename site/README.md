@@ -47,6 +47,8 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 - 화면: `site/review.js`(build.py가 docs/assets/로 복사), 페이지 틀은 build.py의 `review()`.
 - 회사 이름(일부)이나 종목코드 6자리를 넣으면 web_api.py를 불러 한 화면에 정리한다: 한 줄 요약, 주가·PER·PBR·POR, 회사 개요, 6년 재무 추세, 전환사채·유상증자·희석, CB·신주인수권 이론가, 대주주 지분, 상장 위험·회계 이상 신호·1년 주가, 최근 120일 주요 공시.
 - 쓰는 주소: 기존 `summary`·`trend`·`capital`·`holders`·`anomaly`·`pstats`에 새 주소 두 개 `/api/search?q=`(상장사 전체 이름 찾기)와 `/api/stock/{code}/profile`(DART 기업개황·상장 유지 기준·관리종목 지정 위험).
+- 동종 회사 비교(`peers`): 네이버 동일업종 목록에서 DART 업종 앞 2자리가 같은 곳이 3곳 이상이면 그 회사들, 아니면 상장사 전체에서 업종(앞 3자리, 모자라면 2자리)이 같고 시가총액이 가까운 8곳을 고른다(`web_api.py`의 `_pick_peers`).
+  숫자는 요약과 같은 최근 1년 실적(`data/fin_ttm.json`)과 지금 시가총액으로 계산하고(`_peer_ttm`), 계산식도 함께 보낸다. 실적 자료에 없는 회사만 예전처럼 사업보고서로 계산한다.
 - CB·신주인수권 이론가: `site/cbvalue.js`. `capital` 응답과 주가·변동성(`pstats`)으로 휴대폰에서 블랙숄즈 계산을 한다. 서버는 계산하지 않는다.
   계산만 쓰려면 `KSValue.calc(capital, {price, vol})`를 부르면 되고(PDF 등), 빠진 조건 안내 글은 `KSValue.LIMITS`, `KSValue.SCOPE`에 있다.
   처음에 넣어 두는 국고채·회사채 금리는 파일 맨 위 `RATE`의 네 값이다. 자동으로 바뀌지 않으니 가끔 날짜와 함께 고친다.
@@ -57,8 +59,10 @@ GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시
 
 - 회사를 고르면 종목 리뷰와 같은 주소들을 불러 A4 몇 쪽짜리 PDF를 만든다. PDF는 서버가 아니라 휴대폰 안에서 만든다(무료 서버 메모리를 쓰지 않고, 바깥 라이브러리도 없다).
 - 저장은 공유 창(`navigator.share`)으로 한다. 아이폰 홈 화면 앱에서는 새 창이나 내려받기로 열면 돌아올 길이 없기 때문이다. 공유 창이 없는 브라우저에서는 내려받기 단추가 나온다.
-- `report.js`: 내용과 화면. 항목은 `build()` 안에 차례대로 있고, `part('주소 이름', '제목', …)` 하나가 절 하나다. 새 주소를 쓰면 맨 위 `KINDS`에도 더한다.
+- `report.js`: 내용과 화면. 항목은 `layout()` 안에 차례대로 있고, `part('주소 이름', '제목', …)` 하나가 절 하나다. 새 주소를 쓰면 맨 위 `KINDS`에도 더한다.
 - `pdf.js`: 글·선·네모를 PDF와 화면 미리보기에 똑같이 그리는 도구. 쓴 글자만 골라 파일에 담는다.
+- 마지막 쪽에 몇 줄만 남지 않게, `build()`가 간격 네 단계(`GAP`)로 쌓아 보고 고른다.
+- CB·신주인수권 이론가는 `cbvalue.js`의 `KSValue.calc`로 계산하고, 빠진 조건 글도 거기 것을 쓴다(문서 말투로만 바꾼다).
 - 회사 찾기, 서버 부르기, 한 줄 요약 문장, 공시 고르는 규칙은 `review.js` 것을 그대로 쓴다(`report.js`가 먼저 실려 있으면 `review.js`가 `KSReport.open`으로 넘긴다).
 - `fonts/`: PDF에 넣는 글꼴(Wanted Sans에서 자주 쓰는 글자만, SIL OFL). 다시 만들 때는 `fonts/make_report_font.py`. 여기에 없는 글자는 휴대폰 글꼴로 그려 그림으로 넣는다.
 

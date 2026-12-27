@@ -126,5 +126,59 @@ class Same(unittest.TestCase):
         self.assertEqual(len(w.universe()[0]), 6)
 
 
+class Peers(unittest.TestCase):
+    """동종 비교: 첫 화면 지표와 같은 숫자(최근 1년 실적 ÷ 지금 시가총액)를 쓰고, 업종이 다른 회사와 견주지 않는다."""
+    CAPS = dict(zip("ABCDEFGHIJKL", (281, 300, 250, 900, 5000, 270, 280, 290, 39833, 7864, 6810, 260)))
+    KSIC = dict(zip("ABCDEFGHIJKL", ("467", "467", "46712", "467", "467", "467", "467", "469", "58221", "58221", "582", "467")))
+
+    def setUp(self):
+        w.CACHE.data.clear()
+        code = lambda k: "0000%s0" % k
+        fin = {}
+        for i, k in enumerate(self.CAPS):
+            f = rec(1000 + i, 10000, ni=500)
+            f["c"], f["p"] = {"op": 5, "sales": 120}, {"op": 4, "sales": 100}
+            fin[code(k)] = f
+        fin["0000A0"].update(op=8394, ni=15889, eq=95306)
+        del fin["0000G0"]  # 실적 자료가 없는 회사
+        quotes = [{"code": code(k), "name": "회사" + k if k != "L" else "엘홀딩스", "market": "KOSDAQ", "price": 2000.0, "chg": 0.0, "cap": float(c),
+                   "halt": k == "F", "day": "2026-12-24"} for k, c in self.CAPS.items()]
+        self.naver = [("0000I0", "회사I"), ("0000J0", "회사J"), ("0000K0", "회사K")]
+        for obj, name, val in ((w, "_naver_all", lambda: quotes), (w, "_industry_map", lambda: {code(k): v for k, v in self.KSIC.items()}),
+                               (w, "_data_file", lambda p: {"codes": fin}), (w.ca, "_find", lambda c: ("회사", "corp" + c, c)),
+                               (w.ca, "_naver_peers", lambda s: self.naver)):
+            p = mock.patch.object(obj, name, val)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_other_industry_replaced_by_same_industry_near_cap(self):
+        out = w._peers("0000A0")
+        self.assertTrue(out["pick"]["size"])
+        self.assertEqual([r["name"] for r in out["pick"]["kept"]], ["회사B", "회사C", "회사D", "회사E"])  # 거래정지·지주사·실적 없음·다른 세분류 제외
+        self.assertEqual([r["name"] for r in out["pick"]["dropped"]], ["회사I", "회사J", "회사K"])
+        self.assertIsNone(out["result"]["눈여겨볼 점"])
+
+    def test_same_numbers_as_summary(self):
+        r = w._peers("0000A0")["result"]
+        got = {k: v["이 회사"] for k, v in r["지표별 비교"].items()}
+        self.assertEqual((got["PER(배)"], got["POR(배)"], got["PBR(배)"]), (1.77, 3.35, 0.29))
+        self.assertEqual(got["매출 증가율(%)"], 20.0)
+        self.assertEqual(got["ROE(%)"], 16.67)
+        self.assertIn("최근 1년(2026년 9월까지)", r["기준"])
+        self.assertIn("1~9월", r["계산식"]["매출 증가율(%)"])
+
+    def test_naver_list_kept_when_industry_matches(self):
+        self.naver = [("0000B0", "회사B"), ("0000D0", "회사D"), ("0000E0", "회사E"), ("0000I0", "회사I")]
+        out = w._peers("0000A0")
+        self.assertFalse(out["pick"]["size"])
+        self.assertEqual([r["code"] for r in out["pick"]["kept"]], ["0000B0", "0000D0", "0000E0"])
+
+    def test_falls_back_to_reports_without_ttm(self):
+        w._naver_all()  # 준비
+        self.naver = [("0000B0", "회사B"), ("0000C0", "회사C"), ("0000D0", "회사D")]
+        with mock.patch.object(w.ca, "compare_peers", lambda c, p: {"기준": "2025년 사업보고서", "peers": p}):
+            self.assertEqual(w._peers("0000G0")["result"]["기준"], "2025년 사업보고서")
+
+
 if __name__ == "__main__":
     unittest.main()

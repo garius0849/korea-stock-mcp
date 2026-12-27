@@ -17,7 +17,7 @@ Render 시작 명령: python web_api.py
   GET /api/stock/{code}/holders     최대주주·5% 보고·임원 지분 변동·최근 공시
   GET /api/stock/{code}/trend       6년 재무 추세 통계 (get_financial_trend 그대로)
   GET /api/stock/{code}/anomaly     회계 이상 신호 점검 (check_financial_anomalies 그대로)
-  GET /api/stock/{code}/peers       동종 회사 비교 (compare_peers 결과 + 동종 고른 방법)
+  GET /api/stock/{code}/peers       동종 회사 비교 (최근 1년 실적과 지금 시가총액 + 동종 고른 방법. 실적 자료에 없는 회사는 compare_peers)
   GET /api/stock/{code}/pstats      1년 주가 통계 (get_price_stats 그대로)
   GET /api/stock/{code}/position    같은 시장 전체·비슷한 시총 사이 POR·PBR·영업ROE 백분위 (compare_to_market과 같은 계산)
   GET /api/search?q=이름·코드 일부    상장사 전체(적자 회사 포함)에서 회사 후보 찾기 (종목 리뷰 화면)
@@ -27,6 +27,7 @@ Render 시작 명령: python web_api.py
 import contextlib
 import io
 import json
+import math
 import os
 import re
 import threading
@@ -267,9 +268,7 @@ def universe():
     """전 종목 지표 목록과 실적 기준 이름."""
     caps = CACHE.get("naver", 300, _naver_all)
     fin, st = _fin_all(), _status()
-    ksic = CACHE.get("industry", 21600, _industry_map)
-    if not ksic:
-        CACHE.data.pop("industry", None)  # 못 받았으면 다음 요청 때 다시 시도
+    ksic = _ksic()
     rows = []
     for r in caps:
         f = fin["codes"].get(r["code"])
@@ -577,36 +576,124 @@ async def pstats(request):
     return await _simple(request, "pst", 600, lambda c: _tool(ks.get_price_stats, c, 250), 1, 600)
 
 
+PEER_N = 8  # 업종 자료에서 고를 때 비교할 회사 수
+
+
+def _industry_peers(code):
+    """상장사 전체에서 DART 업종이 같은 회사를 시가총액이 가까운 순서로 고른다.
+    세분류(앞 3자리)가 같은 곳이 4곳 미만이면 중분류(앞 2자리)로 넓힌다. 지주사·관리종목·거래정지·실적 자료 없는 회사는 뺀다."""
+    caps, fin = CACHE.get("naver", 300, _naver_all), _fin_all()["codes"]
+    ksic = _ksic()
+    cap = next((r["cap"] for r in caps if r["code"] == code), None)
+    mine = ksic.get(code) or ""
+    if not cap or len(mine) < 2:
+        return None, []
+    admin = _status().get("admin") or {}
+    pool = [r for r in caps if r["code"] != code and r["code"] not in admin and r["code"] in fin and r["cap"] and not r["halt"]
+            and r["code"] not in HOLDING_CODES and not any(w in r["name"] for w in HOLDING_WORDS)]
+    for n in (3, 2):
+        same = [r for r in pool if len(mine) >= n and (ksic.get(r["code"]) or "")[:n] == mine[:n]]
+        if len(same) >= 4:
+            same.sort(key=lambda r: abs(math.log(r["cap"] / cap)))
+            how = f"DART 업종(표준산업분류 앞 {n}자리)이 같은 상장사 {len(same)}곳 중 시가총액이 가까운 회사"
+            return how, [{"code": r["code"], "name": r["name"], "ksic": ksic.get(r["code"])} for r in same[:PEER_N]]
+    return None, []
+
+
+def _ksic():
+    m = CACHE.get("industry", 21600, _industry_map)
+    if not m:
+        CACHE.data.pop("industry", None)  # 못 받았으면 다음 요청 때 다시 시도
+    return m
+
+
 def _pick_peers(code):
-    """동종 회사 고르기: 네이버 동일업종 목록 → DART 표준산업분류 앞 2자리(중분류)가 같은 곳만.
-    같은 중분류가 3곳 미만이면 네이버 목록을 그대로 쓴다."""
+    """동종 회사 고르기: 네이버 동일업종 목록에서 DART 표준산업분류 앞 2자리(중분류)가 같은 곳만.
+    같은 중분류가 3곳 미만이면 업종이 다른 회사와 견주게 되므로 _industry_peers로 다시 고르고, 그마저 없을 때만 네이버 목록을 쓴다."""
     name, corp, stock = ca._find(code)
     if not corp:
         raise NoData("해당 종목을 찾지 못했습니다.")
     cand = [(c, n) for c, n in ca._naver_peers(stock) if c]
-    codes = [corp] + [ca._find(c)[1] for c, _ in cand]
-    infos = list(POOL.map(lambda cc: (ca._dart("company.json", corp_code=cc) or {}) if cc else {}, codes))
-    mine = (infos[0].get("induty_code") or "")[:2]
-    rows = [{"code": c, "name": n, "ksic": i.get("induty_code")} for (c, n), i in zip(cand, infos[1:])]
+    ksic = _ksic()
+
+    def kind(c):  # 업종 자료에 없으면(갓 상장한 회사 등) DART에 묻는다
+        cc = None if ksic.get(c) else ca._find(c)[1]
+        return ksic.get(c) or ((ca._dart("company.json", corp_code=cc) or {}).get("induty_code") if cc else None)
+    kinds = list(POOL.map(kind, [stock] + [c for c, _ in cand]))
+    mine = (kinds[0] or "")[:2]
+    rows = [{"code": c, "name": n, "ksic": k} for (c, n), k in zip(cand, kinds[1:])]
     same = [r for r in rows if mine and (r["ksic"] or "")[:2] == mine]
+    size = False  # 시가총액이 비슷한 회사끼리 골랐는지(화면 안내 글이 달라진다)
     if len(same) >= 3:
         keep, how = same, "네이버 동일업종 목록 중 DART 업종(표준산업분류 중분류)이 같은 회사"
     else:
-        keep, how = rows, "네이버 동일업종 목록 그대로(같은 중분류 회사가 3곳 미만)"
-    return {"method": how, "ksic": infos[0].get("induty_code"), "kept": keep,
-            "dropped": [r for r in rows if r not in keep]}
+        how, keep = _industry_peers(stock)
+        size = bool(keep)
+        if not keep:
+            keep, how = rows, "네이버 동일업종 목록 그대로(DART 업종이 같은 회사를 찾지 못함)"
+    kept = {r["code"] for r in keep}
+    return {"method": how, "ksic": kinds[0], "size": size, "kept": keep, "dropped": [r for r in rows if r["code"] not in kept]}
+
+
+def _peer_row(f):
+    """fin_ttm.json 기록 → company_server.peer_metrics가 받는 모양(원). 증가율은 같은 달수끼리: 올해 누적과 작년 같은 기간."""
+    won = lambda v: None if v is None else v * 1e6
+    v = {"매출액": won(f["sales"]), "영업이익": won(f["op"]), "당기순이익": won(f["ni"]), "자본총계": won(f["eq"]), "부채총계": won(f["debt"])}
+    now, before = ((f.get("c") or {}, f.get("p") or {}) if f.get("q") else (f.get("a") or {}, f.get("b") or {}))
+    return v, won(now.get("sales")), won(before.get("sales"))
+
+
+def _peer_ttm(code, pick):
+    """순위·종목 요약과 같은 자료(최근 1년 실적, 지금 시가총액)로 동종 비교표를 만든다. 자료에 없는 회사면 None."""
+    caps = {r["code"]: r for r in CACHE.get("naver", 300, _naver_all)}
+    fin = _fin_all()["codes"]
+    if code not in caps or code not in fin:
+        return None
+    table, mets, gone = [], [], []
+    for c, n, k in [(code, caps[code]["name"], pick["ksic"])] + [(r["code"], r["name"], r["ksic"]) for r in pick["kept"]]:
+        f, cap = fin.get(c), (caps.get(c) or {}).get("cap")
+        if not f or not cap:
+            gone.append(n)
+            continue
+        v, now, before = _peer_row(f)
+        m = ca.peer_metrics(v, cap)
+        m["매출 증가율(%)"] = ca.ds.growth(now, before)
+        mets.append(m)
+        table.append({"회사": n, "종목코드": c, "업종코드": k, "기준": f["fs"], "실적 기준": fu.label(f), "시가총액(억)": cap, "매출액(억)": _eok(f["sales"]),
+                      **{x: ca.ds.rnd(y, 1) for x, y in m.items()}})
+    if len(table) < 3:
+        return None
+    me, flags = fin[code], []
+    if gone:
+        flags.append(f"실적 자료가 없어 빠진 회사: {', '.join(gone)}")
+    other = [t["회사"] for t in table[1:] if (t["업종코드"] or "")[:2] != (pick["ksic"] or "")[:2]]
+    if other:
+        flags.append(f"DART 업종이 이 회사와 다른 곳: {', '.join(other)}")
+    late = [t["회사"] for t in table[1:] if t["실적 기준"] != table[0]["실적 기준"]]
+    if late:
+        flags.append(f"실적 기간이 이 회사와 다른 곳: {', '.join(late)}")
+    if len({t["기준"] for t in table}) > 1:
+        flags.append("연결·별도 재무제표가 섞여 있습니다(지주사·자회사 많은 회사는 차이가 큼).")
+    grow = f"올해 {fu.span(me)} 매출을 작년 같은 기간과 비교" if me.get("q") else "지난 사업연도 매출을 그 전해와 비교"
+    return {
+        "회사": table[0]["회사"], "기준": f"{fu.label(me)} 실적과 네이버 금융 시가총액", "비교 대상": f"{len(table) - 1}곳",
+        "계산식": {"매출 증가율(%)": grow, "ROE(%)": "순이익 ÷ 가장 최근 분기 말 자본", "PER(배)": "시가총액 ÷ 순이익", "POR(배)": "시가총액 ÷ 영업이익", "PBR(배)": "시가총액 ÷ 자본"},
+        "지표별 비교": ca.peer_compare(mets[0], mets[1:]), "회사별 표": table,
+        "동종 안의 이상값(사분위 범위 밖)": ca.peer_outliers([t["회사"] for t in table[1:]], mets[1:]),
+        "눈여겨볼 점": flags or None,
+    }
 
 
 def _peers(code):
-    pick = _pick_peers(code)
+    pick = CACHE.get(f"pick{code}", 43200, lambda: _pick_peers(code))  # 고른 회사는 반나절, 숫자는 5분마다 새로
     if len(pick["kept"]) < 2:
         raise NoData("비교할 동종 회사를 2곳 이상 찾지 못했습니다.")
-    res = _tool(ca.compare_peers, code, ",".join(r["code"] for r in pick["kept"]))
+    res = _peer_ttm(code, pick) or _tool(ca.compare_peers, code, ",".join(r["code"] for r in pick["kept"]))
     return {"pick": pick, "result": res}
 
 
 async def peers(request):
-    return await _simple(request, "peer", 43200, _peers, 4, 3600)
+    return await _simple(request, "peer", 300, _peers, 4, 300)
 
 
 def _market_rows():

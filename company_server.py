@@ -2480,6 +2480,18 @@ def peer_compare(target, peers):
     return out
 
 
+def peer_outliers(names, mets):
+    """{지표: [사분위 범위를 크게 벗어난 회사]}. 회사가 4곳 미만이면 보지 않는다."""
+    out = {}
+    for k, _ in PEER_METRICS:
+        xs = [(n, m.get(k)) for n, m in zip(names, mets) if m.get(k) is not None]
+        lo, hi = ds.iqr_bounds([x for _, x in xs])
+        o = [n for n, x in xs if x < lo or x > hi] if lo is not None and len(xs) >= 4 else []
+        if o:
+            out[k] = o
+    return out or None
+
+
 def _naver_peers(stock):
     """네이버 종목 정보의 동일업종 비교 목록(있을 때만). [(종목코드, 이름)]"""
     try:
@@ -2556,21 +2568,13 @@ def compare_peers(company: str, peers: str = "", year: int = 0) -> dict:
         flags.append(f"업종코드(앞 3자리)가 이 회사({ind})와 다른 곳: {', '.join(other)} — 정말 같은 업종인지 확인하세요.")
     if len({t["기준"] for t in table if t["기준"]}) > 1:
         flags.append("연결·별도 재무제표가 섞여 있습니다(지주사·자회사 많은 회사는 차이가 큼).")
-    out_names = {}
-    for k, _ in PEER_METRICS:
-        xs = [(t["회사"], m.get(k)) for t, m in zip(table[1:], mets[1:]) if m.get(k) is not None]
-        lo, hi = ds.iqr_bounds([x for _, x in xs])
-        if lo is not None and len(xs) >= 4:
-            o = [n for n, x in xs if x < lo or x > hi]
-            if o:
-                out_names[k] = o
     return {
         "회사": name,
         "기준": f"{yy}년 사업보고서, 시가총액은 네이버 실시간",
         "비교 대상": f"{src} {len(found)}곳",
         "지표별 비교": peer_compare(mets[0], mets[1:]),
         "회사별 표": table,
-        "동종 안의 이상값(사분위 범위 밖)": out_names or None,
+        "동종 안의 이상값(사분위 범위 밖)": peer_outliers([t["회사"] for t in table[1:]], mets[1:]),
         "눈여겨볼 점": flags or None,
         "못 찾은 이름": [m for m in missing if isinstance(m, str)] or None,
         "참고": ("중앙값을 주로 보세요(소수 회사의 극단값에 평균이 쉽게 끌려감). PER·POR·PBR은 적자·자본잠식이면 비웁니다. "

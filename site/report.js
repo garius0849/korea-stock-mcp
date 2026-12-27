@@ -19,13 +19,15 @@
   function neg(v, d) { return /^−/.test(fmt(v, d)); }
 
   // ---------- 쪽 위에 차례로 쌓기 ----------
-  function Flow(fonts, name) { this.d = new P.Doc(fonts); this.name = name; this.d.page(); this.y = 0; }
+  // g: 간격 단계. 마지막 쪽에 몇 줄만 남으면 build가 다른 단계로 다시 쌓는다
+  var GAP = [{ sec: 20, row: 6, lh: 1.55, cell: 128, px: 168 }, { sec: 15, row: 4.5, lh: 1.48, cell: 114, px: 152 }, { sec: 12, row: 3.5, lh: 1.42, cell: 102, px: 138 }, { sec: 28, row: 8, lh: 1.62, cell: 140, px: 186 }];
+  function Flow(fonts, name, g) { this.d = new P.Doc(fonts); this.name = name; this.g = GAP[g || 0]; this.d.page(); this.y = 0; }
   Flow.prototype = {
     next: function () { this.d.page(); this.d.text(L, 36, this.name, 8.5, { c: MUT }); this.d.line(L, 44, L + CW, 44, LINE); this.y = TOP; },
     need: function (h) { if (this.y + h > BOT) this.next(); },
     // 절 제목. h: 제목 바로 아래에 함께 있어야 할 높이
     sec: function (t, sub, h) {
-      if (this.y > TOP) this.y += 20;
+      if (this.y > TOP) this.y += this.g.sec;
       this.need(34 + (h || 40));
       this.d.text(L, this.y + 13, t, 14, { b: 1 });
       if (sub) this.d.text(L + CW, this.y + 13, sub, 8, { c: MUT, a: 'r' });
@@ -34,7 +36,7 @@
     },
     sub: function (t, h) { this.y += 5; this.need(16 + (h || 14)); this.d.text(L, this.y + 9, t, 10, { b: 1 }); this.y += 17; },
     para: function (s, o) {
-      o = o || {}; var z = o.z || 9.5, lh = z * 1.55, x = L + (o.x || 0), f = this;
+      o = o || {}; var z = o.z || 9.5, lh = z * this.g.lh, x = L + (o.x || 0), f = this;
       var A = this.d.wrap(s, z, o.w || CW - (o.x || 0), o.b);
       this.need(lh * Math.min(4, A.length)); // 짧은 문단은 쪽 사이에서 끊지 않는다
       A.forEach(function (t, i) {
@@ -65,10 +67,10 @@
       var cell = function (j, t, y, o) { var r = cols[j][2] === 'r'; f.d.text(r ? xs[j + 1] - 5 : xs[j] + ind(j), y, t, z, { c: o.c, b: o.b, a: r ? 'r' : 'l' }); };
       var head = function () { f.d.rect(L, f.y, CW, 18, PANEL); cols.forEach(function (c, j) { f.d.text(c[2] === 'r' ? xs[j + 1] - 5 : xs[j] + ind(j), f.y + 12.3, c[0], 8, { c: MUT, a: c[2] === 'r' ? 'r' : 'l' }); }); f.y += 18; };
       this.need(18 + 34); head();
-      rows.forEach(function (r) {
+      rows.forEach(function (r, i) {
         var C = r.map(function (c, j) { c = c && typeof c === 'object' ? c : { t: c }; return { l: f.d.wrap(has(c.t) ? c.t : '–', z, xs[j + 1] - xs[j] - 5 - ind(j), c.b), o: c }; });
-        var h = Math.max.apply(null, C.map(function (c) { return c.l.length; })) * 12.5 + 6, n = f.d.pages.length;
-        f.need(h); if (f.d.pages.length > n) head();
+        var h = Math.max.apply(null, C.map(function (c) { return c.l.length; })) * 12.5 + f.g.row, n = f.d.pages.length;
+        f.need(h + (i === rows.length - 1 ? 34 : 0)); // 표 바로 아래 설명 한두 줄이 다음 쪽에 혼자 남지 않게 if (f.d.pages.length > n) head();
         C.forEach(function (c, j) { c.l.forEach(function (t, k) { cell(j, t, f.y + 12 + k * 12.5, c.o); }); if (c.o.u) f.d.link(xs[j], f.y, xs[j + 1] - xs[j], h, c.o.u); });
         f.d.line(L, f.y + h, L + CW, f.y + h, LINE, 0.5); f.y += h;
       });
@@ -84,7 +86,7 @@
     return t;
   }
   function priceChart(f, R) {
-    var d = f.d, h = 168, vb = 30, w = CW - 46, x0 = L, y0 = f.y + 10, c = R.map(function (r) { return r[1]; });
+    var d = f.d, h = f.g.px, vb = 30, w = CW - 46, x0 = L, y0 = f.y + 10, c = R.map(function (r) { return r[1]; });
     var T = ticks(Math.min.apply(null, c), Math.max.apply(null, c), 4), a = T[0], b = T[T.length - 1], ph = h - vb - 26;
     var X = function (i) { return x0 + i / Math.max(1, R.length - 1) * w; }, Y = function (v) { return y0 + (b - v) / (b - a) * ph; };
     var col = c[c.length - 1] >= c[0] ? UP : DN, dx = w / Math.max(1, R.length - 1), base = y0 + ph + vb;
@@ -123,16 +125,24 @@
   }
 
   // ---------- 리포트 내용 ----------
-  function build(fonts, code, D, E) {
+  function layout(fonts, code, D, E, g) {
     var num = K.num, sg = K.sg, eok = function (v) { return K.eok(v).replace('-', '−'); }, ymd = K.ymd, s = D.summary || {}, pr = D.profile || {}, facts = { code: code };
     var name = s.name || pr.name || (D.price || {}).name || code, now = new Date(Date.now() + 9 * 36e5).toISOString(), day = now.slice(0, 10).split('-').map(Number).join('. ') + '.';
     var mkt = K.mk(s.market) || pr.market || '', cap = num(s.cap), op = num(s.op), ni = num(s.ni), eq = num(s.eq);
     if (!(cap > 0)) cap = num((pr.listing || {})['시가총액(억 원)']); if (!(cap > 0)) cap = null;
-    var f = new Flow(fonts, name + ' ' + code + ' · 종목 리포트'), d = f.d;
+    var f = new Flow(fonts, name + ' ' + code + ' · 종목 리포트', g), d = f.d;
     // 404는 그 회사에 자료가 없다는 뜻, 나머지는 받는 데 실패한 것
     var gone = function (k) { var e = E[k]; return e && e.status !== 404 ? '자료를 받지 못해 비워 두었습니다.' : '이 회사는 자료가 없습니다. 최근에 상장했거나 금융업이면 없을 수 있습니다.'; };
     // 서버 안내문에서 개발자용 문장(영어 이름이 든 것)은 뺀다
     var tidy = function (t) { return String(t || '').split(/(?<=\.)\s+/).filter(function (x) { return !/[a-z_]{4,}/.test(x); }).join(' ') || '계산하지 못했습니다.'; };
+    // 화면 글(해요체)을 문서 말투로
+    var stiff = function (t) { return String(t || '').replace(/(이에|예)요/g, '입니다').replace(/돼요/g, '됩니다').replace(/([가-힣])[어아]요/g, '$1습니다').replace(/져요/g, '집니다'); };
+    // 해만 다르고 말이 같은 줄은 '2021·2022년 …' 한 줄로
+    var byYear = function (A) {
+      var at = {}, R = [];
+      A.forEach(function (t) { var m = /^(\d{4})년 (.+)$/.exec(t); if (m && at[m[2]] != null) R[at[m[2]]].y.push(m[1]); else { if (m) at[m[2]] = R.length; R.push(m ? { y: [m[1]], t: m[2] } : { t: t }); } });
+      return R.map(function (r) { return r.y ? r.y.join('·') + '년 ' + r.t : r.t; });
+    };
     // 한 절이 잘못돼도 나머지는 나오게
     function part(kind, title, sub, h, fn) {
       if (!D[kind]) { f.sec(title, '', 20); f.para(gone(kind), { c: MUT }); return; }
@@ -226,17 +236,18 @@
       var amt = function (k) { return xs.map(function (x) { return fy[x] ? num((fy[x]['금액(억원)'] || {})[k]) : null; }); };
       // 연결·별도 기준이 같을 때만 최근 1년을 잇는다 (review.js drawTrend와 같은 규칙)
       var ttm = !!(s.calc && /^최근 1년/.test(s.fiscal || '') && s.fs && (TR['기준'] || '').indexOf('(' + s.fs + ' ') >= 0), sal = num(s.sales);
-      var tl = function (a, v) { return ttm ? a.concat([v]) : a; }, xt = tl(xs, '최근 1년'), w = (CW - 12) / 2, h = 128;
+      var tl = function (a, v) { return ttm ? a.concat([v]) : a; }, xt = tl(xs, '최근 1년'), w = (CW - 12) / 2, h = f.g.cell;
       var cells = [['매출액', tl(col('매출액'), sal), ttm, ''], ['영업이익', tl(col('영업이익'), op), ttm, ''], ['영업이익률', tl(col('영업이익률(%)'), sal > 0 && op != null ? op / sal * 100 : null), ttm, '%'], ['영업현금흐름', amt('영업현금흐름'), false, '']];
       cells.forEach(function (c, i) { if (i % 2 === 0) f.need(h); trendCell(f, L + (i % 2) * (w + 12), f.y, w, h, c[0], c[2] ? xt : xs, c[1], { ttm: c[2], unit: c[3] }); if (i % 2) f.y += h + 12; });
       if (ttm) f.note('점선 끝의 빈 점은 ' + s.fiscal + '입니다. 가장 최근 네 분기를 더한 값입니다. 빨간색은 적자입니다.');
       if (!D.fin) f.note('현금흐름: ' + gone('fin'));
       if (off.length) f.note(off.join(', ') + '년 현금흐름은 연결과 별도 등 기준이 달라 넣지 않았습니다.');
-      var G = [['매출액', col('매출액'), 0], ['영업이익', col('영업이익'), 0], ['당기순이익', col('당기순이익'), 0], ['영업현금흐름', amt('영업현금흐름'), 0], ['잉여현금흐름(FCF)', amt('FCF'), 0], ['영업이익률(%)', col('영업이익률(%)'), 1], ['ROE(%)', col('ROE(%)'), 1], ['부채비율(%)', col('부채비율(%)'), 1]];
+      var G = [['매출액', col('매출액'), 0], ['영업이익', col('영업이익'), 0], ['당기순이익', col('당기순이익'), 0], ['영업현금흐름', amt('영업현금흐름'), 0], ['잉여현금흐름(FCF)', amt('FCF'), 0], ['영업이익률(%)', col('영업이익률(%)'), 1], ['ROE(순이익, %)', col('ROE(%)'), 1], ['부채비율(%)', col('부채비율(%)'), 1]];
       f.sub('연도별 숫자 (억 원)', 120);
       f.table([['항목', 118]].concat(xs.map(function (x) { return [x, 64, 'r']; })), G.filter(function (g) { return g[1].some(function (v) { return v != null; }); }).map(function (g) { return [g[0]].concat(g[1].map(function (v) { return { t: fmt(v, g[2]), c: neg(v, g[2]) ? WARN : INK }; })); }));
+      f.note((TY.length ? 'ROE는 그해 순이익을 연초와 연말 자본의 평균으로 나눈 값입니다. ' : '') + '1쪽의 영업ROE는 순이익 대신 최근 1년 영업이익을 지금 자본으로 나눈 값이라 서로 다릅니다.');
       f.kv([['매출 연평균 성장률', num(TS['매출 연평균 성장률(CAGR, %)']) == null ? '' : sg(TS['매출 연평균 성장률(CAGR, %)'], 1) + '%'], ['영업흑자 연수', TS['영업흑자 연수']], ['이익 안정성', TS['이익 안정성']]]);
-      f.list([].concat(TR['눈여겨볼 점'] || [], (D.fin || {}).notes || []).map(K.sayText).filter(function (t, i, a) { return a.indexOf(t) === i; }));
+      f.list(byYear([].concat(TR['눈여겨볼 점'] || [], (D.fin || {}).notes || []).map(K.sayText).filter(function (t, i, a) { return a.indexOf(t) === i; })));
     }
 
     // 시장 안 위치
@@ -255,12 +266,15 @@
     part('peers', '동종 회사 비교', '', 150, function (X) {
       var r = X.result || X, T = r['회사별 표'] || [], V = r['지표별 비교'] || {}, pk = X.pick || {};
       var M = [['매출 증가율(%)', '매출 증가율', '%', 1], ['영업이익률(%)', '영업이익률', '%', 1], ['순이익률(%)', '순이익률', '%', 1], ['ROE(%)', 'ROE', '%', 1], ['부채비율(%)', '부채비율', '%', 0], ['PER(배)', 'PER', '배', 0], ['POR(배)', 'POR', '배', 0], ['PBR(배)', 'PBR', '배', 0]];
+      // 새 서버는 계산식을 함께 준다. 예전 서버는 지난 사업보고서로 계산해 1쪽(최근 1년)과 숫자가 다르다
+      var fx = r['계산식'], old = !fx, rx = fx || { 'ROE(%)': '순이익 ÷ 기말 자본', 'PER(배)': '시가총액 ÷ 순이익', 'POR(배)': '시가총액 ÷ 영업이익', 'PBR(배)': '시가총액 ÷ 자본', '매출 증가율(%)': '그해 매출을 전년과 비교' };
       f.para('비교한 회사 ' + (T.length - 1) + '곳: ' + T.slice(1).map(function (p) { return p['회사'] + '(' + eok(p['시가총액(억)']) + ')'; }).join(', '));
-      f.table([['지표', 110], ['이 회사', 90, 'r'], ['동종 중앙값', 90, 'r'], ['동종과 견주면', 150]], M.map(function (m) {
-        var c = V[m[0]] || {}, x = num(c['이 회사']), j = c['판정'] || '', g = /좋음/.test(j) ? 1 : /나쁨/.test(j) ? 0 : null;
-        return [m[1], { t: x == null ? '계산 불가' : fmt(x, 1) + m[2], b: 1, c: neg(x, 1) ? WARN : INK }, num(c['동종 중앙값']) == null ? '–' : fmt(c['동종 중앙값'], 1) + m[2], g == null ? (j && x != null ? '비슷함' : '–') : g === m[3] ? '높은 편' : '낮은 편'];
+      f.table([['지표', 74], ['계산 방법', 176], ['이 회사', 70, 'r'], ['동종 중앙값', 74, 'r'], ['동종과 견주면', 100]], M.map(function (m) {
+        var c = V[m[0]] || {}, x = num(c['이 회사']), j = c['판정'] || '', g = /좋음/.test(j) ? 1 : /나쁨/.test(j) ? 0 : null, q = m[2] === '배' ? 2 : 1;
+        return [m[1], { t: rx[m[0]] || { '영업이익률(%)': '영업이익 ÷ 매출', '순이익률(%)': '순이익 ÷ 매출', '부채비율(%)': '부채 ÷ 자본' }[m[0]], c: MUT }, { t: x == null ? '계산 불가' : fmt(x, q) + m[2], b: 1, c: neg(x, 1) ? WARN : INK }, num(c['동종 중앙값']) == null ? '–' : fmt(c['동종 중앙값'], q) + m[2], g == null ? (j && x != null ? '비슷함' : '–') : g === m[3] ? '높은 편' : '낮은 편'];
       }));
-      f.note((pk.method ? pk.method + '입니다. ' : '') + '동종 회사는 대개 업종 대표 대형주라 회사 크기 차이도 섞여 있습니다.');
+      f.note('이 표의 기준: ' + (r['기준'] || '표시 없음') + '. ' + (old ? '1쪽 지표는 ' + (s.fiscal || '최근 1년') + ' 기준이라 PER·POR·PBR이 이 표와 다릅니다.' : '1쪽 지표와 같은 기간입니다.'));
+      f.note((pk.method ? '비교 회사: ' + pk.method + '. ' : '') + (pk.size ? '업종 분류가 넓어 하는 일은 서로 다를 수 있습니다. ' : '업종 대표 대형주가 많아 회사 크기 차이도 섞여 있습니다. ') + '적자 회사는 PER·POR 중앙값에서 빠집니다. ' + (r['눈여겨볼 점'] || []).map(function (t) { return K.sayText(t).replace(/\s*[—–]\s*/g, '. ').replace(/[.]?$/, '.'); }).join(' '));
     });
 
     // 전환사채·유상증자
@@ -273,12 +287,33 @@
       })); f.note('바꿀 수 있는 주식 수는 현재 전환가 기준이라, 전환가가 내려가면(리픽싱) 늘어납니다.'); }
       else f.para(cb.error ? '전환사채: ' + tidy(cb.error) : '만기가 남은 전환사채가 없습니다.');
       var RI = ((C.rights || {})['건별 이력'] || []).slice(0, 3), ev = C.events || {}, cnt = [];
+      Object.keys(ev).forEach(function (k) { if (Array.isArray(ev[k]) && ev[k].length) cnt.push(k + ' ' + ev[k].length + '건'); });
+      f.para(cnt.length ? '최근 3년 주요사항보고서: ' + cnt.join(', ') : ev.error ? '최근 3년 주요사항보고서: ' + tidy(ev.error) : '최근 3년 유상·무상증자, 감자, CB·BW 발행, 자사주, 소송 주요사항보고서가 없습니다.');
       if (RI.length) { f.sub('최근 유상증자'); f.list(RI.map(function (g) {
         var c = g['현재'] || {}, n = (g['공시 목록'] || []).filter(function (x) { return /정정/.test(x['제목']); }).length;
         return [(g['최초 공시일'] || '') + ' ' + (c['증자방식'] || ''), has(c['신주수']) ? fmt(c['신주수']) + '주' : '', has(c['발행가액']) ? '발행가 ' + fmt(c['발행가액']) + '원' : '', c['납입일'] ? '납입일 ' + c['납입일'] : '', c['배정대상자'], n ? '정정 ' + n + '회' : ''].filter(Boolean).join(' · ');
       })); }
-      Object.keys(ev).forEach(function (k) { if (Array.isArray(ev[k]) && ev[k].length) cnt.push(k + ' ' + ev[k].length + '건'); });
-      f.para(cnt.length ? '최근 3년 주요사항보고서: ' + cnt.join(', ') : ev.error ? '최근 3년 주요사항보고서: ' + tidy(ev.error) : '최근 3년 유상·무상증자, 감자, CB·BW 발행, 자사주, 소송 주요사항보고서가 없습니다.');
+    });
+
+    // CB·신주인수권 이론가: 계산은 종목 리뷰 화면과 같은 cbvalue.js. 회차가 없으면 절을 만들지 않는다
+    var KV = window.KSValue, hal = +(String((D.pstats || {})['데이터 점검'] || '').match(/거래량 0인 날 (\d+)일/) || [])[1] || 0;
+    var W = KV && D.capital ? KV.calc(D.capital, { price: px, vol: ((D.pstats || {})['수익률·위험'] || {})['연환산 변동성(%)'] }) : null;
+    if (W && (W.cb.length || W.bw.length)) part('capital', 'CB·신주인수권 참고용 이론가', '블랙숄즈 모형', 110, function () {
+      var won = function (v) { return v == null ? '–' : v > 0 && v < 0.5 ? '1원 미만' : fmt(Math.round(v)) + '원'; }, as = W.assume;
+      var left = function (o) { var m = Math.round(o.years * 12); return o.state === 'over' ? '끝남' : (m < 1 ? '1개월 미만' : (m >= 12 ? Math.floor(m / 12) + '년 ' : '') + (m % 12 ? m % 12 + '개월' : '')).trim() + (o.state === 'before' ? ' (시작 전)' : ''); };
+      var ok = function (o) { return !o.why; }, why = function (o) { return o.why; }, B = W.cb.filter(ok), S = W.bw.filter(ok);
+      if (B.length) f.table([['전환사채', 48], ['액면 1만 원당 이론가', 92, 'r'], ['채권 가치', 66, 'r'], ['주식으로 바꿀 권리', 84, 'r'], ['지금 주식으로 바꾸면', 90, 'r'], ['남은 전환 기간', 112]], B.map(function (o) {
+        return [o.no + '회차', { t: won(o.value), b: 1 }, won(o.bond), won(Math.max(0, o.opt)), o.state === 'over' ? '–' : won(o.parity), left(o)];
+      }));
+      if (S.length) f.table([['신주인수권', 48], ['1주를 살 권리의 이론가', 100, 'r'], ['지금 행사하면 남는 돈', 96, 'r'], ['남은 기간의 가치', 80, 'r'], ['행사가', 62, 'r'], ['남은 행사 기간', 106]], S.map(function (o) {
+        return [o.no + '회차', { t: won(o.value), b: 1 }, won(o.now), won(Math.max(0, o.time)), won(o.strike), left(o)];
+      }));
+      W.cb.concat(W.bw).filter(why).forEach(function (o) { f.para(o.no + '회차 ' + (o.kind === 'cb' ? '전환사채' : '신주인수권') + ': ' + stiff(o.why), { c: MUT }); });
+      if (W.cbError || W.bwError) f.note(tidy(W.cbError || W.bwError));
+      if (B.length || S.length) f.note('넣은 값: 주가 ' + won(as.price) + ', 최근 1년 변동성 ' + fmt(as.vol, 1) + '%, 무위험 금리 ' + fmt(as.rf, 2) + '%(국고채 3년, ' + KV.RATE.rfDay + ')' + (B.length ? ', 채권 할인율 ' + fmt(as.credit, 2) + '%(회사채 BBB- 3년, ' + KV.RATE.creditDay + ')' : '') + '. 값을 바꾸면 결과도 달라집니다.' + (hal ? ' 최근 1년에 거래가 없던 날이 ' + hal + '일 있어 실제와 더 다를 수 있습니다.' : ''));
+      f.note('모형으로 계산한 참고용 값입니다. 적정 가격이 아니며 사고팔라는 뜻도 아닙니다. ' + (W.bwOld ? '신주인수권은 서버 업데이트 뒤에 나옵니다.' : W.bw.length ? stiff(KV.SCOPE) : ''));
+      if (B.length || S.length) f.sub('이 값에 들어 있지 않은 것', KV.LIMITS.length * 14);
+      if (B.length || S.length) KV.LIMITS.forEach(function (x) { f.para(x[0] + ': ' + stiff(x[1]), { z: 8.5, x: 10, dot: EM, gap: 0 }); });
     });
 
     // 대주주
@@ -318,7 +353,7 @@
         if (PD['주의']) f.para(PD['주의'], { c: WARN });
       }
     }
-    f.sub('회계 이상 신호 점검');
+    f.sub('회계 이상 신호 점검', 48);
     if (!D.anomaly) f.para(gone('anomaly'), { c: MUT });
     else {
       f.para('점검 ' + AC.length + '개 중 주의 ' + AW.length + '개', { b: 1, c: AW.length ? WARN : INK });
@@ -338,14 +373,20 @@
     }
 
     // 자료와 안내
-    f.sec('자료와 안내', '', 90);
-    f.list(['재무, 공시, 지분: 금융감독원 전자공시시스템 DART', '시세와 시가총액: 네이버 금융' + (s.traded_at ? ' (' + String(s.traded_at).slice(0, 16).replace('T', ' ').replace(/-/g, '.') + ' 기준)' : ''), '실적 기준: ' + (s.fiscal || TR['기준'] || '표시 없음'), '만든 때: ' + day + ' ' + now.slice(11, 16) + ' (한국 시간)']);
-    f.para('DART·네이버 금융 자료를 자동으로 읽어 정리한 자료입니다. 틀린 값이 있을 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다.', { c: MUT });
+    f.y += 6; f.need(58); d.line(L, f.y, L + CW, f.y, LINE); f.y += 5;
+    f.note('자료: 금융감독원 전자공시 DART(재무·공시·지분), 네이버 금융(시세' + (s.traded_at ? ' ' + String(s.traded_at).slice(0, 16).replace('T', ' ').replace(/-/g, '.') : '') + '). 실적 기준: ' + (s.fiscal || TR['기준'] || '표시 없음') + '. 만든 때: ' + day + ' ' + now.slice(11, 16) + '(한국 시간).');
+    f.note('자동으로 읽어 정리한 자료라 틀린 값이 있을 수 있습니다. 특정 종목의 매수·매도 권유가 아니며 투자 판단과 책임은 본인에게 있습니다.');
 
     // 쪽 번호
     d.pages.forEach(function (p, i) { d.p = p; d.line(L, P.H - 38, L + CW, P.H - 38, LINE); d.text(L, P.H - 24, '저평가 주식찾기 · 매수·매도 권유가 아닌 참고 자료', 8, { c: MUT }); d.text(L + CW, P.H - 24, (i + 1) + ' / ' + d.pages.length, 8, { c: MUT, a: 'r' }); });
     var fn = (name + '_' + code + '_종목리포트_' + now.slice(0, 10).replace(/-/g, '') + '.pdf').normalize('NFC').replace(/[\\/:*?"<>|\s]+/g, '');
-    return d.blob({ title: name + ' ' + code + ' 종목 리포트', creator: '저평가 주식찾기', date: new Date() }).then(function (b) { return { doc: d, blob: b, name: name, file: fn }; });
+    return { doc: d, name: name, file: fn, fill: (f.y - TOP) / (BOT - TOP) };
+  }
+  // 간격 단계마다 쌓아 보고, 마지막 쪽이 1/4 넘게 찬 것 중 가장 짧은 것(같으면 앞 단계)을 쓴다. 그런 것이 없으면 짧고 많이 찬 것
+  function build(fonts, code, D, E) {
+    var A = GAP.map(function (_, g) { return layout(fonts, code, D, E, g); }), ok = A.filter(function (x) { return x.fill >= 0.25; }), n = function (x) { return x.doc.pages.length; };
+    var r = (ok.length ? ok : A).reduce(function (a, x) { return n(x) < n(a) || (!ok.length && n(x) === n(a) && x.fill > a.fill) ? x : a; });
+    return r.doc.blob({ title: r.name + ' ' + code + ' 종목 리포트', creator: '저평가 주식찾기', date: new Date() }).then(function (b) { r.blob = b; return r; });
   }
 
   // ---------- 화면 ----------
