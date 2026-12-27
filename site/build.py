@@ -76,7 +76,7 @@ def head(title, desc, path, depth=0):
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{BASE}{path}">
 <meta property="og:site_name" content="{E(SITE)}">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141716" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0f3d2e" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c2b20" media="(prefers-color-scheme: dark)">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="{BASE}manifest.webmanifest">
 <link rel="apple-touch-icon" href="{BASE}apple-touch-icon.png">
@@ -792,7 +792,7 @@ shutil.copy(os.path.join(HERE, "app.js"), f"{OUT}/assets/app.js")
 for _ic in ("apple-touch-icon.png", "icon-192.png", "icon-512.png"):
     shutil.copy(os.path.join(HERE, "icons", _ic), f"{OUT}/{_ic}")
 json.dump({"name": SITE, "short_name": "저평가레이더", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone",
-           "background_color": "#ffffff", "theme_color": "#ffffff",
+           "background_color": "#e6eeea", "theme_color": "#0f3d2e",
            "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
                      {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
                      {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]},
