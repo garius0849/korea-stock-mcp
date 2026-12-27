@@ -2359,6 +2359,11 @@ def check_financial_anomalies(company: str, fs: str = "자동") -> dict:
     발생액 비율, 흑자인데 현금흐름 마이너스, 매출채권·재고가 매출보다 빨리 느는지, 영업외 이익 의존,
     자본잠식, 현금·차입금 동시 과다, 과거와 동떨어진 비율(강건 z점수), Beneish M-score(이익 조작 가능성 통계 모형)를 봅니다.
     fs: 자동(연결 우선) | 연결 | 별도. 금액 단위 억 원."""
+    return financial_anomalies(company, fs)
+
+
+def financial_anomalies(company, fs="자동", model=True):
+    """check_financial_anomalies의 계산. model=False면 M-score(이익 조작 가능성 모형)를 빼고 점검 항목만 준다(사이트용)."""
     name, corp, _ = _find(company)
     if not corp:
         return _not_found(company)
@@ -2382,7 +2387,7 @@ def check_financial_anomalies(company: str, fs: str = "자동") -> dict:
         return {"회사": name, "error": "재무제표에서 필요한 계정을 찾지 못했습니다."}
     ys = sorted(years)
     checks = anomaly_checks(years, restated)
-    bv, m = beneish(years[ys[-1]], years[ys[-2]]) if len(ys) > 1 else ({}, None)
+    bv, m = beneish(years[ys[-1]], years[ys[-2]]) if model and len(ys) > 1 else ({}, None)
     ben = {"변수": {k: {"값": round(x, 3), "뜻": BENEISH_NOTE[k]} for k, x in bv.items()}}
     if m is not None:
         ben["M점수"] = round(m, 2)
@@ -2401,10 +2406,10 @@ def check_financial_anomalies(company: str, fs: str = "자동") -> dict:
         "한줄 요약": (f"점검 {len(checks)}개 중 주의 {len(warn)}개" + (f": {', '.join(c['점검'] for c in warn)}" if warn else "")
                   + (" / M점수 경계 넘음" if m is not None and m > -1.78 else "")),
         "점검 결과": checks,
-        "Beneish M-score": ben,
+        **({"Beneish M-score": ben} if model else {}),
         "연도별 금액(억원)": table,
         "참고": ("'주의'는 확인해 볼 신호일 뿐 분식이나 부실의 증거가 아닙니다. 업종 특성(수주산업의 매출채권, 유통업의 재고 등)과 "
-               "공시·감사의견을 함께 보세요. M-score는 미국 기업으로 만든 통계 모형이라 참고용이며, 금융업에는 맞지 않습니다. "
+               "공시·감사의견을 함께 보세요. " + ("M-score는 미국 기업으로 만든 통계 모형이라 참고용이며, 금융업에는 맞지 않습니다. " if model else "") +
                "같은 해 숫자는 최근 보고서(재작성 반영) 값을 씁니다. " + LEGAL),
     }
 

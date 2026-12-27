@@ -664,13 +664,6 @@ html.js .an-top:not(.in) .an-cells i{transform:scale(0)}
 .an-list li.w .an-b{background:var(--pk);color:var(--warn)}
 .an-list li.w b{color:var(--warn)}
 .an-list li.o .an-b{background:var(--hl);color:var(--em)}
-.mg{position:relative;height:38px;margin:30px 8px 4px;border-radius:10px;background:linear-gradient(90deg,var(--fill) 0 55.5%,var(--pk) 55.5% 100%)}
-.mg-z{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--warn)}
-.mg-z small{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:11.5px;color:var(--warn);font-weight:700}
-.mg em{position:absolute;left:var(--x);top:50%;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:var(--em);box-shadow:0 0 0 3px var(--hl);font-style:normal}
-.mg em.w{background:var(--warn)}
-.mg em span{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:var(--hl);color:var(--ink);font-size:13.5px;font-weight:700;padding:1px 8px;border-radius:var(--r1);white-space:nowrap}
-html.js .mg:not(.in) em{left:0;opacity:0}.mg.in em{transition:left 1s cubic-bezier(.2,.8,.2,1) .2s,opacity .3s .2s}
 
 /* 주가 통계 */
 .rng{position:relative;height:12px;margin:40px 8px 6px;border-radius:6px;background:linear-gradient(90deg,var(--dn),var(--line) 50%,var(--up))}

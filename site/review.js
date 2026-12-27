@@ -448,8 +448,8 @@
   // 회계 이상 신호 (anomaly)
   function renderAnom(box, d) {
     var C = (d['점검 결과'] || []).filter(function (c) { return c['판정'] === '주의'; });
-    facts.anom = { n: C.length, all: (d['점검 결과'] || []).length };
-    box.innerHTML = '<h4 class="rv-h4">회계 이상 신호 점검</h4><p class="rv-line"><span class="vb ' + (C.length ? 'bad' : 'good') + '">주의 ' + C.length + '개</span> ' + say(d['한줄 요약']) + '</p>' +
+    var all = (d['점검 결과'] || []).length; facts.anom = { n: C.length, all: all };
+    box.innerHTML = '<h4 class="rv-h4">회계 이상 신호 점검</h4><p class="rv-line"><span class="vb ' + (C.length ? 'bad' : 'good') + '">주의 ' + C.length + '개</span> 점검 ' + all + '개 중 주의 ' + C.length + '개' + (C.length ? ': ' + C.map(function (c) { return esc(c['점검']); }).join(', ') : '') + '</p>' +
       (C.length ? '<ul class="list">' + C.map(function (c) { return '<li class="w">' + esc(c['점검']) + '<small class="rv-why">' + say(c['근거']) + '</small></li>'; }).join('') + '</ul>' : '') +
       '<p class="ok">' + esc(d['기준'] || '') + '. 주의는 확인해 볼 신호이지 분식의 증거가 아닙니다.</p>';
   }
