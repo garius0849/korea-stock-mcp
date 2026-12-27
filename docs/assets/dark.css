@@ -103,6 +103,7 @@ h2{font-size:clamp(22px,2.8vw,30px)}
 .menub i::before,.menub i::after{content:"";position:absolute;left:0}
 .menub i::before{top:-7px}
 .menub i::after{top:7px}
+.menub:focus-visible{outline-offset:-3px}
 .menub.x i{background:transparent}
 .menub.x i::before{top:0;transform:rotate(45deg)}
 .menub.x i::after{top:0;transform:rotate(-45deg)}

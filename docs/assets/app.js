@@ -17,7 +17,7 @@
     // 서랍 안쪽은 .dr-in이 다 덮으므로, dialog 자신이 눌렸으면 바깥(가림막)을 누른 것이다
     dr.addEventListener('click', function (e) { if (e.target === dr) close(); });
     dr.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
-    dr.addEventListener('close', done);
+    dr.addEventListener('close', function () { if (!dr.open) done(); });
     window.addEventListener('pagehide', done); // 뒤로 가기로 돌아왔을 때 열린 채로 남지 않게
   }
 
