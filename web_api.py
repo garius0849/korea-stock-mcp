@@ -1,4 +1,4 @@
-"""종목 찾기 웹사이트용 API 서버 (Render 배포용)
+"""저평가 주식찾기 웹사이트용 API 서버 (Render 배포용)
 
 MCP 서버(servser.py, company_server.py)의 도구 함수를 그대로 불러 써서
 웹페이지가 부를 수 있는 일반 주소(JSON)로 내보낸다.
@@ -8,7 +8,7 @@ Render 시작 명령: python web_api.py
 
 주소
   GET /api/ping                     서버 깨우기·상태
-  GET /api/screen?...               조건 검색 (전 종목, 시가총액 실시간·재무 최근 사업보고서)
+  GET /api/screen?...               조건 검색 (전 종목, 시가총액 실시간·실적 최근 1년)
                                     ind=업종 이름(쉼표로 여러 개), q=회사 이름·종목코드 일부
   GET /api/stock/{code}/summary     종목 기본 정보와 지표
   GET /api/stock/{code}/price       주가 3년치(일별)
@@ -48,6 +48,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 import company_server as ca
+import fundamentals as fu
 import industry as ind
 import members
 import server as ec
@@ -186,6 +187,8 @@ def _naver_page(market, page):
             "price": _f(it.get("closePrice")),
             "chg": _f(it.get("fluctuationsRatio")),
             "cap": _f(it.get("marketValue")),  # 억 원
+            "halt": (it.get("tradeStopType") or {}).get("name", "TRADING") != "TRADING",
+            "day": (it.get("localTradedAt") or "")[:10],
         })
     return rows, (int(total) if total else None), len(items or [])
 
@@ -209,64 +212,6 @@ def _naver_all():
     return market_rows("KOSPI") + market_rows("KOSDAQ")
 
 
-def _fiscal_year():
-    now = datetime.now(KST)
-    return now.year - 1 if now.month >= 4 else now.year - 2
-
-
-def _acc_key(name):
-    n = name.replace(" ", "")
-    if n in ("매출액", "수익(매출액)", "영업수익", "매출"):
-        return "sales"
-    if n in ("영업이익", "영업이익(손실)"):
-        return "op"
-    if n.startswith("당기순이익"):
-        return "ni"
-    if n == "부채총계":
-        return "debt"
-    if n == "자본총계":
-        return "eq"
-    return None
-
-
-def _dart_bulk(year):
-    """DART 다중회사 주요계정: 매출·영업이익(3년)·순이익·부채·자본 (12시간 캐시)."""
-    corp = {c[2]: c[1] for c in ks._corps()}
-    codes = list(corp.values())
-    chunks = [codes[i:i + 100] for i in range(0, len(codes), 100)]
-    key = os.environ["DART_API_KEY"].strip()
-
-    def batch(ch):
-        for attempt in range(3):
-            try:
-                d = json.loads(_get(f"{DART}/fnlttMultiAcnt.json", {
-                    "crtfc_key": key, "corp_code": ",".join(ch), "bsns_year": str(year), "reprt_code": "11011"}, 60))
-                if d.get("status") in ("000", "013"):
-                    return d.get("list", [])
-                if d.get("status") == "020":
-                    raise RuntimeError("DART 하루 조회 한도를 넘었습니다.")
-            except RuntimeError:
-                raise
-            except Exception:
-                time.sleep(1 + attempt)
-        return []
-
-    raw = {}
-    with ThreadPoolExecutor(max_workers=5) as ex:
-        for rows in ex.map(batch, chunks):
-            for r in rows:
-                k = _acc_key(r.get("account_nm", ""))
-                if not k:
-                    continue
-                d = raw.setdefault(r["corp_code"], {}).setdefault(r.get("fs_div"), {})
-                d[k] = [_f(r.get("thstrm_amount")), _f(r.get("frmtrm_amount")), _f(r.get("bfefrmtrm_amount"))]
-    out = {}
-    for c, d in raw.items():
-        out[c] = d.get("CFS") or d.get("OFS") or {}
-        out[c]["fs"] = "연결" if d.get("CFS") else "별도"
-    return {"year": year, "corp": corp, "fin": out}
-
-
 INDUSTRY_URL = os.environ.get(
     "INDUSTRY_URL", "https://raw.githubusercontent.com/garius0849/korea-stock-mcp/main/data/industry.json")
 
@@ -283,50 +228,72 @@ def _industry_map():
         return {}
 
 
+DATA_URL = os.environ.get("DATA_URL", "https://raw.githubusercontent.com/garius0849/korea-stock-mcp/main/data/")
+
+
+def _data_file(path):
+    """GitHub Actions '순위 갱신'이 평일마다 고쳐 두는 자료. GitHub에서 읽고, 안 되면 배포된 파일을 쓴다."""
+    try:
+        d = json.loads(_get(DATA_URL + os.path.basename(path), timeout=30))
+        if isinstance(d, dict) and d:
+            return d
+    except Exception as ex:
+        print("data download failed:", os.path.basename(path), type(ex).__name__)
+    return fu.load(path)
+
+
+def _fin_all():
+    """종목코드 → 최근 1년 실적 기록(fundamentals.py). 순위 화면과 같은 자료다."""
+    d = CACHE.get("fin_ttm", 10800, lambda: _data_file(fu.PATH))
+    if not d.get("codes"):
+        CACHE.data.pop("fin_ttm", None)
+        raise RuntimeError("실적 자료를 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.")
+    return d
+
+
+def _status():
+    """관리종목 목록, 관리종목 지정 우려 공지, 전환사채 물량."""
+    d = CACHE.get("status", 10800, lambda: _data_file(fu.STATUS_PATH))
+    if not d:
+        CACHE.data.pop("status", None)
+    return d
+
+
+def _eok(v):
+    return None if v is None else round(v / 100, 1)  # 백만 원 → 억 원
+
+
 def universe():
-    """전 종목 지표 목록."""
-    year = _fiscal_year()
+    """전 종목 지표 목록과 실적 기준 이름."""
     caps = CACHE.get("naver", 300, _naver_all)
-    bulk = CACHE.get(f"dart{year}", 43200, lambda: _dart_bulk(year))
+    fin, st = _fin_all(), _status()
     ksic = CACHE.get("industry", 21600, _industry_map)
     if not ksic:
         CACHE.data.pop("industry", None)  # 못 받았으면 다음 요청 때 다시 시도
     rows = []
     for r in caps:
-        cc = bulk["corp"].get(r["code"])
-        f = bulk["fin"].get(cc) if cc else None
+        f = fin["codes"].get(r["code"])
         if not f:
             continue
-        g = lambda k, i=0: (f.get(k) or [None, None, None])[i]
-        op, eq, ni, debt, sales = g("op"), g("eq"), g("ni"), g("debt"), g("sales")
+        op, eq, debt, cap = f["op"], f["eq"], f["debt"], r["cap"]
         row = dict(r)
         row.update({
-            "ind": ind.group(ksic.get(r["code"])),
-            "ksic": ksic.get(r["code"]),
-            "fs": f.get("fs"),
-            "sales": round(sales / 1e8) if sales is not None else None,
-            "op": round(op / 1e8) if op is not None else None,
-            "op_prev": round(g("op", 1) / 1e8) if g("op", 1) is not None else None,
-            "ni": round(ni / 1e8) if ni is not None else None,
-            "eq": round(eq / 1e8) if eq is not None else None,
+            "ind": ind.group(ksic.get(r["code"])), "ksic": ksic.get(r["code"]), "fs": f["fs"],
+            "sales": _eok(f["sales"]), "op": _eok(op), "op_prev": _eok(f["a"]["op"]), "ni": _eok(f["ni"]), "eq": _eok(eq),
             "debt_ratio": round(debt / eq * 100, 1) if debt is not None and eq and eq > 0 else None,
+            "fiscal": fu.label(f),
         })
-        cap = r["cap"]
+        if f.get("q"):  # 최근 1년이 어떻게 나온 값인지: 지난해, 작년 같은 기간, 올해 누적 영업이익(억 원)
+            row["calc"] = {"year": f["y"], "q": f["q"], "span": fu.span(f),
+                           "a": f["a"]["op"] / 100, "p": f["p"]["op"] / 100, "c": f["c"]["op"] / 100, "t": op / 100}
         if cap and op and op > 0 and eq and eq > 0:
-            row["por"] = round(cap * 1e8 / op, 2)
-            row["pbr"] = round(cap * 1e8 / eq, 2)
+            row["por"] = round(cap * 100 / op, 2)
+            row["pbr"] = round(cap * 100 / eq, 2)
             row["roe"] = round(op / eq * 100, 1)
-        flags = []
-        if ni is not None and ni < 0:
-            flags.append("순손실")
-        if row["debt_ratio"] is not None and row["debt_ratio"] > 200:
-            flags.append("부채비율 200%+")
-        if op is not None and g("op", 1) is not None and op < g("op", 1):
-            flags.append("영업이익 감소")
-        row["flags"] = flags
+        row["flags"] = (["거래정지"] if r["halt"] else []) + fu.flags(f, cap, r["market"], st, r["code"], r["price"])
         row["holding"] = r["code"] in HOLDING_CODES or any(w in r["name"] for w in HOLDING_WORDS)
         rows.append(row)
-    return rows, year
+    return rows, fin.get("label") or ""
 
 
 # ------------------------------------------------------------ 요청 제한
@@ -382,7 +349,7 @@ def _code(request):
 # ------------------------------------------------------------ 주소별 처리
 
 async def ping(request):
-    ready = any(k.startswith("dart") for k in CACHE.data) and "naver" in CACHE.data
+    ready = "fin_ttm" in CACHE.data and "naver" in CACHE.data
     return JSONResponse({"ok": True, "ready": ready, "time": datetime.now(KST).strftime("%Y-%m-%d %H:%M")})
 
 
@@ -407,7 +374,7 @@ async def screen(request):
     limit = int(max(1, min(_qf(q, "limit", 50), 100)))
 
     def work():
-        rows, year = universe()
+        rows, basis = universe()
         cand = []
         for r in rows:
             if "por" not in r:
@@ -436,6 +403,14 @@ async def screen(request):
                 continue
             if "opdown" in excl and "영업이익 감소" in r["flags"]:
                 continue
+            if "qloss" in excl and "최근 분기 적자" in r["flags"]:
+                continue
+            if "admin" in excl and ("관리종목" in r["flags"] or r["halt"]):
+                continue
+            if "line" in excl and ("관리종목 지정 우려" in r["flags"] or "시총 상장 기준 미달" in r["flags"]):
+                continue
+            if "cb" in excl and any(f.startswith("CB 물량") for f in r["flags"]):
+                continue
             cand.append(dict(r))
         n = len(cand)
         if n:
@@ -449,8 +424,10 @@ async def screen(request):
                 "roe": lambda c: -c["roe"], "cap": lambda c: c["cap"], "cap_desc": lambda c: -c["cap"]}.get(sort, lambda c: -c["score"])
         cand.sort(key=keyf)
         for c in cand:
-            c.pop("holding", None)
-        return {"asof": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "fiscal": f"{year}년 사업보고서",
+            for k in ("holding", "calc", "halt", "day"):
+                c.pop(k, None)
+        # v: 새 조건(최근 분기 적자, 관리종목, 상장 유지 기준, CB)을 아는 서버라는 표시
+        return {"asof": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "fiscal": basis, "v": 2,
                 "total": n, "results": cand[:limit]}
 
     data, err = await _run(request, work)
@@ -463,7 +440,7 @@ async def summary(request):
         return _err("종목코드 6자리가 필요합니다.", 400)
 
     def work():
-        rows, year = universe()
+        rows, basis = universe()
         r = next((x for x in rows if x["code"] == code), None)
         if not r:
             name, _, _ = ks._find(code)
@@ -478,7 +455,6 @@ async def summary(request):
             r["traded_at"] = p.get("localTradedAt")
         except Exception:
             pass
-        r["fiscal"] = f"{year}년 사업보고서"
         return r
 
     data, err = await _run(request, work)
@@ -634,26 +610,20 @@ async def peers(request):
 
 def _market_rows():
     """server.py(stock_position)가 쓰는 모양의 전 종목 행. 재무 단위는 원."""
-    year = _fiscal_year()
-    caps = CACHE.get("naver", 300, _naver_all)
-    bulk = CACHE.get(f"dart{year}", 43200, lambda: _dart_bulk(year))
-    rows = []
-    for r in caps:
-        cc = bulk["corp"].get(r["code"])
-        f = bulk["fin"].get(cc) if cc else None
-        if not f:
-            continue
-        rows.append({"코드": r["code"], "종목명": r["name"], "시장": r["market"], "종가": r["price"], "시총억": r["cap"],
-                     "영업이익": (f.get("op") or [None])[0], "자본": (f.get("eq") or [None])[0]})
-    return rows, year
+    caps, fin = CACHE.get("naver", 300, _naver_all), _fin_all()
+    won = lambda v: None if v is None else v * 1e6
+    rows = [{"코드": r["code"], "종목명": r["name"], "시장": r["market"], "종가": r["price"], "시총억": r["cap"],
+             "영업이익": won(f["op"]), "자본": won(f["eq"])}
+            for r in caps for f in [fin["codes"].get(r["code"])] if f]
+    return rows, fin["codes"]
 
 
 def _position(code):
-    rows, year = _market_rows()
+    rows, fin = _market_rows()
     out = ec.stock_position(rows, code)
     if out.get("error"):
         raise NoData(out["error"])
-    return {"조회시각": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "재무기준": f"{year}년 사업보고서", **out}
+    return {"조회시각": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "재무기준": fu.label(fin[out["코드"]]), **out}
 
 
 async def position(request):

@@ -1,10 +1,10 @@
-// 저평가레이더 알림 받기. 화면 저장(캐시)은 하지 않는다: 예전 화면이 남는 문제를 만들지 않으려고
+// 저평가 주식찾기 알림 받기. 화면 저장(캐시)은 하지 않는다: 예전 화면이 남는 문제를 만들지 않으려고
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data.json(); } catch (x) { /* 내용이 없어도 알림은 띄운다 */ }
-  e.waitUntil(self.registration.showNotification(d.title || '저평가레이더', {
+  e.waitUntil(self.registration.showNotification(d.title || '저평가 주식찾기', {
     body: d.body || '관심 종목에 새 소식이 있어요.', icon: 'icon-192.png', badge: 'icon-192.png',
     tag: d.tag || undefined, data: { url: d.url || 'member.html' }
   }));
