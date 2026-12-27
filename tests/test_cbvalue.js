@@ -34,7 +34,10 @@ const A = { price: 2755, vol: 53.6, rf: 3.46, credit: 10.05, today: '2026-12-27'
 const one = (o, a) => V.calc({ cb: { '회차별': [row(o)] }, bw: {} }, Object.assign({}, A, a)).cb[0];
 let r = one({});
 near(r.value, r.bond + r.opt, 1e-9, '합'); assert(r.state === 'now' && r.value > r.parity);
-near(r.all, 46e8 * r.value / 1e4, 1, '전체');
+near(r.all, 46e8 * r.value / 2379, 1, '전체');
+// 금액은 전환가만큼(주식 1주 몫) 기준: 바꾼 값은 주가 그대로, 만기에 받는 돈은 전환가 × 만기상환율
+assert.strictEqual(r.parity, 2755); near(r.redeem, 2379 * 1.099188, 0.01, '만기에 받는 돈'); assert(r.value > 3140 && r.value < 3160);
+near(one({ '현재 전환가(원)': 4758 }, { price: 5510 }).value, r.value * 2, 1e-6, '전환가와 주가가 두 배면 값도 두 배');
 assert.strictEqual(one({ '전환청구기간': '2025-01-03 ~ 2026-12-03' }).opt, 0); // 전환 기간이 끝나면 채권만
 r = one({}, { price: 100000 }); assert(r.floor && r.value === r.parity); // 지금 바꾼 값보다 낮지 않다
 assert(one({ '전환청구기간': '2027-09-21 ~ 2028-01-07' }, { price: 100000 }).floor === false);
