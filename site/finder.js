@@ -28,9 +28,12 @@
     var span = hi - lo, step = Math.pow(10, Math.floor(Math.log10(span / n))), err = span / n / step;
     step *= err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
     var a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
-    for (var v = a; v <= b + step / 2; v += step) t.push(Math.round(v / step) * step);
+    // 0.2를 여러 번 더하면 0.6000000000000001이 되므로 눈금 자릿수에 맞춰 반올림한다
+    t.dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    for (var i = Math.round(a / step), z = Math.round(b / step); i <= z; i++) t.push(+(i * step).toFixed(t.dec));
     return t;
   }
+  function tickText(v, t) { return v ? fmt(v, t.dec) : '0'; }
   function width(node) { return Math.max(280, Math.floor((node.clientWidth || 600))); }
 
   function api(path, onSlow) {
@@ -198,8 +201,8 @@
   function drawScatter(box, R, mode) {
     var g = scatterGeom(box, R, mode), s = svg(g.W, g.H, '산점도'); s.classList.add('sc2c');
     var grid = el('g', { class: 'grid' }, s);
-    g.xs.forEach(function (v) { el('line', { class: 'gl', x1: g.X(v), x2: g.X(v), y1: g.T, y2: g.H - g.B }, grid); text(grid, g.X(v), g.H - g.B + 16, v, 'ax', 'middle'); });
-    g.ys.forEach(function (v) { el('line', { class: 'gl', x1: g.L, x2: g.W - g.R, y1: g.Y(v), y2: g.Y(v) }, grid); text(grid, g.L - 6, g.Y(v) + 4, v + (mode === 'roe' ? '%' : ''), 'ax', 'end'); });
+    g.xs.forEach(function (v) { el('line', { class: 'gl', x1: g.X(v), x2: g.X(v), y1: g.T, y2: g.H - g.B }, grid); text(grid, g.X(v), g.H - g.B + 16, tickText(v, g.xs), 'ax', 'middle'); });
+    g.ys.forEach(function (v) { el('line', { class: 'gl', x1: g.L, x2: g.W - g.R, y1: g.Y(v), y2: g.Y(v) }, grid); text(grid, g.L - 6, g.Y(v) + 4, tickText(v, g.ys) + (mode === 'roe' ? '%' : ''), 'ax', 'end'); });
     text(grid, g.W - g.R, g.H - 4, 'POR(배) → 높음', 'axt', 'end');
     text(grid, g.L, g.T - 8, mode === 'roe' ? '영업ROE ↑ 높음' : 'PBR ↑ 높음', 'axt');
     var mc = Math.max.apply(null, R.map(function (r) { return r.cap; }));
@@ -218,8 +221,8 @@
     var by = {}; R.forEach(function (r) { by[r.code] = r; });
     $$('.pt', s).forEach(function (a) { var r = by[a.dataset.code]; a.style.transform = 'translate(' + g.X(r.por).toFixed(1) + 'px,' + g.Y(r[mode]).toFixed(1) + 'px)'; });
     var old = box._grid, ng = el('g', { class: 'grid fadein' });
-    g.ys.forEach(function (v) { el('line', { class: 'gl', x1: g.L, x2: g.W - g.R, y1: g.Y(v), y2: g.Y(v) }, ng); text(ng, g.L - 6, g.Y(v) + 4, v + (mode === 'roe' ? '%' : ''), 'ax', 'end'); });
-    g.xs.forEach(function (v) { el('line', { class: 'gl', x1: g.X(v), x2: g.X(v), y1: g.T, y2: g.H - g.B }, ng); text(ng, g.X(v), g.H - g.B + 16, v, 'ax', 'middle'); });
+    g.ys.forEach(function (v) { el('line', { class: 'gl', x1: g.L, x2: g.W - g.R, y1: g.Y(v), y2: g.Y(v) }, ng); text(ng, g.L - 6, g.Y(v) + 4, tickText(v, g.ys) + (mode === 'roe' ? '%' : ''), 'ax', 'end'); });
+    g.xs.forEach(function (v) { el('line', { class: 'gl', x1: g.X(v), x2: g.X(v), y1: g.T, y2: g.H - g.B }, ng); text(ng, g.X(v), g.H - g.B + 16, tickText(v, g.xs), 'ax', 'middle'); });
     text(ng, g.W - g.R, g.H - 4, 'POR(배) → 높음', 'axt', 'end');
     text(ng, g.L, g.T - 8, mode === 'roe' ? '영업ROE ↑ 높음' : 'PBR ↑ 높음', 'axt');
     s.insertBefore(ng, old); s.removeChild(old); box._grid = ng;
