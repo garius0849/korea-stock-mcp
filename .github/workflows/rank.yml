@@ -1,0 +1,67 @@
+name: 순위 갱신
+
+on:
+  workflow_dispatch:        # Actions 탭에서 'Run workflow' 버튼으로 실행
+  push:                     # 화면이나 계산을 고친 것이 합쳐지면 바로 다시 만든다. docs/는 손으로 올리지 않아도 된다
+    branches: [main]
+    paths:
+      - "site/**"
+      - fundamentals.py
+      - .github/workflows/rank.yml
+  schedule:
+    - cron: "50 6 * * 1-5"  # 평일 오후 3시 50분(한국 시간): 장 마감 직후
+    - cron: "30 11 * * 1-5" # 평일 저녁 8시 30분: 늦게 나온 보고서·공지 반영, 낮에 못 돌았을 때 대비
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: rank
+  cancel-in-progress: false
+
+jobs:
+  rank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 자료 읽고 순위 계산
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+        run: |
+          # 실적·공지·CB는 DART가 느리면 지난 자료를 쓰고 다음번에 밀린 날짜부터 이어 읽는다. 시세와 순위는 꼭 다시 계산한다
+          timeout 600 python -u fundamentals.py collect || echo "::warning::실적을 새로 읽지 못해 지난 자료로 계산합니다"
+          timeout 600 python -u site/update_rank.py status || echo "::warning::거래소 공지를 새로 읽지 못해 지난 자료로 계산합니다"
+          python -u site/update_rank.py rank
+          timeout 600 python -u site/update_rank.py cb || echo "::warning::CB 계산은 다음번에 이어서"
+          python -u site/update_rank.py rank
+          python site/update_rank.py fin
+      - name: 저장
+        id: save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir ../keep && cp data/fin_ttm.json data/status.json site/data/ranking.json site/data/fin.json ../keep/
+          # 도는 사이에 다른 커밋이 올라왔을 수 있다: 최신 코드 위에 자료만 얹고 화면을 다시 만든다
+          for i in 1 2 3; do
+            git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
+            cp ../keep/fin_ttm.json ../keep/status.json data/ && cp ../keep/ranking.json ../keep/fin.json site/data/
+            python site/build.py
+            git add data/fin_ttm.json data/status.json site/data docs
+            git diff --cached --quiet && echo "바뀐 것 없음" && exit 0
+            git commit -qm "순위 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+            git push -q origin "HEAD:$GITHUB_REF_NAME" && echo "pushed=1" >> "$GITHUB_OUTPUT" && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: 사이트에 올리기   # Actions가 올린 커밋은 Pages를 저절로 깨우지 않을 수 있어 직접 부른다
+        if: steps.save.outputs.pushed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "Pages는 저장소 설정에 따라 저절로 올라갑니다"

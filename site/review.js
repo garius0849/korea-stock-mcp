@@ -212,9 +212,16 @@
     });
   }
 
+  // 최근 1년 영업이익이 나온 과정 (server: calc). 예전 서버면 아무것도 적지 않는다
+  function howLine(d) {
+    var c = d.calc; if (!c || c.a == null || c.p == null || c.c == null) return '';
+    var dec = c.span.indexOf('1~') === 0, w = function (v) { return ' ' + fmt(v, 2) + '억'; }; // 12월 결산이 아니면 연도 대신 사업연도로 적는다
+    return '<p class="fd-src">영업이익: ' + (dec ? c.year + '년 전체' : '지난 사업연도 전체') + w(c.a) + ' − 작년 ' + esc(c.span) + w(c.p) + ' + 올해 ' + esc(c.span) + w(c.c) + ' = 최근 1년' + w(c.t) + '</p>';
+  }
+
   // 머리: 이름·가격·핵심 지표 (summary)
   function renderHead(box, d) {
-    document.title = d.name + ' 종목 리뷰 | 소형주 저평가 레이더';
+    document.title = d.name + ' 종목 리뷰 | 저평가 주식찾기';
     var cap = num(d.cap), op = num(d.op), ni = num(d.ni), eq = num(d.eq), up = num(d.chg);
     if (!(cap > 0)) cap = null; // 0이나 빈 값은 '없음'으로
     facts.name = d.name; facts.cap = cap; facts.capAt = d.traded_at ? String(d.traded_at).slice(0, 10) : ''; facts.market = mk(d.market) || facts.market; facts.ind = d.ind || facts.ind;
@@ -228,7 +235,8 @@
       '<p class="fd-price"><b class="num">' + (d.price != null ? fmt(d.price) + '원' : '–') + '</b>' + (up != null ? '<span class="' + (up > 0 ? 'up' : up < 0 ? 'dn' : '') + '">' + (up > 0 ? '▲ ' : up < 0 ? '▼ ' : '') + fmt(Math.abs(up), 2) + '%</span>' : '') + '</p>' +
       '<p class="rv-cap" id="rv-cap"></p>' +
       '<div class="kpis rv-kpis">' + kp(per, '배', 'PER', 2) + kp(pbr, '배', 'PBR', 2) + kp(por, '배', 'POR', 2) + kp({ v: roe }, '%', '영업ROE', 1) + kp({ v: num(d.debt_ratio) }, '%', '부채비율', 1) + '</div>' +
-      '<p class="fd-src">' + esc(d.fiscal || '') + (d.sales != null ? ' 매출 ' + eok(d.sales) + ' · 영업이익 ' + eok(op) + ' · 순이익 ' + eok(ni) : '') + (d.traded_at ? ' · 시세 ' + esc(String(d.traded_at).slice(0, 16).replace('T', ' ')) : '') + '</p>';
+      '<p class="fd-src">' + esc(d.fiscal || '') + (d.sales != null ? ' 매출 ' + eok(d.sales) + ' · 영업이익 ' + eok(op) + ' · 순이익 ' + eok(ni) : '') + (d.traded_at ? ' · 시세 ' + esc(String(d.traded_at).slice(0, 16).replace('T', ' ')) : '') + '</p>' + howLine(d) +
+      (d.flags && d.flags.length ? '<div class="tags">' + d.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') + '</div>' : '');
     showCap();
     if (window.KSMember) window.KSMember.scan(box); // 관심 종목 담기(member.js)
     $('#rv-top', box).onclick = function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); input.focus(); };

@@ -1,32 +1,41 @@
-# 소형주 저평가 레이더 (GitHub Pages)
+# 저평가 주식찾기 (GitHub Pages)
 
 `docs/` 폴더가 사이트이고, 이 `site/` 폴더가 사이트를 만드는 코드와 데이터다.
 주소: https://garius0849.github.io/korea-stock-mcp/
 
-## 매일 갱신 순서
+## 매일 갱신: 저절로 된다
 
-1. `rank_undervalued`(Korea-econ-mcp)를 `min_market_cap_eok=0, max_market_cap_eok=500, top_n=30`으로 호출하고, 받은 JSON 전체를 그대로 `site/data/rank.json`에 저장한다.
-2. `rank_undervalued`를 `min_market_cap_eok=0, top_n=100`으로 한 번 더 호출하고(시가총액 제한 없음), JSON 전체를 그대로 `site/data/universe.json`에 저장한다. 두 파일 모두 키 이름(`조회시각`, `재무기준`, `결과` 등)을 바꾸지 않는다.
-3. `python3 site/build.py`를 실행한다.
-   - `MISSING_FIN: 이름(코드), ...`이 나오면 그 종목마다 `get_profitability`(Company-analysis MCP)를 종목명으로 호출하고, 결과 JSON을 임시 파일에 저장한 뒤
-     `python3 site/add_fin.py <코드> <임시파일> "<rank.json의 재무기준>"`을 실행한다. 그다음 3번을 다시 실행한다.
-4. `docs/`와 `site/data/`의 변경을 main에 커밋하고 푸시한다.
+GitHub Actions `순위 갱신`(.github/workflows/rank.yml)이 평일 오후 3시 50분과 저녁 8시 30분에 돈다. 손으로 `rank.json`이나 `universe.json`을 만들 필요가 없고, 만들어도 사이트는 읽지 않는다.
+지금 바로 돌리려면 GitHub의 Actions 탭 → 순위 갱신 → Run workflow.
+
+1. `python fundamentals.py collect`: 지난번 뒤로 보고서를 낸 회사만 DART 다중회사 주요계정으로 다시 읽어 최근 1년 실적을 `data/fin_ttm.json`에 둔다.
+   한꺼번에 많이 읽으면 DART가 응답을 붙잡아 느려지므로 모두 다시 읽기(`--all`)는 꼭 필요할 때만 한다.
+   최근 1년 = 지난 사업보고서 1년치 − 작년 같은 기간 누적 + 올해 누적. 자본·부채는 가장 최근 보고서의 잔액.
+2. `python site/update_rank.py status`: KIND 관리종목 목록과 거래소의 관리종목 지정 우려 공지를 `data/status.json`에 둔다.
+3. `python site/update_rank.py rank`: 네이버 시세와 1·2번으로 순위 30곳과 시장 비교 100곳을 계산해 `site/data/ranking.json`에 둔다.
+4. `python site/update_rank.py cb`: 남은 전환사채가 모두 주식이 되면 주식 수가 몇 배가 되는지(`calc_dilution`)를 순위권부터 하루에 일부씩 계산해 `data/status.json`에 더하고, 3번을 다시 한다.
+5. `python site/update_rank.py fin`: 새로 순위에 오른 종목의 3년 실적을 `site/data/fin.json`에 더한다.
+6. `python site/build.py`: docs/ 를 다시 만든다. 바뀐 것이 있으면 main에 커밋하고 Pages를 부른다.
+
+읽은 회사 수가 갑자기 줄거나 DART가 답하지 않으면 저장하지 않고 멈춘다(지난 순위가 그대로 남는다). 며칠째 멈추면 첫 화면에 안내가 뜬다(app.js의 `.stale`).
+조건 검색·종목 리뷰(web_api.py)도 1·2번 파일을 GitHub에서 3시간마다 읽으므로 화면끼리 숫자와 신호가 같다. 신호의 기준은 `fundamentals.py`의 `flags()` 한 곳에 있다.
+시험: `python -m unittest tests.test_fundamentals tests.test_web_rank -v`
 
 ## 파일
 
-- `build.py`: rank.json과 fin.json으로 docs/ 전체(홈, 종목 상세, 시장 비교, 기준·용어, sitemap.xml)를 다시 만든다.
-- `data/rank.json`: 시가총액 500억 미만 순위 원본(사이트 순위표·상세 페이지).
-- `data/universe.json`: 시가총액 제한 없는 상위 100곳 원본(시장 비교 페이지).
+- `build.py`: ranking.json과 fin.json으로 docs/ 전체(홈, 종목 상세, 시장 비교, 기준·용어, sitemap.xml)를 다시 만든다.
+- `data/ranking.json`: 순위 30곳(`결과`), 시장 비교용 상위 100곳(`시장비교`), 나머지 후보 코드(`다음`). `site/update_rank.py`가 만든다.
 - `data/fin.json`: 종목코드별 3년 재무 캐시. `y` 행 = [연도, 매출액, 영업이익, 지배주주순이익(없으면 당기순이익), 영업현금흐름, FCF, 영업이익률%, 부채비율%]. `n`은 점검할 점 문장.
 - `data/verify.json`(선택): `{"google": "...", "naver": "..."}` 검색엔진 소유 확인 코드. 홈 페이지 head에 들어간다.
 - `style.css`: 사이트 스타일. build.py가 docs/assets/로 복사한다. 색은 맨 위 `:root`(밝은 화면)와 바로 아래(어두운 화면)에서만 바꾸고, 버튼은 `.btn`(초록)·`.btn.ghost`(회색)·`.seg`·`.chips` 네 가지만 쓴다. 글꼴은 Wanted Sans(jsDelivr).
-- `app.js`: 화면에 들어올 때 그래프 움직임·숫자 카운트업. build.py가 docs/assets/로 복사한다.
+- 메뉴: 왼쪽 위 세 줄 버튼을 누르면 왼쪽에서 나온다. 항목은 build.py의 `MENU`, 여닫기는 app.js, 모양은 style.css의 '메뉴 서랍'.
+- `app.js`: 메뉴 여닫기, 화면에 들어올 때 그래프 움직임·숫자 카운트업. build.py가 docs/assets/로 복사한다.
 - `icons/`: 아이폰 홈 화면 아이콘(180·192·512 PNG). build.py가 docs/ 맨 위로 복사하고 `docs/manifest.webmanifest`도 만든다.
 
-## 종목 찾기 페이지 (finder.html)
+## 조건 검색 화면 (finder.html)
 
 - 화면: `site/finder.js`(build.py가 docs/assets/로 복사), 페이지 틀은 build.py의 `finder()`.
-- 데이터: 저장소 루트의 `web_api.py`(Render 별도 서비스)를 실시간으로 부른다. 주소는 build.py의 `API_BASE`.
+- 데이터: 저장소 루트의 `web_api.py`(Render 별도 서비스)를 실시간으로 부른다. web_api.py나 members.py를 고치면 Render에서 다시 배포해야 화면에 반영된다. 주소는 build.py의 `API_BASE`.
 - web_api.py는 servser.py·company_server.py의 MCP 도구 함수를 그대로 불러 JSON으로 내보낸다.
   Render 설정: Start Command `python web_api.py`, 환경변수 `DART_API_KEY`(필수), `ALLOW_ORIGIN=https://garius0849.github.io`(선택).
 - 업종: 저장소 루트의 `industry.py`가 DART 기업개황의 표준산업분류(induty_code)를 `data/industry.json`에 모은다.

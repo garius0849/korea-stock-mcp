@@ -1,4 +1,4 @@
-/* 소형주 저평가 레이더: 옅은 회녹색 바탕 + 짙은 초록 머리 + 흰 카드
+/* 저평가 주식찾기: 옅은 회녹색 바탕 + 짙은 초록 머리 + 흰 카드
    색은 셋만 쓴다. 글자(ink), 초록(em) = 누르는 것·이 종목·이익, 빨강(warn) = 적자·점검할 신호.
    주가의 오름(빨강)·내림(파랑)은 국내 시세 표기라 따로 둔다. 글꼴은 Wanted Sans 하나.
    면은 두 층: 바탕(bg) 위에 카드(card). 바탕 위의 작은 면(버튼·이름표)은 카드색,
@@ -46,7 +46,6 @@
 }}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
-@media(max-width:560px){html{scroll-padding-top:112px}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);letter-spacing:-.01em;overflow-x:clip;word-break:keep-all;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}
 .num{font-variant-numeric:tabular-nums}
@@ -96,27 +95,48 @@ h2{font-size:clamp(22px,2.8vw,30px)}
 
 /* ---------- 상단 ---------- */
 .nav{position:sticky;top:0;z-index:5;background:var(--head);color:var(--head-ink)}
-.nav .wrap{display:flex;align-items:center;gap:16px;min-height:64px;flex-wrap:wrap}
-/* 나가기: 앱 홈으로 (다른 앱들과 같은 자리) */
-.exitb{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 15px 0 12px;border-radius:999px;background:var(--head-fill);color:var(--head-ink);font-weight:600;font-size:15px;line-height:1;text-decoration:none;white-space:nowrap;transition:background-color .15s,transform .12s}
-.exitb:active{transform:scale(.96)}
-.exitb:focus-visible{border-radius:999px}
-.logo{font-weight:700;font-size:17px;letter-spacing:-.025em;text-decoration:none;display:flex;align-items:center;gap:8px}
+.nav .wrap,.dr-h{display:flex;align-items:center;gap:6px;min-height:60px}
+/* 세 줄 버튼. 줄은 글자 시작선에 맞추고, 누르는 면은 44px */
+.menub{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-left:-11px;padding:0;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;transition:background-color .15s,transform .12s}
+.menub i,.menub i::before,.menub i::after{display:block;width:22px;height:2.4px;border-radius:2px;background:currentColor}
+.menub i{position:relative}
+.menub i::before,.menub i::after{content:"";position:absolute;left:0}
+.menub i::before{top:-7px}
+.menub i::after{top:7px}
+.menub:focus-visible{outline-offset:-3px}
+.menub.x i{background:transparent}
+.menub.x i::before{top:0;transform:rotate(45deg)}
+.menub.x i::after{top:0;transform:rotate(-45deg)}
+.menub:active{background:var(--head-fill);transform:scale(.95)}
+@media(hover:hover){.menub:hover{background:var(--head-fill)}}
+.logo{font-weight:700;font-size:17px;letter-spacing:-.025em;text-decoration:none;display:flex;align-items:center;gap:8px;min-height:44px;white-space:nowrap}
 /* 레이더: 동그라미와 가운데 점 */
 .logo i{width:18px;height:18px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--head-em) 3.4px,transparent 3.9px);box-shadow:inset 0 0 0 2.5px var(--head-em)}
-.menu{display:flex;gap:4px;margin-left:auto;align-self:stretch;overflow-x:auto;scrollbar-width:none}
-.menu::-webkit-scrollbar{display:none}
-.menu a{flex:none;text-decoration:none;font-size:15.5px;font-weight:500;color:var(--head-mut);padding:0 11px;white-space:nowrap;min-height:46px;display:flex;align-items:center;position:relative}
-.menu a[aria-current]{color:var(--head-ink);font-weight:700}
-.menu a[aria-current]::after{content:"";position:absolute;left:11px;right:11px;bottom:0;height:3px;background:var(--head-em);border-radius:3px 3px 0 0}
-.menu a:focus-visible{outline-offset:-3px}
-@media(hover:hover){.menu a:hover{color:var(--head-ink)}}
-.nav :focus-visible{outline-color:var(--head-em)}
-@media(max-width:960px){
- .nav .wrap{gap:0 12px;min-height:0;padding-top:8px}
- .menu{margin-inline:calc(var(--gut)*-1);width:calc(100% + var(--gut)*2);flex:none;padding-inline:calc(var(--gut) - 11px)}
-}
-@media(max-width:560px){.exitb{min-height:38px}}
+.nav :focus-visible,.dr-h :focus-visible{outline-color:var(--head-em)}
+
+/* 메뉴 서랍: 왼쪽에서 나온다. 바깥을 누르면 닫힌다(app.js) */
+.drawer{position:fixed;inset:0 auto 0 0;width:min(304px,82vw);height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--card);color:var(--ink);overflow:hidden;box-shadow:0 0 40px rgb(6 20 14/.28)}
+.drawer[open]{animation:dr-in .24s cubic-bezier(.2,.8,.2,1)}
+.drawer::backdrop{background:rgb(6 20 14/.5);animation:dr-fade .24s}
+.drawer.bye{animation:dr-out .17s ease-in forwards}
+.drawer.bye::backdrop{animation:dr-gone .17s forwards}
+@keyframes dr-in{from{transform:translateX(-100%)}}
+@keyframes dr-out{to{transform:translateX(-100%)}}
+@keyframes dr-fade{from{opacity:0}}
+@keyframes dr-gone{to{opacity:0}}
+html:has(.drawer[open]){overflow:hidden}
+.dr-in{display:flex;flex-direction:column;height:100%;overflow-y:auto;overscroll-behavior:contain}
+.dr-in:focus{outline:0}
+.dr-h{flex:none;padding-inline:var(--gut) 12px;background:var(--head);color:var(--head-ink);position:sticky;top:0;z-index:1}
+.menu{display:grid;gap:2px;padding:14px 12px}
+.menu a,.drawer .exitb{display:flex;align-items:center;min-height:50px;padding:0 14px;border-radius:var(--r2);font-size:17px;font-weight:500;line-height:1.3;text-decoration:none;transition:background-color .15s}
+.menu a:active,.drawer .exitb:active{background:var(--in)}
+.menu a[aria-current]{background:var(--hl);color:var(--em-d);font-weight:700}
+@media(hover:hover){.menu a:not([aria-current]):hover,.drawer .exitb:hover{background:var(--in)}}
+/* 나가기: 앱 홈으로 */
+.drawer .exitb{flex:none;margin:auto 12px max(18px,env(safe-area-inset-bottom));gap:8px;position:relative}
+.drawer .exitb::before{content:"";position:absolute;inset:-9px 14px auto;height:1px;background:var(--line)}
+.exitb small{font-size:14px;color:var(--mut);font-weight:400}
 
 /* ---------- 첫 화면 ---------- */
 .hero{padding-block:clamp(26px,4.4vw,56px) clamp(18px,3vw,36px)}
@@ -389,7 +409,7 @@ html.js .rev.in .dist span{flex-grow:var(--g)!important;transition:flex-grow 1s 
  .pager a{font-size:16px}
 }
 
-/* ---------- 종목 찾기 ---------- */
+/* ---------- 조건 검색 ---------- */
 .fd-hero{padding-bottom:clamp(28px,4vw,48px)}
 .fd-form{margin-top:24px;display:grid;gap:30px;padding:clamp(20px,3vw,32px);background:var(--card);border-radius:var(--r3)}
 .fd-form fieldset{border:0;margin:0;padding:0;display:grid;gap:10px}
@@ -800,7 +820,7 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 .rv-cbs dt{font-size:13px;color:var(--mut)}
 .rv-cbs dd{margin:0;font-weight:700;font-size:15px;overflow-wrap:anywhere}
 .rv-cbs .ok{margin:6px 0 0;font-size:13px}
-/* 종목 찾기 상세 CB 카드: 숫자 칸이 좁으면 2칸으로, 게이지 이름표는 양 끝에서 안쪽으로 */
+/* 조건 검색 상세 CB 카드: 숫자 칸이 좁으면 2칸으로, 게이지 이름표는 양 끝에서 안쪽으로 */
 .cb-k{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
 .gauge i.gl span{left:-2px;transform:none}
 .gauge i.gr span{left:auto;right:-2px;transform:none}
@@ -848,3 +868,11 @@ html.js .mab:not(.in) .ma-t i{transform:scaleX(0)}
 #mb button:focus-visible{outline:2px solid var(--em);outline-offset:2px}
 .mb-code{font-size:min(20px,4.7vw);white-space:nowrap;font-weight:700;letter-spacing:.02em;line-height:1.4;margin:12px 0 14px;padding:16px 6px;border-radius:var(--r2);background:var(--bg2);text-align:center;user-select:all;-webkit-user-select:all}
 .mb-add[hidden]{display:none}
+
+/* 순위에 쓴 숫자가 나온 과정 */
+.how{margin-top:20px;padding:16px 18px;border-radius:var(--r2);background:var(--bg2)}
+.how h3{margin:0 0 6px;font-size:16px}
+.how p{margin:0;line-height:1.65}
+.how p+p{margin-top:6px;color:var(--mut);font-size:14px}
+/* 자료가 며칠째 새로 고쳐지지 않았을 때 */
+.stale{margin:0 0 14px;padding:10px 14px;border-radius:var(--r2);background:var(--pk);color:var(--warn);font-size:14px;line-height:1.55}
