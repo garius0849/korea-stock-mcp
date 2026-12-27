@@ -35,11 +35,12 @@ jobs:
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
         run: |
-          python fundamentals.py collect
-          python site/update_rank.py status
-          python site/update_rank.py rank
-          python site/update_rank.py cb || echo "CB 계산은 다음번에 이어서"
-          python site/update_rank.py rank
+          # 실적·공지·CB는 DART가 느리면 지난 자료를 쓰고 다음번에 밀린 날짜부터 이어 읽는다. 시세와 순위는 꼭 다시 계산한다
+          timeout 600 python -u fundamentals.py collect || echo "::warning::실적을 새로 읽지 못해 지난 자료로 계산합니다"
+          timeout 600 python -u site/update_rank.py status || echo "::warning::거래소 공지를 새로 읽지 못해 지난 자료로 계산합니다"
+          python -u site/update_rank.py rank
+          timeout 600 python -u site/update_rank.py cb || echo "::warning::CB 계산은 다음번에 이어서"
+          python -u site/update_rank.py rank
           python site/update_rank.py fin
       - name: 저장
         id: save

@@ -109,6 +109,19 @@ def admin_list():
     return parse_admin(urllib.request.urlopen(q, timeout=40).read().decode("euc-kr", "replace"))
 
 
+def admin_codes():
+    """KIND가 막혔을 때: 네이버 관리종목 목록(코드만, 사유 없음)."""
+    out = set()
+    for m in ("KOSPI", "KOSDAQ"):
+        for page in range(1, 11):
+            q = urllib.request.Request(f"https://m.stock.naver.com/api/stocks/management/{m}?page={page}&pageSize=100", headers=UA)
+            items = json.loads(urllib.request.urlopen(q, timeout=30).read()).get("stocks") or []
+            out |= {it.get("itemCode") for it in items}
+            if len(items) < 100:
+                break
+    return out
+
+
 def warn_kind(title):
     """거래소 공지 제목 → cap(시가총액) | price(주가) | other, 지정 우려 공지가 아니면 None."""
     t = re.sub(r"\s", "", title)
@@ -123,17 +136,19 @@ def pages(start, **kind):
         d = fu.dart("list.json", bgn_de=start.strftime("%Y%m%d"), end_de=today().strftime("%Y%m%d"), page_no=page, page_count=100, **kind)
         return (d or {}).get("list", []), int((d or {}).get("total_page", 0))
     rows, last = one(1)
-    with ThreadPoolExecutor(max_workers=5) as ex:
+    with ThreadPoolExecutor(max_workers=3) as ex:
         for more, _ in ex.map(one, range(2, last + 1)):
             rows += more
     return rows
 
 
-def warn_list(old, admin):
+def warn_list(old, admin, last=""):
     """관리종목 지정 우려 공지. 90일 안의 것만 남긴다(시가총액 기준은 30거래일이면 지정되거나 풀린다)."""
     keep = (today() - timedelta(days=90)).strftime("%Y-%m-%d")
     out = {c: w for c, w in old.items() if w["d"] >= keep}
-    start = today() - timedelta(days=90 if not old else 10)
+    start = today() - timedelta(days=90)
+    if last:  # 지난번에 읽은 날부터. 며칠 못 돌았어도 빠진 날이 없다
+        start = max(start, datetime.strptime(last, "%Y-%m-%d").date() - timedelta(days=3))
     # 코스닥 공지는 '시장조치/안내'(I003)에 모이고, 유가증권시장의 투자유의안내는 거래소공시 전체에서 찾아야 나온다
     for kind in ({"pblntf_detail_ty": "I003"}, {"pblntf_ty": "I", "corp_cls": "Y"}):
         for r in pages(start, **kind):
@@ -155,23 +170,31 @@ def warn_list(old, admin):
 
 def status():
     st = fu.load(fu.STATUS_PATH)
+    old, admin = st.get("admin") or {}, None
     try:
         admin = admin_list()
-        if len(admin) < 20:
-            raise ValueError(f"{len(admin)}곳뿐")
-        st["admin"], st["admin_asof"] = dict(sorted(admin.items())), today().isoformat()
     except Exception as ex:
-        print("관리종목 목록을 못 읽어 지난 목록을 씁니다:", type(ex).__name__, ex)
-        if not st.get("admin"):
-            raise SystemExit("관리종목 목록이 한 번도 없습니다.")
-    st["warn"] = warn_list(st.get("warn") or {}, st["admin"])
+        print("KIND 관리종목 목록을 못 읽어 네이버 목록을 씁니다:", type(ex).__name__, ex)
+        try:
+            admin = {c: old.get(c) or {"d": "", "why": ""} for c in admin_codes()}
+        except Exception as ex2:
+            print("네이버 목록도 못 읽음:", type(ex2).__name__)
+    if admin and len(admin) >= max(20, len(old) * 0.7):
+        st["admin"], st["admin_asof"] = dict(sorted(admin.items())), today().isoformat()
+    elif not old:
+        raise SystemExit("관리종목 목록이 한 번도 없습니다.")
+    else:
+        print("관리종목은 지난 목록을 씁니다:", st.get("admin_asof"))
     st.setdefault("cb", {})
+    write_status(st)  # 공지를 못 읽더라도 관리종목 목록은 새것을 쓴다
+    st["warn"] = warn_list(st.get("warn") or {}, st["admin"], st.get("warn_asof"))
+    st["warn_asof"] = today().isoformat()
     write_status(st)
     print(f"관리종목 {len(st['admin'])}곳, 지정 우려 {len(st['warn'])}곳")
 
 
 def write_status(st):
-    fu.save(fu.STATUS_PATH, {k: st.get(k) for k in ("admin_asof", "admin", "warn", "cb")})
+    fu.save(fu.STATUS_PATH, {k: st.get(k) for k in ("admin_asof", "warn_asof", "admin", "warn", "cb")})
 
 
 # ------------------------------------------------------------ 순위
