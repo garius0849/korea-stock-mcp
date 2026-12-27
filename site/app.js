@@ -1,5 +1,8 @@
 // 화면에 들어오는 절마다 그래프를 움직이고 숫자를 세어 올린다.
 (function () {
+  // 메뉴가 화면보다 길면 지금 보는 메뉴가 보이는 자리까지 옮겨 둔다
+  var menu = document.querySelector('.menu'), cur = menu && menu.querySelector('[aria-current]');
+  if (cur) menu.scrollLeft = cur.offsetLeft - (menu.clientWidth - cur.offsetWidth) / 2;
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var secs = document.querySelectorAll('main section');
   function count(el) {

@@ -19,7 +19,7 @@
 - `data/universe.json`: 시가총액 제한 없는 상위 100곳 원본(시장 비교 페이지).
 - `data/fin.json`: 종목코드별 3년 재무 캐시. `y` 행 = [연도, 매출액, 영업이익, 지배주주순이익(없으면 당기순이익), 영업현금흐름, FCF, 영업이익률%, 부채비율%]. `n`은 점검할 점 문장.
 - `data/verify.json`(선택): `{"google": "...", "naver": "..."}` 검색엔진 소유 확인 코드. 홈 페이지 head에 들어간다.
-- `style.css`: 사이트 스타일. build.py가 docs/assets/로 복사한다.
+- `style.css`: 사이트 스타일. build.py가 docs/assets/로 복사한다. 색은 맨 위 `:root`(밝은 화면)와 바로 아래(어두운 화면)에서만 바꾸고, 버튼은 `.btn`(초록)·`.btn.ghost`(회색)·`.seg`·`.chips` 네 가지만 쓴다. 글꼴은 Wanted Sans(jsDelivr).
 - `app.js`: 화면에 들어올 때 그래프 움직임·숫자 카운트업. build.py가 docs/assets/로 복사한다.
 - `icons/`: 아이폰 홈 화면 아이콘(180·192·512 PNG). build.py가 docs/ 맨 위로 복사하고 `docs/manifest.webmanifest`도 만든다.
 
