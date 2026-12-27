@@ -1,4 +1,4 @@
-// 종목 찾기: 조건 검색 → 결과(산점도·목록) → 종목 상세(주가·실적·자금조달·주주/공시)
+// 조건 검색: 조건 → 결과(산점도·목록) → 종목 상세(주가·실적·자금조달·주주/공시)
 (function () {
   'use strict';
   var root = document.getElementById('fd');
@@ -102,7 +102,7 @@
     if (form.ind.value) p.set('ind', form.ind.value);
     ['cap_min', 'cap_max', 'por_max', 'pbr_max', 'roe_min'].forEach(function (k) { var v = form[k].value.trim().replace(/,/g, ''); if (v !== '' && !isNaN(+v)) p.set(k, v); });
     var ex = $$('input[name="ex"]:checked', form).map(function (x) { return x.value; });
-    if (ex.length) p.set('exclude', ex.join(','));
+    p.set('exclude', ex.join(',')); // 비어 있어도 적는다: 처음 상태(관리종목 빼기)와 구별하려고
     if (!form.holding.checked) p.set('holding', '0');
     if (form.sort.value !== 'score') p.set('sort', form.sort.value);
     return p;
@@ -114,7 +114,7 @@
     var iv = p.get('ind') || '';
     form.ind.value = $$('option', form.ind).some(function (o) { return o.value === iv; }) ? iv : '';
     form.roe_min.value = p.has('roe_min') ? p.get('roe_min') : '5';
-    var ex = (p.get('exclude') || '').split(',');
+    var ex = (p.has('exclude') ? p.get('exclude') : 'admin').split(',');
     $$('input[name="ex"]', form).forEach(function (x) { x.checked = ex.indexOf(x.value) >= 0; });
     form.holding.checked = p.get('holding') !== '0';
     form.sort.value = p.get('sort') || 'score';
@@ -169,6 +169,9 @@
       res.innerHTML = '<div class="fd-empty"><h2>조건에 맞는 종목이 없어요</h2><p class="lead">' + '업종을 넓히거나, POR·PBR 상한을 올리거나 영업ROE 하한을 낮춰 보세요.' + '</p></div>';
       return;
     }
+    // 새 조건은 서버를 새로 배포한 뒤부터 통한다(v: 2). 그 전에는 골라도 걸러지지 않으니 그렇게 알린다
+    var asked = $$('input[name="ex"]:checked', form).filter(function (x) { return /^(line|qloss|cb)$/.test(x.value); }).length;
+    if (asked && !d.v) $('#st').textContent = '상장 유지 기준·최근 분기 적자·CB 조건은 서버를 새로 올린 뒤부터 걸러져요.';
     var flagged = R.filter(function (r) { return r.flags.length; }).length;
     res.innerHTML =
       '<div class="fd-head"><div><p class="eyebrow fd-ey">' + esc(d.asof) + ' 기준 · ' + esc(d.fiscal) + '</p>' +
@@ -297,8 +300,15 @@
     });
   }
 
+  // 최근 1년 영업이익이 나온 과정 (server: calc). 예전 서버면 아무것도 적지 않는다
+  function howLine(d) {
+    var c = d.calc; if (!c || c.a == null || c.p == null || c.c == null) return '';
+    var dec = c.span.indexOf('1~') === 0, w = function (v) { return ' ' + fmt(v, 2) + '억'; }; // 12월 결산이 아니면 연도 대신 사업연도로 적는다
+    return '<p class="fd-src">영업이익: ' + (dec ? c.year + '년 전체' : '지난 사업연도 전체') + w(c.a) + ' − 작년 ' + esc(c.span) + w(c.p) + ' + 올해 ' + esc(c.span) + w(c.c) + ' = 최근 1년' + w(c.t) + '</p>';
+  }
+
   function renderHead(box, d) {
-    document.title = d.name + ' 종목 분석 | 소형주 저평가 레이더';
+    document.title = d.name + ' 종목 분석 | 저평가 주식찾기';
     curPrice = num(d.price);
     var up = num(d.chg);
     var kp = function (v, u, l, dec) { return '<div><b class="num cu">' + (v == null ? '–' : fmt(v, dec)) + (v == null ? '' : u) + '</b><span>' + l + '</span></div>'; };
@@ -308,7 +318,7 @@
       '<p class="fd-price"><b class="num cu">' + fmt(d.price) + '원</b>' + (up != null ? '<span class="' + (up > 0 ? 'up' : up < 0 ? 'dn' : '') + '">' + (up > 0 ? '▲ ' : up < 0 ? '▼ ' : '') + fmt(Math.abs(up), 2) + '%</span>' : '') + '</p>' +
       '<div class="kpis">' + kp(d.cap, '억', '시가총액') + kp(d.por, '배', 'POR', 2) + kp(d.pbr, '배', 'PBR', 2) + kp(d.roe, '%', '영업ROE', 1) + kp(d.debt_ratio, '%', '부채비율', 1) + '</div>' +
       (d.flags && d.flags.length ? '<div class="tags">' + d.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join('') + '</div>' : '') +
-      '<p class="fd-src">' + esc(d.fiscal || '') + ' · 시세 ' + esc((d.traded_at || '').slice(0, 16).replace('T', ' ')) + '</p>';
+      '<p class="fd-src">' + esc(d.fiscal || '') + ' · 시세 ' + esc((d.traded_at || '').slice(0, 16).replace('T', ' ')) + '</p>' + howLine(d);
     if (window.KSMember) window.KSMember.scan(box); // 관심 종목 담기(member.js)
     countUp(box);
   }
