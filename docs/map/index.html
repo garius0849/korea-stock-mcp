@@ -106,7 +106,6 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <div id="kmap" role="application" aria-label="카카오 지도" hidden></div>
 <div class="top">
   <div class="row">
-    <a class="chip" id="exit" href="../home/" hidden>‹ 나가기</a>
     <form class="search" id="sf" role="search">
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="지역·건물, 또는 미금역 근처 카페" aria-label="지역이나 주소 찾기, 또는 근처 장소 묻기">
       <button class="chip acc" type="submit">찾기</button>
@@ -128,7 +127,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-28-1';
+const BUILD = '2026-12-28-2';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -153,7 +152,6 @@ function checkVersion() {
 checkVersion();
 addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
-if (ONSITE && !OWNICON) $('exit').hidden = false;
 
 const S = (() => {
   const d = { lat: 37.5665, lon: 126.978, z: 13, recent: [] };

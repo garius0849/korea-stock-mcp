@@ -98,8 +98,6 @@ def head(title, desc, path, depth=0):
 <meta name="site-build" content="{BUILD}">
 <link rel="stylesheet" href="{pre}assets/style.css?v={BUILD}">
 <script>document.documentElement.classList.add('js');
-// 홈 화면 아이콘으로 열었으면 메뉴의 나가기(앱 홈으로)를 숨긴다
-(function(){{if((navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))document.documentElement.classList.add('ownicon')}})();
 // 예전 화면이 캐시에 남아 있으면(홈 화면 아이콘·사파리) 새 화면으로 다시 연다
 (function(){{if(!/github\\.io$/.test(location.hostname)||!window.fetch)return;fetch(location.pathname+'?check='+Date.now(),{{cache:'no-store'}}).then(function(r){{return r.text()}}).then(function(t){{var m=t.match(/name="site-build" content="([^"]+)"/);if(!m||m[1]==='{BUILD}')return;var u=new URL(location.href);if(u.searchParams.get('v')===m[1])return;u.searchParams.set('v',m[1]);location.replace(u.toString())}}).catch(function(){{}})}})();</script>
 <script src="{pre}assets/app.js?v={BUILD}" defer></script>
@@ -122,7 +120,6 @@ def nav(cur, depth=0):
 <dialog class="drawer" id="menu" aria-label="메뉴"><div class="dr-in" tabindex="-1" autofocus>
 <div class="dr-h"><button class="menub x" type="button" id="menu-close" aria-label="메뉴 닫기"><i></i></button>{logo}</div>
 <nav class="menu" aria-label="주요 메뉴">{links}</nav>
-<a class="exitb" href="{pre}home/">‹ 나가기<small>앱 홈으로</small></a>
 </div></dialog>
 '''
 

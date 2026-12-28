@@ -172,7 +172,7 @@ main{padding-top:calc(env(safe-area-inset-top) + 12px)}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-28-1';
+const BUILD = '2026-12-28-2';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -1873,7 +1873,8 @@ const INAPP = typeof APP !== 'undefined' && APP;
 // 나가기: 사이트판은 진도를 저장하고 "앱 홈"(네 앱을 모은 화면)으로 가요.
 // Claude 링크에서는 앱 홈을 새 창으로 열어요
 const HOME_URL = 'https://garius0849.github.io/korea-stock-mcp/home/';
-const exitHtml = () => (SITE && OWNICON) ? '' : '<div class="exitrow"><a class="exitb" data-a="saveonly" href="' + (SITE ? '../home/"' : HOME_URL + '" target="_blank" rel="noopener"') + '>‹ 나가기</a></div>';
+// 나가기(앱 홈으로)는 뺐어요. 앱마다 바탕화면 아이콘이 따로 있어요
+const exitHtml = () => '';
 const SBY = Object.fromEntries(STAGES.map(s => [s.id, s]));
 const LVXP = 200;
 const level = () => Math.floor(S.xp / LVXP) + 1;
