@@ -371,7 +371,7 @@ const Calc = (() => {
   return { run, fmt, fmtInput, raw, MSG };
 })();
 // ===== 화면 =====
-const BUILD = '2026-12-28-1';
+const BUILD = '2026-12-28-2';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -458,7 +458,6 @@ function layout() {
   const keyB = (k, label, cls, extra = '') => `<button class="key ${cls}" data-k="${esc(k)}" aria-label="${esc(ARIA[k] || label)}"${extra}>${label}</button>`;
   $('app').innerHTML = `
   <header class="bar">
-    ${ONSITE && !OWNICON ? '<a class="chipb exitb" href="../home/">‹ 나가기</a>' : ''}
     <h1>계산기</h1>
     <button class="chipb" data-k="hist">기록</button>
   </header>
