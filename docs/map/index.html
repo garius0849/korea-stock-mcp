@@ -131,7 +131,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-28-3';
+const BUILD = '2026-12-28-4';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -588,9 +588,10 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
   else if (!b && !addrOnly && !ka) html += `<p class="muted">누른 자리에서 건물 모양을 찾지 못했어요. 건물 한가운데를 다시 눌러 보세요.</p>`;
   if (rows.length && !ka) html += `<div class="sec"><h3>지도 정보</h3><dl class="grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
   if (cc === 'kr' || (!cc && (preset || ka))) {
-    html += `<div class="sec" id="reg"><h3>건축물대장</h3><p class="load">건축물대장을 불러오는 중${wakeNote()}</p></div>
-      <div class="sec" id="near"><h3>이 동네 실거래가</h3><div class="tabs" role="group" aria-label="거래 종류"><button class="chip" type="button" data-deal="매매" aria-pressed="false" id="nearBtn">매매</button><button class="chip" type="button" data-deal="전세" aria-pressed="false">전세</button><button class="chip" type="button" data-deal="월세" aria-pressed="false">월세</button></div>
-        <div id="nearBody"><p class="muted">하나를 누르면 ${esc(dong || '이 동네')}의 최근 3개월 거래가 나와요.</p></div></div>`;
+    // 큰 단지는 건축물대장이 동마다 나와 길어서, 실거래가 버튼을 그 위에 둬요
+    html += `<div class="sec" id="near"><h3>이 동네 실거래가</h3><div class="tabs" role="group" aria-label="거래 종류"><button class="chip" type="button" data-deal="매매" aria-pressed="false" id="nearBtn">매매</button><button class="chip" type="button" data-deal="전세" aria-pressed="false">전세</button><button class="chip" type="button" data-deal="월세" aria-pressed="false">월세</button></div>
+        <div id="nearBody"><p class="muted">하나를 누르면 ${esc(dong || '이 동네')}의 최근 3개월 거래가 나와요.</p></div></div>
+      <div class="sec" id="reg"><h3>건축물대장</h3><p class="load">건축물대장을 불러오는 중${wakeNote()}</p></div>`;
   } else if (cc === 'jp') {
     html += `<div class="sec"><h3>일본 건물</h3><p class="muted">일본은 건물 공개 자료가 적어서 지도 정보와 주소만 보여 줘요.</p></div>`;
   } else if (cc) {
@@ -618,6 +619,8 @@ async function loadReg(ctx) {
     if (r.찾음 && r.건물 && r.건물.length) {
       if (r.법정동) ctx.legal = r.법정동;
       if (r.지번) ctx.jibun = r.지번;
+      // 버튼이 위에 있어 대장보다 먼저 누를 수 있어요. 대장에서 법정동·지번을 알아냈으면 그걸로 다시 찾아요
+      if (ctx.deal && ctx.nearFor !== nearFor(ctx)) loadNear(ctx, ctx.deal);
       box().innerHTML = `<h3>건축물대장</h3><p class="muted">${esc(r.지역)}${r.지번 ? ' ' + esc(r.지번) : ''} · 건물 ${r.건물.length}개</p>` + r.건물.map(bldCard).join('') +
         `<p class="muted">출처: 국토교통부 건축물대장(공공데이터포털)</p>`;
     } else {
@@ -665,13 +668,14 @@ function regForm(ctx, dongs, msg, guess) {
 }
 
 // 매매는 /api/nearby, 전세·월세는 /api/rents(한 번 받아 둘 다 씀). 같은 건물에서 다시 누르면 받아 둔 걸 보여 줘요.
+const nearFor = ctx => [ctx.sgg, ctx.legal || ctx.dong, ctx.jibun || ''].join('|');
 async function loadNear(ctx, deal) {
   const my = reqId, dong = ctx.legal || ctx.dong;
-  ctx.deal = deal;
+  ctx.deal = deal; ctx.nearFor = nearFor(ctx);
   for (const t of document.querySelectorAll('#near [data-deal]')) t.setAttribute('aria-pressed', t.dataset.deal === deal ? 'true' : 'false');
-  const now = () => my === reqId && ctx.deal === deal && $('nearBody'); // 그사이 다른 건물이나 다른 버튼을 눌렀으면 그리지 않음
+  const now = () => my === reqId && ctx.deal === deal && path + '|' + ctx.nearFor === key && $('nearBody'); // 그사이 다른 건물이나 다른 버튼을 눌렀으면 그리지 않음
   if (!ctx.sgg || !dong) { $('nearBody').innerHTML = '<p class="err">동 이름을 알지 못해 실거래가를 찾을 수 없어요.</p>'; return; }
-  const path = deal === '매매' ? 'nearby' : 'rents', key = [path, ctx.sgg, dong, ctx.jibun || ''].join('|');
+  const path = deal === '매매' ? 'nearby' : 'rents', key = path + '|' + ctx.nearFor;
   $('nearBody').innerHTML = `<p class="load">${esc(dong)} ${deal} 거래를 모으는 중${wakeNote()}</p>`;
   const got = ctx.got || (ctx.got = {});
   try {
