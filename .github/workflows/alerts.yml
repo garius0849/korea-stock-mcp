@@ -17,17 +17,24 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - name: 새 공시 확인 시키기
         run: |
-          # 무료 서버가 자고 있으면 깨어날 때까지 다시 부른다
-          for i in 1 2 3 4 5 6; do
-            code=$(curl -s -o out.json -w '%{http_code}' --max-time 240 -X POST -H 'Content-Type: application/json' -d '{}' \
-              https://korea-stock-web-api.onrender.com/api/alerts/run || true)
-            if [ "$code" = 200 ]; then cat out.json; exit 0; fi
-            echo "응답 $code, 20초 뒤 다시"
-            sleep 20
+          # 무료 서버는 15분 동안 아무도 안 쓰면 잠든다. 깨는 데 몇 분씩 걸려서(2026-12-28에 재니 약 7분)
+          # 가벼운 주소로 깨운 뒤에 확인을 시킨다. 너무 자주 부르면 Render가 429로 막으므로 45초씩 쉰다
+          api=https://korea-stock-web-api.onrender.com
+          end=$((SECONDS + 900))
+          while :; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$api/api/ping" || true)
+            if [ "$code" = 200 ]; then
+              code=$(curl -s -o out.json -w '%{http_code}' --max-time 240 -X POST -H 'Content-Type: application/json' -d '{}' \
+                "$api/api/alerts/run" || true)
+              if [ "$code" = 200 ]; then echo "서버가 깰 때까지 ${SECONDS}초"; cat out.json; exit 0; fi
+            fi
+            echo "${SECONDS}초째 응답 $code"
+            if [ "$SECONDS" -ge "$end" ]; then break; fi
+            sleep 45
           done
-          # 못 해도 실패 메일은 보내지 않는다. 다음 30분 뒤에 빠진 공시까지 함께 확인한다
-          echo "::warning::서버가 응답하지 않아 이번 확인은 건너뜀"
+          # 못 해도 실패 메일은 보내지 않는다. 다음 확인 때 빠진 공시까지 함께 확인한다
+          echo "::warning::서버가 15분 동안 응답하지 않아 이번 확인은 건너뜀"
