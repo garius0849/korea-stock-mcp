@@ -16,7 +16,7 @@
   5. jeonse_ratio      단지별·면적별 전세가율(전세 중앙값 ÷ 매매 중앙값)
   6. region_summary    한 달 지역 요약: 거래량·가격 분포·거래 많은 단지·최고가·해제 건수
 
-지도 앱(docs/map)용 웹 주소 /api/building, /api/nearby 도 같이 엽니다(아래 '지도 앱용' 부분).
+지도 앱(docs/map)용 웹 주소 /api/building, /api/nearby(매매), /api/rents(전월세) 도 같이 엽니다(아래 '지도 앱용' 부분).
   - 건축물대장: 국토교통부_건축HUB_건축물대장정보 서비스 활용신청 필요(자동승인)
 """
 import os
@@ -482,7 +482,8 @@ def region_summary(region: str, ym: str = "", kind: str = "아파트", jimok: st
 #   GET /api/ping
 #   GET /api/building?sgg=서울특별시 강남구&dong=역삼동&jibun=364        (지번을 알 때, 빠름)
 #   GET /api/building?sgg=서울특별시 강남구&dong=역삼1동&road=테헤란로&num=152&name=…  (도로명만 알 때, 동 전체를 훑어 찾음)
-#   GET /api/nearby?sgg=서울특별시 강남구&dong=역삼동&months=3&jibun=364   (그 동 최근 실거래)
+#   GET /api/nearby?sgg=서울특별시 강남구&dong=역삼동&months=3&jibun=364   (그 동 최근 매매 실거래)
+#   GET /api/rents?sgg=서울특별시 강남구&dong=역삼동&months=3&jibun=364    (그 동 최근 전세·월세, 같은 지번은 따로)
 # 건축물대장은 공공데이터포털 '국토교통부_건축HUB_건축물대장정보 서비스' 활용신청이 필요합니다(같은 인증키, 자동승인).
 import time as _time
 import threading as _threading
@@ -779,6 +780,80 @@ def nearby_trades(sgg, dong, months=3, jibun=""):
             "실패": errs or None, "참고": NOTE}
 
 
+RENT_KINDS = ("아파트", "오피스텔", "연립다세대", "단독다가구")
+_RENT_KEEP = ("umdNm", "jibun", "aptNm", "offiNm", "mhouseNm", "houseType", "excluUseAr", "totalFloorAr", "floor",
+              "deposit", "monthlyRent", "contractType", "dealYear", "dealMonth", "dealDay")
+
+
+def _rent_month(kind, sgg5, ym):
+    """한 시군구·한 달 전월세. 건수가 많아서 화면에 쓰는 칸만 남기고, 오래된 달은 버려 메모리를 아낌."""
+    rows = [{k: r[k] for k in _RENT_KEEP if r.get(k)} for r in _fetch(KINDS[kind][1], sgg5, ym)]
+    with _CLOCK:
+        old = sorted((v[0], k) for k, v in _CACHE.items() if k[0] == "rt")
+        for _, k in old[:max(0, len(old) - 47)]:
+            _CACHE.pop(k, None)
+    return rows
+
+
+def _denied(e):
+    """활용신청을 안 한 종류인지(HTTP 403 또는 포털의 권한 오류)"""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code == 403
+    return any(w in str(e) for w in ("SERVICE_ACCESS_DENIED", "PERMISSION_DENIED", "활용신청하지 않았"))
+
+
+def _rent_group(rows, limit):
+    """[(행, 종류)] → 건수, 중앙값, 최근 목록"""
+    deps = [d for d in (_num(r.get("deposit")) for r, _ in rows) if d is not None]
+    mons = [m for m in (_num(r.get("monthlyRent")) for r, _ in rows) if m]
+    return {"건수": len(rows), "보증금": _won(st.median(deps)) if deps else None,
+            "월세": _won(st.median(mons)) if mons else None,
+            "최근": [{"이름": _name(r), "종류": k, "면적": _area(r), "층": (r.get("floor") or "").strip() or None,
+                    "보증금": _won(_num(r.get("deposit"))), "월세": _won(_num(r.get("monthlyRent")) or None),
+                    "갱신": "갱신" in (r.get("contractType") or ""), "계약일": _date(r),
+                    "지번": (r.get("jibun") or "").strip() or None} for r, k in rows[:limit]]}
+
+
+def nearby_rents(sgg, dong, months=3, jibun=""):
+    """그 동의 최근 전세·월세. 같은 지번(누른 건물)은 '이건물'에, 나머지는 종류별로 '동네'에.
+    활용신청 안 한 종류는 '미신청'에 이름만 넣고 넘어감. 오류는 기억하지 않아서 승인되면 바로 나옴."""
+    sgg5, sname = _sgg(sgg)
+    d = _sp(dong)
+    if not d:
+        raise ValueError("동 이름이 필요해요.")
+    pj = _parse_jibun(jibun)
+    yms = _months("", max(1, min(int(months or 3), 6)))
+    res, denied, errs = {k: [] for k in RENT_KINDS}, set(), {}
+    with _Pool(max_workers=5) as pool:
+        futs = [(k, pool.submit(_cached, ("rt", k, sgg5, m), 21600, lambda k=k, m=m: _rent_month(k, sgg5, m)))
+                for k in RENT_KINDS for m in yms]
+        for k, f in futs:
+            try:
+                res[k] += f.result()
+            except Exception as e:
+                if _denied(e):
+                    denied.add(k)
+                else:
+                    errs[k] = f"{type(e).__name__}"
+    out = {}
+    for label in ("전세", "월세"):
+        mine, town = [], {}
+        for k in RENT_KINDS:
+            for r in res[k]:
+                if bool(_num(r.get("monthlyRent"))) != (label == "월세") or not _same_dong(r.get("umdNm"), d):
+                    continue
+                if pj and _parse_jibun(r.get("jibun")) == pj:
+                    mine.append((r, k))
+                else:
+                    town.setdefault(k, []).append((r, k))
+        for xs in (mine, *town.values()):
+            xs.sort(key=lambda x: _date(x[0]), reverse=True)
+        out[label] = {"이건물": _rent_group(mine, 20) if mine else None,
+                      "동네": [dict(종류=k, **_rent_group(town[k], 10)) for k in RENT_KINDS if town.get(k)]}
+    return {"지역": f"{sname} {dong}", "기간": f"최근 {len(yms)}개월", **out,
+            "미신청": [k for k in RENT_KINDS if k in denied], "실패": [k for k in RENT_KINDS if k in errs], "참고": NOTE}
+
+
 _HITS = {}
 
 
@@ -829,6 +904,9 @@ def _web(fn_name):
             elif fn_name == "building":
                 data = await run_in_threadpool(building_info, q.get("sgg", ""), q.get("dong", ""), q.get("jibun", ""),
                                                q.get("road", ""), q.get("num", ""), q.get("name", ""))
+            elif fn_name == "rents":
+                data = await run_in_threadpool(nearby_rents, q.get("sgg", ""), q.get("dong", ""),
+                                               q.get("months", "3"), q.get("jibun", ""))
             else:
                 data = await run_in_threadpool(nearby_trades, q.get("sgg", ""), q.get("dong", ""),
                                                q.get("months", "3"), q.get("jibun", ""))
@@ -841,7 +919,8 @@ def _web(fn_name):
 
 
 if hasattr(mcp, "custom_route"):
-    for _p, _f in (("/api/ping", "ping"), ("/api/building", "building"), ("/api/nearby", "nearby"), ("/api/hubtest", "hubtest")):
+    for _p, _f in (("/api/ping", "ping"), ("/api/building", "building"), ("/api/nearby", "nearby"),
+                   ("/api/rents", "rents"), ("/api/hubtest", "hubtest")):
         mcp.custom_route(_p, methods=["GET"])(_web(_f))
 
 
