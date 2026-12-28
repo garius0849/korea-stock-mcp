@@ -1,22 +1,21 @@
 name: radar-probe
+# 시험용: 잠든 서버가 어떤 답을 주고 언제 깨는지 주소 확인(ping)만으로 본다. 알림은 보내지 않는다
 on:
   push:
     branches: [radar-probe]
-permissions:
-  contents: write
+permissions: {}
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env: {PYTHONDONTWRITEBYTECODE: "1", DART_API_KEY: "${{ secrets.DART_API_KEY }}"}
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
       - run: |
-          set -e
-          python -u site/update_rank.py status; python -u site/update_rank.py rank; python -u site/update_rank.py fin; python site/build.py
-      - if: always()
-        run: |
-          git config user.name x; git config user.email x@users.noreply.github.com
-          git add data site/data docs && git commit -qm "자료" && git push
+          for i in $(seq 1 40); do
+            t=$(date -u +%T)
+            code=$(curl -s -D h.txt -o b.txt -w '%{http_code} %{time_total}s' --max-time 120 https://korea-stock-web-api.onrender.com/api/ping || true)
+            echo "== $i $t $code"
+            grep -iE '^(server|x-render|rndr|cf-mitigated|retry-after|content-type)' h.txt | tr -d '\r' || true
+            head -c 160 b.txt | tr '\n' ' '; echo
+            case "$code" in 200*) echo "깨어남"; exit 0;; esac
+            sleep 20
+          done
