@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>건물 지도</title>
-<meta name="description" content="지역을 찾아 지도를 보고, 건물을 누르면 건축물대장(용도·층수·연면적·사용승인일)과 그 동네 실거래가를 보여 주는 아이폰용 지도예요.">
+<meta name="description" content="지역을 찾아 지도를 보고, 건물을 누르면 건축물대장(용도·층수·연면적·사용승인일)과 그 동네 매매·전세·월세 실거래가를 보여 주는 아이폰용 지도예요.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -83,6 +83,10 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 .kind{margin-top:10px}
 .kind:first-child{margin-top:0}
 .kind h4{margin:0 0 2px;font-size:15px}
+.tabs{display:flex;gap:8px;margin-top:8px}
+.tabs .chip{flex:1;padding:0 8px}
+.tabs .chip[aria-pressed="true"]{background:var(--acc);color:#2a1a00}
+#nearBody{margin-top:10px}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .qpin{position:relative;width:30px;height:36px;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));-webkit-tap-highlight-color:transparent}
 .qpin::before{content:"";position:absolute;left:2px;top:1px;width:26px;height:26px;box-sizing:border-box;border-radius:50% 50% 50% 0;background:#e8455a;border:2px solid #fff;transform:rotate(-45deg)}
@@ -127,7 +131,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-28-2';
+const BUILD = '2026-12-28-3';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -585,7 +589,8 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
   if (rows.length && !ka) html += `<div class="sec"><h3>지도 정보</h3><dl class="grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
   if (cc === 'kr' || (!cc && (preset || ka))) {
     html += `<div class="sec" id="reg"><h3>건축물대장</h3><p class="load">건축물대장을 불러오는 중${wakeNote()}</p></div>
-      <div class="sec" id="near"><h3>이 동네 실거래가</h3><p class="muted">${esc(dong || '이 동네')}의 최근 3개월 아파트·오피스텔·빌라·주택·상가 거래예요.</p><div class="btns"><button class="chip acc" type="button" id="nearBtn">실거래가 보기</button></div></div>`;
+      <div class="sec" id="near"><h3>이 동네 실거래가</h3><div class="tabs" role="group" aria-label="거래 종류"><button class="chip" type="button" data-deal="매매" aria-pressed="false" id="nearBtn">매매</button><button class="chip" type="button" data-deal="전세" aria-pressed="false">전세</button><button class="chip" type="button" data-deal="월세" aria-pressed="false">월세</button></div>
+        <div id="nearBody"><p class="muted">하나를 누르면 ${esc(dong || '이 동네')}의 최근 3개월 거래가 나와요.</p></div></div>`;
   } else if (cc === 'jp') {
     html += `<div class="sec"><h3>일본 건물</h3><p class="muted">일본은 건물 공개 자료가 적어서 지도 정보와 주소만 보여 줘요.</p></div>`;
   } else if (cc) {
@@ -593,7 +598,7 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
   }
   openSheet(html);
   if (cc === 'kr' || (!cc && (preset || ka))) {
-    $('nearBtn').onclick = () => loadNear(ctx);
+    for (const t of document.querySelectorAll('#near [data-deal]')) t.onclick = () => loadNear(ctx, t.dataset.deal);
     if (!b && !addrOnly && !(preset && preset.jibun) && !ka) regForm(ctx, null, '건물을 먼저 골라 주세요. 지번을 알면 아래에 넣어도 돼요.');
     else loadReg(ctx);
   }
@@ -659,28 +664,57 @@ function regForm(ctx, dongs, msg, guess) {
   };
 }
 
-async function loadNear(ctx) {
-  const box = $('near'), my = reqId;
-  const dong = ctx.legal || ctx.dong;
-  if (!ctx.sgg || !dong) { box.innerHTML = '<h3>이 동네 실거래가</h3><p class="err">동 이름을 알지 못해 실거래가를 찾을 수 없어요.</p>'; return; }
-  box.innerHTML = `<h3>이 동네 실거래가</h3><p class="load">${esc(dong)} 거래를 모으는 중${wakeNote()}</p>`;
+// 매매는 /api/nearby, 전세·월세는 /api/rents(한 번 받아 둘 다 씀). 같은 건물에서 다시 누르면 받아 둔 걸 보여 줘요.
+async function loadNear(ctx, deal) {
+  const my = reqId, dong = ctx.legal || ctx.dong;
+  ctx.deal = deal;
+  for (const t of document.querySelectorAll('#near [data-deal]')) t.setAttribute('aria-pressed', t.dataset.deal === deal ? 'true' : 'false');
+  const now = () => my === reqId && ctx.deal === deal && $('nearBody'); // 그사이 다른 건물이나 다른 버튼을 눌렀으면 그리지 않음
+  if (!ctx.sgg || !dong) { $('nearBody').innerHTML = '<p class="err">동 이름을 알지 못해 실거래가를 찾을 수 없어요.</p>'; return; }
+  const path = deal === '매매' ? 'nearby' : 'rents', key = [path, ctx.sgg, dong, ctx.jibun || ''].join('|');
+  $('nearBody').innerHTML = `<p class="load">${esc(dong)} ${deal} 거래를 모으는 중${wakeNote()}</p>`;
+  const got = ctx.got || (ctx.got = {});
   try {
-    const r = await api('nearby', { sgg: ctx.sgg, dong, months: 3, jibun: ctx.jibun || '' }, 120000);
-    if (my !== reqId || !$('near')) return;
-    let h = `<h3>이 동네 실거래가</h3><p class="muted">${esc(r.지역)} · ${esc(r.기간)}</p>`;
-    if (!r.결과 || !r.결과.length) h += '<p class="muted">이 기간에 신고된 거래가 없어요.</p>';
-    for (const k of r.결과 || []) {
-      h += `<div class="kind"><h4>${esc(k.종류)} <span class="muted">${k.건수}건 · 중간값 ${esc((k.가격 && k.가격.중앙값) || '-')}</span></h4>` +
-        k.최근.map(t => `<div class="tr${t.같은지번 ? ' same' : ''}"><span>${esc(t.이름 || k.종류)}${t.같은지번 ? ' <span class="badge">이 건물</span>' : ''}<br><span class="muted">${esc(t.계약일)} · ${t.면적 ? esc(Math.round(t.면적 * 10) / 10) + '㎡' : ''}${t.층 ? ' · ' + esc(t.층) + '층' : ''}${t.지번 ? ' · ' + esc(t.지번) : ''}</span></span><span class="p">${esc(t.가격)}</span></div>`).join('') + '</div>';
-    }
-    if (r.실패) h += `<p class="muted">못 가져온 종류: ${esc(Object.keys(r.실패).join(', '))}</p>`;
-    h += `<p class="muted">${esc(r.참고 || '')}</p>`;
-    box.innerHTML = h;
+    if (!got[key]) got[key] = api(path, { sgg: ctx.sgg, dong, months: 3, jibun: ctx.jibun || '' }, 120000);
+    const r = await got[key];
+    // 활용신청이 덜 됐거나 못 가져온 종류가 있으면 기억하지 않아요. 다음에 누르면 새로 받아요
+    if (path === 'rents' && ((r.미신청 || []).length || (r.실패 || []).length)) delete got[key];
+    if (now()) $('nearBody').innerHTML = deal === '매매' ? saleHtml(r) : rentHtml(r, deal, !!ctx.jibun);
   } catch (e) {
-    if (my !== reqId || !$('near')) return;
-    box.innerHTML = `<h3>이 동네 실거래가</h3><p class="err">${esc(apiErr(e))}</p><div class="btns"><button class="chip" type="button" id="nearRetry">다시 불러오기</button></div>`;
-    $('nearRetry').onclick = () => loadNear(ctx);
+    delete got[key];
+    if (!now()) return;
+    // 서버가 아직 전월세 없는 옛 버전이면 404인데, 브라우저에선 그냥 '접속 실패'로 보여요
+    const old = path === 'rents' && e && (e.status === 404 || (woke && !e.status && e.name !== 'AbortError'));
+    $('nearBody').innerHTML = `<p class="err">${old ? '전월세는 부동산 서버를 새로 배포하면 나와요.' : esc(apiErr(e))}</p><div class="btns"><button class="chip" type="button" id="nearRetry">다시 불러오기</button></div>`;
+    $('nearRetry').onclick = () => loadNear(ctx, deal);
   }
+}
+const trSub = t => [t.계약일, t.면적 ? Math.round(t.면적 * 10) / 10 + '㎡' : '', t.층 ? t.층 + '층' : '', t.지번].filter(Boolean).map(esc).join(' · ');
+function saleHtml(r) {
+  let h = `<p class="muted">${esc(r.지역)} · ${esc(r.기간)}</p>`;
+  if (!r.결과 || !r.결과.length) h += '<p class="muted">이 기간에 신고된 거래가 없어요.</p>';
+  for (const k of r.결과 || []) {
+    h += `<div class="kind"><h4>${esc(k.종류)} <span class="muted">${k.건수}건 · 중간값 ${esc((k.가격 && k.가격.중앙값) || '-')}</span></h4>` +
+      k.최근.map(t => `<div class="tr${t.같은지번 ? ' same' : ''}"><span>${esc(t.이름 || k.종류)}${t.같은지번 ? ' <span class="badge">이 건물</span>' : ''}<br><span class="muted">${trSub(t)}</span></span><span class="p">${esc(t.가격)}</span></div>`).join('') + '</div>';
+  }
+  if (r.실패) h += `<p class="muted">못 가져온 종류: ${esc(Object.keys(r.실패).join(', '))}</p>`;
+  return h + `<p class="muted">${esc(r.참고 || '')}</p>`;
+}
+function rentHtml(r, deal, hasJibun) {
+  const no = r.미신청 || [], bad = r.실패 || [], g = r[deal] || {};
+  if (no.length === 4) return '<p class="muted">전월세 자료가 아직 열리지 않았어요. 활용신청이 승인되면 여기에 바로 나와요.</p>';
+  const wol = deal === '월세';
+  const mid = x => wol ? `보증금 ${esc(x.보증금 || '-')} · 월 ${esc(x.월세 || '-')}` : esc(x.보증금 || '-');
+  const line = (t, same) => `<div class="tr${same ? ' same' : ''}"><span>${esc(t.이름 || t.종류)}${same ? ' <span class="badge">이 건물</span>' : ''}${t.갱신 ? ' <span class="badge">갱신</span>' : ''}<br><span class="muted">${trSub(t)}</span></span><span class="p">${wol ? `월 ${esc(t.월세 || '-')}<br><span class="muted">보증금 ${esc(t.보증금 || '0')}</span>` : esc(t.보증금 || '-')}</span></div>`;
+  const group = (title, x, same) => `<div class="kind"><h4>${esc(title)} <span class="muted">${x.건수}건 · 중간값 ${mid(x)}</span></h4>${x.최근.map(t => line(t, same)).join('')}</div>`;
+  let h = `<p class="muted">${esc(r.지역)} · ${esc(r.기간)}</p>`;
+  if (g.이건물) h += group(`이 건물 ${deal}`, g.이건물, true);
+  else if (hasJibun && (g.동네 || []).length) h += `<p class="muted">이 건물로 확인된 ${deal} 계약은 없어서 동네 계약을 보여 줘요.</p>`;
+  for (const k of g.동네 || []) h += group(k.종류, k, false);
+  if (!g.이건물 && !(g.동네 || []).length) h += `<p class="muted">이 기간에 신고된 ${deal} 계약이 없어요.</p>`;
+  if (no.length) h += `<p class="muted">아직 안 열린 자료: ${esc(no.join(', '))}</p>`;
+  if (bad.length) h += `<p class="muted">지금 못 가져온 종류: ${esc(bad.join(', '))}. 잠시 뒤 다시 눌러 주세요.</p>`;
+  return h + `<p class="muted">${esc(r.참고 || '')}</p>`;
 }
 
 // ===== 찾기 =====

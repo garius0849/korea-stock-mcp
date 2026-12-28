@@ -59,11 +59,20 @@ def trade(umd, name, amt, day, jibun="364", floor="5"):
            f"<jibun>{jibun}</jibun><cdealType></cdealType></item>"
 
 
+def rent(umd, dep, mon, day, jibun="364", ctype="신규", tag="aptNm", name="역삼래미안"):
+    return f"<item><umdNm>{umd}</umdNm><{tag}>{name}</{tag}><deposit>{dep}</deposit><monthlyRent>{mon}</monthlyRent>" \
+           f"<dealYear>2026</dealYear><dealMonth>12</dealMonth><dealDay>{day}</dealDay><excluUseAr>84.9</excluUseAr>" \
+           f"<floor>3</floor><contractType>{ctype}</contractType><buildYear>2005</buildYear>" \
+           + (f"<jibun>{jibun}</jibun>" if jibun else "") + "</item>"
+
+
 class FakePortal:
     def __init__(self, hub_mode="ok", apt_denied=False):
         self.calls = []
         self.hub_mode = hub_mode
         self.apt_denied = apt_denied
+        self.rent_closed = ()    # 활용신청 안 한 전월세(실제 서버처럼 403)
+        self.rent_broken = ()    # 잠깐 고장난 전월세
         self.max_rows = 100
         self.flaky = 0      # 쪽마다 처음 몇 번은 빈 응답/503
         self.seen = {}
@@ -93,6 +102,20 @@ class FakePortal:
             items = {"item": page[0]} if len(page) == 1 else ({"item": page} if page else "")
             return json.dumps({"response": {"header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE."},
                                             "body": {"items": items, "totalCount": len(rows)}}}).encode()
+        if "Rent/" in url:
+            if any(k in url for k in self.rent_closed):
+                raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+            if any(k in url for k in self.rent_broken):
+                raise urllib.error.HTTPError(url, 500, "Server Error", {}, None)
+            body, n = "", 0
+            if params["DEAL_YMD"] == rs._months("", 1)[0]:
+                rows = {"Apt": [rent("역삼동", "90,000", "0", "3"), rent("역삼동", "70,000", "0", "9", ctype="갱신"),
+                                rent("역삼동", "10,000", "250", "5"), rent("역삼동", "80,000", "0", "20", jibun="737-1"),
+                                rent("대치동", "50,000", "0", "21")],
+                        "SH": [rent("역삼동", "5,000", "60", "7", jibun="", tag="houseType", name="다가구")]}
+                hit = next((v for k, v in rows.items() if f"Svc{k}Rent" in url), [])
+                body, n = "".join(hit), len(hit)
+            return f"<response><header><resultCode>000</resultCode></header><body><items>{body}</items><totalCount>{n}</totalCount></body></response>".encode()
         if "RTMSDataSvc" in url:
             if self.apt_denied and "Apt" in url:
                 return b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_ACCESS_DENIED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>"
@@ -207,6 +230,56 @@ class Nearby(Base):
         self.assertEqual(out["결과"], [])
 
 
+class Rents(Base):
+    SGG = "서울특별시 강남구"
+
+    def test_this_building_first_and_split_by_type(self):
+        out = rs.nearby_rents(self.SGG, "역삼동", 3, "364")
+        j, w = out["전세"], out["월세"]
+        self.assertEqual((j["이건물"]["건수"], j["이건물"]["보증금"]), (2, "8억"))
+        self.assertEqual([x["보증금"] for x in j["이건물"]["최근"]], ["7억", "9억"])  # 최근 것 먼저
+        self.assertEqual([x["갱신"] for x in j["이건물"]["최근"]], [True, False])
+        self.assertEqual([(k["종류"], k["건수"]) for k in j["동네"]], [("아파트", 1)])  # 대치동은 빠짐
+        self.assertEqual((w["이건물"]["최근"][0]["보증금"], w["이건물"]["최근"][0]["월세"]), ("1억", "250만"))
+        self.assertEqual([(k["종류"], k["월세"]) for k in w["동네"]], [("단독다가구", "60만")])  # 지번 없는 주택은 동네로
+        self.assertEqual((out["미신청"], out["실패"]), ([], []))
+
+    def test_without_jibun(self):
+        out = rs.nearby_rents(self.SGG, "역삼1동", 1)
+        self.assertIsNone(out["전세"]["이건물"])
+        self.assertEqual(out["전세"]["동네"][0]["건수"], 3)
+
+    def test_closed_kinds_are_quiet_and_open_later_by_themselves(self):
+        self.fake.rent_closed = ("Apt", "Offi", "RH", "SH")
+        out = rs.nearby_rents(self.SGG, "역삼동", 3, "364")
+        self.assertEqual(out["미신청"], list(rs.RENT_KINDS))
+        self.assertEqual(out["전세"], {"이건물": None, "동네": []})
+        self.fake.rent_closed = ("Offi", "RH", "SH")  # 아파트만 승인됨 → 코드도 재시작도 없이
+        out = rs.nearby_rents(self.SGG, "역삼동", 3, "364")
+        self.assertEqual(out["미신청"], ["오피스텔", "연립다세대", "단독다가구"])
+        self.assertEqual(out["전세"]["이건물"]["건수"], 2)
+
+    def test_broken_kind_is_not_called_closed(self):
+        self.fake.rent_broken = ("Offi",)
+        out = rs.nearby_rents(self.SGG, "역삼동", 1, "364")
+        self.assertEqual((out["미신청"], out["실패"]), ([], ["오피스텔"]))
+
+    def test_cached_and_small(self):
+        rs.nearby_rents(self.SGG, "역삼동", 3, "364")
+        n = len(self.fake.calls)
+        rs.nearby_rents(self.SGG, "대치동", 3)
+        self.assertEqual(len(self.fake.calls), n)
+        row = [v[1] for k, v in rs._CACHE.items() if k[0] == "rt" and v[1]][0][0]
+        self.assertNotIn("buildYear", row)
+        for i in range(80):
+            rs._cached(("rt", "아파트", str(i), "202612"), 9, lambda i=i: rs._rent_month("아파트", str(i), "202612"))
+        self.assertLessEqual(len([k for k in rs._CACHE if k[0] == "rt"]), 49)
+
+    def test_sale_result_unchanged(self):
+        self.fake.rent_closed = ("Apt", "Offi", "RH", "SH")
+        self.assertEqual(rs.nearby_trades(self.SGG, "역삼동", 1)["결과"][0]["건수"], 2)
+
+
 @unittest.skipUnless(HAS_MCP and hasattr(rs.mcp, "custom_route"), "mcp 1.x 필요")
 class Routes(Base):
     def setUp(self):
@@ -226,6 +299,12 @@ class Routes(Base):
         self.assertEqual(r.status_code, 400)
         self.assertIn("동", r.json()["error"])
         self.assertEqual(self.c.get("/api/ping").json()["ok"], True)
+
+    def test_rents_route(self):
+        r = self.c.get("/api/rents?" + urllib.parse.urlencode({"sgg": "서울특별시 강남구", "dong": "역삼동", "jibun": "364"}),
+                       headers={"Origin": "https://garius0849.github.io"})
+        self.assertEqual((r.status_code, r.headers["access-control-allow-origin"]), (200, "*"))
+        self.assertEqual(r.json()["전세"]["이건물"]["건수"], 2)
 
     def test_hubtest_hides_key(self):
         r = self.c.get("/api/hubtest?" + urllib.parse.urlencode({"sgg": "서울특별시 강남구", "dong": "역삼동"}))
