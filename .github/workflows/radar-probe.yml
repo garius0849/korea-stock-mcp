@@ -7,15 +7,16 @@ permissions: {}
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
     steps:
       - run: |
-          for i in $(seq 1 40); do
+          sleep 2700 # 서버가 다시 잠들 때까지 기다린다
+          for i in $(seq 1 25); do
             t=$(date -u +%T)
             code=$(curl -s -D h.txt -o b.txt -w '%{http_code} %{time_total}s' --max-time 120 https://korea-stock-web-api.onrender.com/api/ping || true)
             echo "== $i $t $code"
             grep -iE '^(server|x-render|rndr|cf-mitigated|retry-after|content-type)' h.txt | tr -d '\r' || true
             head -c 160 b.txt | tr '\n' ' '; echo
             case "$code" in 200*) echo "깨어남"; exit 0;; esac
-            sleep 20
+            sleep 45
           done
