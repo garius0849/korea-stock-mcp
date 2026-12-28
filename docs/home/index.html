@@ -55,7 +55,7 @@ h1{font-size:clamp(34px,9vw,48px);line-height:1.05}
 <main>
 <p class="day" id="day">오늘</p>
 <h1>오늘은 뭐 할까요?</h1>
-<p class="lead">앱을 누르면 바로 열려요. 앱에서 "나가기"를 누르면 이 화면으로 돌아와요.</p>
+<p class="lead">앱을 누르면 바로 열려요.</p>
 <div class="apps">
   <a class="app radar" href="../"><span class="tag" id="t-radar"></span><img src="../apple-touch-icon.png" alt="" width="76" height="76"><h2>저평가 주식찾기</h2><p>시가총액 500억 미만 소형주 저평가 순위와 조건 검색</p><span class="go">열기 ›</span></a>
   <a class="app eng" href="../english-game/"><span class="tag" id="t-eng"></span><img src="../english-game/apple-touch-icon.png" alt="" width="76" height="76"><h2>상황별 필수회화게임</h2><p>비즈니스·일상·여행 영어를 스테이지로 익혀요</p><span class="go">열기 ›</span></a>
@@ -68,8 +68,6 @@ h1{font-size:clamp(34px,9vw,48px);line-height:1.05}
 </main>
 <script>
 {
-  // 여기서 앱을 열면 그 앱에 "나가기"(앱 홈으로)가 보여요. 바탕화면에 따로 둔 앱 아이콘으로 열면 나가기가 숨어요
-  document.querySelectorAll('a.app').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem('viaHome', '1'); } catch (e) {} }));
   const d = new Date();
   document.getElementById('day').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + '일월화수목금토'[d.getDay()] + '요일';
   // 풀던 판이 저장돼 있으면 카드에 "이어하기" 표시 (이 기기에 저장된 진도만 봐요)
