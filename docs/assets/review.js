@@ -350,23 +350,23 @@
   // 자본 변동·희석 (capital)
   function renderCapital(box, d) {
     var cb = d.cb || {}, dil = d.dilution || {}, ri = d.rights || {}, ev = d.events || {}, html = '';
-    var base = num(dil['현재 발행주식']), tot = num(dil['합계(완전 희석)']);
-    if (base && tot) {
-      var pct = (tot / base - 1) * 100;
-      facts.dil = pct;
-      html += '<div class="rv-big"><b class="num' + (pct >= 20 ? ' neg' : '') + '">' + (pct > 0 ? '+' : '') + fmt(pct, 1) + '%</b><span>미전환 CB가 모두 주식이 되면 늘어나는 주식 수<br><small class="num">' + fmt(base) + '주 → ' + fmt(tot) + '주 (' + esc(dil['발행주식 기준'] || '') + ' 발행주식 기준)</small></span></div>';
+    var X = KSValue.dilution(d);
+    if (X) {
+      var pct = X.pct, base = X.base, tot = X.total;
+      facts.dil = pct; facts.cbn = X.count; facts.cbw = X.wait.length;
+      html += '<div class="rv-big"><b class="num' + (pct >= 20 ? ' neg' : '') + '">' + (pct > 0 ? '+' : '') + fmt(pct, 1) + '%</b><span>미전환 CB가 모두 주식이 되면 늘어나는 주식 수<br><small class="num">' + fmt(base) + '주 → ' + fmt(tot) + '주 (' + esc(dil['발행주식 기준'] || '') + ' 발행주식 기준)</small></span></div>' +
+        (X.note ? '<p class="ok">' + esc(X.note) + '</p>' : '');
     } else if (dil.error) html += '<p class="fd-none">희석 계산: ' + esc(dil.error) + '</p>';
     var rows = cb['회차별'] || [];
     if (rows.length) {
       // 표 대신 회차별 카드: 아이폰 좁은 화면에서도 글자가 겹치거나 잘리지 않게
       html += '<ul class="rv-cbs">' + rows.map(function (r) {
-        var now = canConvert(r);
-        return '<li><div class="rv-cbh"><b>' + esc(r['회차']) + '회차</b>' + (now ? '<span class="vb bad">지금 전환 가능</span>' : now === false ? '<span class="vb">전환 기간 아님</span>' : '<span class="vb">기간 확인 필요</span>') + '</div>' +
+        var now = canConvert(r), p = KSValue.pay(r);
+        return '<li><div class="rv-cbh"><b>' + esc(r['회차']) + '회차</b>' + (p ? '<span class="vb">' + p.tag + '</span>' : now ? '<span class="vb bad">지금 전환 가능</span>' : now === false ? '<span class="vb">전환 기간 아님</span>' : '<span class="vb">기간 확인 필요</span>') + '</div>' +
           '<dl><div><dt>미전환 잔액</dt><dd class="num">' + eok(num(r['미전환 잔액(원)']) / 1e8) + '</dd></div><div><dt>현재 전환가</dt><dd class="num">' + fmt(r['현재 전환가(원)']) + '원</dd></div>' +
           '<div><dt>전환 가능 주식</dt><dd class="num">' + fmt(r['전환 가능 주식 수']) + '주</dd></div><div><dt>만기</dt><dd class="num">' + esc(r['만기'] || '–') + '</dd></div></dl>' +
-          (r['전환청구기간'] ? '<p class="ok">전환청구기간 ' + esc(r['전환청구기간']) + '</p>' : '') + '</li>';
+          (r['전환청구기간'] ? '<p class="ok">전환청구기간 ' + esc(r['전환청구기간']) + '</p>' : '') + (p ? '<p class="ok">' + KSValue.payNote(p) + '</p>' : '') + '</li>';
       }).join('') + '</ul>';
-      facts.cbn = rows.length;
     } else if (cb.error) html += '<p class="fd-none">전환사채: ' + esc(cb.error) + '</p>';
     else html += '<p class="fd-none">만기가 남은 전환사채가 없습니다.</p>';
     // 최근 유상증자 (정정 이력 포함)
@@ -523,7 +523,8 @@
       var t = f.trend, w = String(t.wins || '').match(/^(\d+)\/(\d+)/);
       L.push((w ? '최근 ' + w[2] + '년 중 영업흑자 ' + w[1] + '년' : '') + (t.sales != null ? (w ? ', ' : '') + t.year + '년 매출 ' + eok(t.sales) + (t.g != null ? '(전년 대비 ' + sg(t.g, 1) + '%)' : '') + ', 영업이익 ' + eok(t.op) : '') + '.');
     }
-    if (f.dil != null) L.push(f.dil > 0.05 ? '미전환 전환사채 ' + (f.cbn || '') + '건이 모두 전환되면 주식 수 ' + sg(f.dil, 1) + '%.' : '미전환 전환사채로 늘어날 주식은 없음.');
+    var wait = f.cbw ? '납입 전 전환사채 ' + f.cbw + '건' : '';
+    if (f.dil != null) L.push(f.dil > 0.05 ? '미전환 전환사채 ' + (f.cbn || '') + '건이 모두 전환되면 주식 수 ' + sg(f.dil, 1) + '%' + (wait ? '(' + wait + ' 제외)' : '') + '.' : wait ? wait + '이 있고, 납입된 전환사채로 늘어날 주식은 없음.' : '미전환 전환사채로 늘어날 주식은 없음.');
     if (f.major) L.push('최대주주 ' + f.major.name + ' ' + fmt(f.major.pct, 2) + '%, 특수관계인 합계 ' + fmt(f.major.sum, 2) + '%.');
     var risk = [];
     if (f.kwan) risk.push('최근 1년 관리종목 관련 공시 ' + f.kwan + '건');
