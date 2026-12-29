@@ -62,6 +62,28 @@
     for (k = 0; coupon > 0 && k < 400 && (t = back3(to, k)) > now; k++) v += coupon / 400 * pv(t);
     return v;
   }
+  // 회차(CB·BW)에 돈이 들어왔는지. company_server.py의 pay_wait와 같은 규칙이다. 납입일은 서버가 가장 최근 정정 공시 것을 준다
+  // due: 예정일이 오늘이거나 아직 안 됨. late: 예정일이 지난 지 7일이 안 됐고 그 뒤 잔액 공시도 없어 아직 확인하지 못함. null: 납입된 것으로 본다
+  function pay(r, today) {
+    var t = day(r['납입일']), now = day(today) || day(todayKST());
+    if (t == null) return null;
+    if (t >= now) return { k: 'due', t: t, tag: '납입예정 ' + dot(t) };
+    return now - t <= 7 * DAY && /^발행 결정 공시/.test(r['잔액 기준'] || r['기준'] || '') ? { k: 'late', t: t, tag: '납입 확인 전' } : null;
+  }
+  function payNote(p) {
+    return p.k === 'due' ? '아직 돈이 들어오지 않은 회차예요. 납입예정일은 ' + dot(p.t) + '이고, 정정 공시로 바뀔 수 있어요.'
+      : '납입예정일 ' + dot(p.t) + '이 지났지만 납입됐는지 아직 확인하지 못했어요.';
+  }
+  // 남은 CB가 모두 주식이 될 때의 주식 수. 납입 전 회차는 세지 않는다. count 센 회차 수, wait 납입 전이라 뺀 회차 번호, note 뺀 것을 알리는 한 줄
+  function dilution(cap, today) {
+    var c = cap || {}, d = c.dilution || {}, base = n(d['현재 발행주식']), rows = (c.cb || {})['회차별'] || [], wait = [], cb = 0;
+    if (!base) return null;
+    rows.forEach(function (r) { if (pay(r, today)) wait.push(r['회차']); else cb += n(r['전환 가능 주식 수']) || 0; });
+    var pend = n(d['유증 예정 신주']) || 0, tot = rows.length ? base + pend + cb : n(d['합계(완전 희석)']);
+    if (!tot) return null;
+    return { base: base, cb: rows.length ? cb : tot - base - pend, pend: pend, total: tot, pct: (tot / base - 1) * 100, count: rows.length - wait.length, wait: wait,
+      note: wait.length ? '아직 납입 전인 ' + wait.map(function (x) { return x + '회차'; }).join(', ') + '는 세지 않았어요.' : '' };
+  }
   function span(s) { var m = String(s || '').split('~'); return { from: day(m[0]), to: day(m[1]) }; }
   function rates(s) { var m = String(s || '').split('/'); return { coupon: n(m[0]), ytm: n(m[1]) }; }
   function badAssume(a) {
@@ -84,7 +106,7 @@
     if (o.why || (o.why = badAssume(a))) return o;
     var t = Math.max(0, (w.to - now) / DAY / 365);
     o.years = t; o.state = now > w.to ? 'over' : now < w.from ? 'before' : 'now';
-    o.unpaid = o.start != null && o.start > now;
+    o.pay = pay(r, a.today);
     o.x = k * o.red;                                              // 주식으로 바꾸려면 포기해야 하는 만기상환금(1주당)
     o.opt1 = call(a.price, o.x, t, a.vol / 100, Math.log(1 + a.rf / 100)); // 권리 1주 몫
     o.bond = k * bond(i.coupon, o.red, now, end, a.credit);
@@ -106,7 +128,7 @@
     if (o.why || (o.why = badAssume(a))) return o;
     o.years = Math.max(0, (w.to - now) / DAY / 365);
     o.state = now > w.to ? 'over' : now < w.from ? 'before' : 'now';
-    o.unpaid = o.start != null && o.start > now;
+    o.pay = pay(r, a.today);
     o.value = call(a.price, o.strike, o.years, a.vol / 100, Math.log(1 + a.rf / 100));
     o.now = Math.max(0, a.price - o.strike); // 지금 행사하면 남는 돈
     o.time = o.value - o.now;
@@ -149,7 +171,7 @@
       '<p class="kv-lg"><span><i></i>' + la + ' <b class="num">' + won(a) + '</b></span><span><i class="b"></i>' + lb + ' <b class="num">' + won(b) + '</b></span></p>';
   }
   function item(o) {
-    var isCb = o.kind === 'cb', act = isCb ? '전환' : '행사', st = o.unpaid ? '아직 납입 전' : { now: '지금 ' + act + ' 가능', before: act + ' 기간 전', over: act + ' 기간 끝남' }[o.state];
+    var isCb = o.kind === 'cb', act = isCb ? '전환' : '행사', st = o.pay ? o.pay.tag : { now: '지금 ' + act + ' 가능', before: act + ' 기간 전', over: act + ' 기간 끝남' }[o.state];
     var h = '<li><div class="rv-cbh"><b>' + esc(o.no) + '회차 ' + (isCb ? '전환사채' : '신주인수권') + '</b>' + (st ? '<span class="vb">' + st + '</span>' : '') + '</div>';
     if (o.why) return h + '<p class="kv-why">' + esc(o.why) + '</p>' + (o.basis ? '<p class="ok">' + src(o.basis) + '</p>' : '') + '</li>';
     if (isCb) {
@@ -158,6 +180,7 @@
         '<dl>' + cell('전환가', won(o.strike)) + cell('지금 주식으로 바꾸면', o.state === 'over' ? '바꿀 수 없음' : won(o.parity)) + cell('만기에 받는 돈', won(o.redeem)) +
         cell('남은 전환 기간', o.state === 'over' ? '없음' : long(o.years)) + '</dl>';
       h += '<p class="ok">' + (o.state === 'over' ? '금액은 모두 이 CB를 ' + won(o.strike) + '어치 가졌을 때의 값이에요.' : '이 CB는 ' + won(o.strike) + '어치가 주식 1주로 바뀌어요. 금액은 모두 그 1주 몫이라 주가와 바로 견줄 수 있어요.') + '</p>';
+      if (o.pay) h += '<p class="ok">' + payNote(o.pay) + '</p>';
       if (o.floor) h += '<p class="ok">지금 주식으로 바꾼 값이 모형 값보다 높아서, 바꾼 값을 그대로 적었어요.</p>';
       if (o.state === 'over') h += '<p class="ok">전환할 수 있는 기간이 ' + dot(o.to) + '에 끝나 채권 가치만 남았어요. 만기는 ' + dot(o.end) + '이에요.</p>';
       if (o.own > 0) h += '<p class="ok">남은 금액에는 회사가 사들여 갖고 있는 ' + eok(o.own) + '이 들어 있어요.</p>';
@@ -165,7 +188,8 @@
       h += '<div class="rv-big"><b class="num">' + won(o.value) + '</b><span>1주를 살 권리의 참고용 이론가' + (o.all != null ? '<br><small class="num">남은 ' + fmt(o.shares) + '주 전체로는 약 ' + eok(o.all) + '</small>' : '') + '</span></div>' +
         bar(o.now, Math.max(0, o.time), '지금 행사하면 남는 돈', '남은 기간의 가치') +
         '<dl>' + cell('행사가', won(o.strike)) + cell('남은 행사 기간', o.state === 'over' ? '없음' : long(o.years)) + '</dl>' +
-        (o.split ? '<p class="ok">' + (o.split === '분리' ? '사채와 따로 사고팔 수 있는 분리형이에요.' : '사채와 따로 팔 수 없는 비분리형이라, 권리만 떼어 낸 값이에요.') + '</p>' : '');
+        (o.split ? '<p class="ok">' + (o.split === '분리' ? '사채와 따로 사고팔 수 있는 분리형이에요.' : '사채와 따로 팔 수 없는 비분리형이라, 권리만 떼어 낸 값이에요.') + '</p>' : '') +
+        (o.pay ? '<p class="ok">' + payNote(o.pay) + '</p>' : '');
     }
     return h + '<p class="ok">' + (isCb ? '전환가' : '행사가') + ' 출처: ' + src(o.basis) + '</p></li>';
   }
@@ -236,6 +260,6 @@
     fill(); draw();
   }
 
-  var api = { RATE: RATE, RATE_SRC: RATE_SRC, rate: rate, rateNote: rateNote, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, when: when, atLine: atLine, calc: calc, render: render };
+  var api = { RATE: RATE, RATE_SRC: RATE_SRC, rate: rate, rateNote: rateNote, LIMITS: LIMITS, SCOPE: SCOPE, cdf: cdf, call: call, redemption: redemption, bond: bond, day: day, pay: pay, payNote: payNote, dilution: dilution, when: when, atLine: atLine, calc: calc, render: render };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KSValue = api;
 })(typeof window !== 'undefined' ? window : this);

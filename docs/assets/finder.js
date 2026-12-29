@@ -167,8 +167,9 @@
   function cbText(r) {
     if (r.cb === undefined) return '';
     if (!r.cb) return '<span class="cbn">CB 확인 안 됨</span>';
-    if (!r.cb.n) return '<span class="cbn">CB 없음</span>';
-    return '<span class="' + (r.flags.some(isCb) ? 'flag' : 'cbn') + '">CB 물량 ' + (r.cb.up < 0.1 ? '0.1% 미만' : fmt(r.cb.up, 1) + '%') + (r.cb.held >= 0.1 ? ' (회사 보유 ' + fmt(r.cb.held, 1) + '%)' : '') + '</span>';
+    var w = r.cb.wait ? '납입예정 CB ' + r.cb.wait + '건' : ''; // 돈이 아직 안 들어와 물량에 세지 않은 회차
+    if (!r.cb.n) return '<span class="cbn">' + (w || 'CB 없음') + '</span>';
+    return '<span class="' + (r.flags.some(isCb) ? 'flag' : 'cbn') + '">CB 물량 ' + (r.cb.up < 0.1 ? '0.1% 미만' : fmt(r.cb.up, 1) + '%') + (r.cb.held >= 0.1 ? ' (회사 보유 ' + fmt(r.cb.held, 1) + '%)' : '') + '</span>' + (w ? '<span class="cbn">' + w + '</span>' : '');
   }
   function isCb(f) { return f.indexOf('CB 물량') === 0; }
   function renderResults(d) {
