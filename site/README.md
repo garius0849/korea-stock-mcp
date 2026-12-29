@@ -86,9 +86,6 @@ DART 하루 한도(2만 번)를 종목 리뷰와 나눠 쓰므로 한 번에 6,0
 - 저장소는 Postgres(Neon 무료). Render `korea-stock-web-api`에 환경변수 `DATABASE_URL`을 넣으면 켜지고, 표는 서버가 알아서 만든다. 없으면 '준비하고 있어요'만 보인다.
   이 주소는 비밀번호와 같으니 저장소(GitHub)에 적지 않는다.
 - 알림: GitHub Actions `관심 종목 알림 확인`(.github/workflows/alerts.yml)이 평일 오전 7시~저녁 8시에 30분마다 `/api/alerts/run`을 부른다.
-  서버는 DART 전체 공시 목록에서 관심 종목 것만 골라 보내고, CB 공시면 `get_cb_status`로 전환가·남은 금액이 얼마나 달라졌는지 함께 적는다.
+  서버는 DART 전체 공시 목록에서 관심 종목 것을 모두 보내고(종류를 고르는 설정은 없다), CB 공시면 `get_cb_status`로 전환가·남은 금액이 얼마나 달라졌는지 함께 적는다.
   한 번 못 돌면 다음번에 빠진 날짜부터(최대 7일) 다시 본다.
-- 전환가 알림: 같은 확인에서 공시 알림을 보낸 뒤 네이버 시세(`_quotes`)를 받아, 주가가 CB 전환가 아래에서 전환가 이상으로 올라선 회차를 알린다(`members.py`의 `check_touch`, `touch_step`).
-  처음 볼 때 이미 전환가 위면 알리지 않는다. 한 번 알린 뒤에는 주가가 전환가의 95%(`REARM`) 이하로 내려갔다가 다시 닿아야 또 알리고, 같은 회차는 하루 한 번까지다.
-  전환청구 기간 안이고 회사 밖에 남은 CB가 있는 회차만 본다(`live`). 감자·액면분할로 기준가가 바뀐 날은 알리지 않고 상태만 새로 잡는다. 상태는 표 `cb_touch`에 종목·회차별로만 두고 회원 정보는 없다. 켜고 끄기는 `member.touch`.
 - 시험: `TEST_DATABASE_URL=<시험용 빈 Postgres> python -m unittest tests.test_members -v`
