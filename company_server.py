@@ -709,6 +709,21 @@ def _shares_after_splits(shares, src, splits):
     return shares, src
 
 
+PAY_DAYS = 7  # 납입예정일이 지나고 이만큼 연기(정정) 공시가 없으면 납입된 것으로 본다
+
+
+def pay_wait(row, today=None):
+    """돈이 아직 안 들어온 회차면 '납입예정'(예정일이 오늘이거나 아직) 또는 '납입 확인 전'(예정일이 막 지남), 아니면 None.
+    전환가 조정·전환청구 같은 잔액 공시가 나왔으면 예정일 바로 뒤라도 납입된 것. 화면의 site/cbvalue.js pay와 같은 규칙이다."""
+    day, today = _date(row.get("납입일")), today or date.today()
+    if not day:
+        return None
+    if day >= today:
+        return "납입예정"
+    fresh = (today - day).days <= PAY_DAYS and str(row.get("잔액 기준") or "").startswith("발행 결정 공시")
+    return "납입 확인 전" if fresh else None
+
+
 def _cb_kind(title):
     """CB 잔액에 영향을 주는 공시 종류. 해당 없으면 None"""
     if "철회" in title:
@@ -1132,13 +1147,15 @@ def get_rights_issue_timeline(company: str, days: int = 400) -> dict:
 @mcp.tool()
 def calc_dilution(company: str, pending_new_shares: int = 0, issued_shares: int = 0) -> dict:
     """유상증자 예정 신주(pending_new_shares)와 미전환 CB가 전부 주식이 됐을 때 총주식 수, 희석률, 5% 기준 주식 수를 계산합니다.
+    아직 돈이 들어오지 않은(납입 전) CB는 빼고 계산하고 따로 적어 줍니다.
     issued_shares를 비우면 최근 정기보고서의 발행주식총수를 씁니다."""
     name, corp, _ = _find(company)
     if not corp:
         return _not_found(company)
     base_src = "직접 입력"
     rep = _cb_report(corp)
-    rows = rep["rows"]
+    wait = [r for r in rep["rows"] if pay_wait(r)]
+    rows = [r for r in rep["rows"] if r not in wait]
     if not issued_shares:
         issued_shares, base_src = _shares_after_splits(*_issued_shares(corp), rep["splits"])
         if not issued_shares:
@@ -1151,6 +1168,7 @@ def calc_dilution(company: str, pending_new_shares: int = 0, issued_shares: int 
         "발행주식 기준": base_src,
         "유증 예정 신주": pending_new_shares,
         "CB 전환 주식(회차별)": {f"{r['회차']}회차": r["전환 가능 주식 수"] for r in rows},
+        **({"납입 전이라 뺀 CB": {f"{r['회차']}회차": {"전환 가능 주식 수": r["전환 가능 주식 수"], "납입예정일": r["납입일"], "상태": pay_wait(r)} for r in wait}} if wait else {}),
         "합계(완전 희석)": total,
         "현재 대비 배수": round(total / issued_shares, 2),
         "새로 생기는 주식 비중(%)": round((total - issued_shares) / total * 100, 1),

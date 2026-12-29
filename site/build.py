@@ -515,7 +515,7 @@ def method():
         ("영업이익 감소", "올해 누적 영업이익이 작년 같은 기간보다 적습니다. 올해 보고서가 없으면 지난 두 해를 견줍니다."),
         ("부채비율 200%+", "가장 최근 보고서에서 부채가 자본의 2배를 넘습니다."),
         ("작년 현금흐름 마이너스", "지난 사업연도에 본업에서 현금이 빠져나갔습니다. 순위 종목에만 표시합니다."),
-        ("CB 물량", "남은 전환사채가 지금 전환가로 모두 주식이 되면 주식 수가 10% 이상 늘어납니다. 회사가 되사서 들고 있는 CB도 다시 팔 수 있어 함께 셉니다. 새 CB 공시가 나온 회사는 다음 날 새로 계산하고, 아직 확인하지 못한 회사는 조건 검색에 'CB 확인 안 됨'으로 적습니다."),
+        ("CB 물량", "남은 전환사채가 지금 전환가로 모두 주식이 되면 주식 수가 10% 이상 늘어납니다. 회사가 되사서 들고 있는 CB도 다시 팔 수 있어 함께 셉니다. 아직 돈이 들어오지 않은(납입 전) CB는 세지 않습니다. 새 CB 공시가 나온 회사는 다음 날 새로 계산하고, 아직 확인하지 못한 회사는 조건 검색에 'CB 확인 안 됨'으로 적습니다."),
     ]
     sg = "".join(f"<dt>{E(a)}</dt><dd>{E(b)}</dd>" for a, b in sig)
     terms = [
@@ -621,7 +621,7 @@ def finder():
 </fieldset>
 <fieldset><legend>남은 전환사채(CB)</legend>
 <div class="chips" id="cbchips" role="group" aria-label="남은 전환사채"><button type="button" data-v="" aria-pressed="true">상관없음</button><button type="button" data-v="low" aria-pressed="false">많은 회사 빼기</button><button type="button" data-v="has" aria-pressed="false">남은 회사만</button><button type="button" data-v="high" aria-pressed="false">많은 회사만</button></div>
-<p class="fd-note">남은 CB가 모두 주식으로 바뀔 때 주식 수가 {CB_LINE}% 이상 늘어나면 '많은 회사'예요. 결과의 'CB 물량 12%'는 주식 수가 12% 늘어난다는 뜻이고, 회사가 되사서 들고 있는 CB도 함께 셉니다.</p>
+<p class="fd-note">남은 CB가 모두 주식으로 바뀔 때 주식 수가 {CB_LINE}% 이상 늘어나면 '많은 회사'예요. 결과의 'CB 물량 12%'는 주식 수가 12% 늘어난다는 뜻이고, 회사가 되사서 들고 있는 CB도 함께 셉니다. 아직 돈이 들어오지 않은 '납입예정' CB는 세지 않아요.</p>
 </fieldset>
 <fieldset><legend>빼고 보기</legend>
 <div class="checks">

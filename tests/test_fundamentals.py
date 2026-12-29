@@ -164,7 +164,7 @@ class Flags(unittest.TestCase):
     def test_cb_line(self):
         cb = lambda **r: {"cb": {"1": {"d": "", **r}}}
         self.assertEqual([fu.cb_much(cb(x=x), "1") for x in (1.094, 1.0994, 1.1, 1.5)], [False, False, True, True])
-        self.assertEqual(fu.cb_info(cb(x=1.1897, n=1, h=0.1278), "1"), {"n": 1, "up": 19.0, "held": 12.8, "d": ""})
+        self.assertEqual(fu.cb_info(cb(x=1.1897, n=1, h=0.1278), "1"), {"n": 1, "wait": 0, "up": 19.0, "held": 12.8, "d": ""})
         self.assertIsNone(fu.cb_info(cb(x=1.0), "2"))
         self.assertIsNone(fu.cb_info(None, "2"))
 
