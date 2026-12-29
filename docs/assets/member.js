@@ -91,18 +91,18 @@
     }, function (e) { if (e.status === 404 || e.status === 503) soon(); else fail(e, start); });
   }
   function soon() {
-    root.innerHTML = '<div class="fd-card"><h3>회원 기능을 준비하고 있어요</h3><p class="sub">곧 관심 종목을 담고 공시·CB 알림을 받을 수 있어요.</p></div>';
+    root.innerHTML = '<div class="fd-card"><h3>회원 기능을 준비하고 있어요</h3><p class="sub">곧 관심 종목을 담고 새 공시 알림을 받을 수 있어요.</p></div>';
   }
 
   // ---------- 가입·로그인 ----------
   function login(note) {
     root.innerHTML = '<div class="fd-card mb-login"><h3>버튼 한 번이면 시작돼요</h3>' +
-      '<p>비밀번호도, 이메일도 필요 없어요. 관심 종목을 담아 두면 새 공시와 CB 변동을 알려 드려요.</p>' +
+      '<p>비밀번호도, 이메일도 필요 없어요. 관심 종목을 담아 두면 새 공시를 모두 알려 드려요.</p>' +
       '<div class="ctl"><button class="btn big-btn" type="button" id="mb-new">새로 시작하기</button>' +
       '<button class="btn ghost big-btn" type="button" id="mb-old">이미 회원이에요</button></div>' +
       '<form class="mb-add" id="mb-code" hidden autocomplete="off"><input type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="30" aria-label="회원 코드" placeholder="회원 코드 16자리"><button class="btn" type="submit">로그인</button></form>' +
       '<p class="mb-msg" role="status">' + esc(note || '') + '</p>' +
-      '<p class="ok">이름·이메일·전화번호는 받지 않고, 관심 종목과 알림 설정만 저장해요. 탈퇴하면 바로 모두 지워요.</p></div>';
+      '<p class="ok">이름·이메일·전화번호는 받지 않고, 관심 종목과 알림에 필요한 것만 저장해요. 탈퇴하면 바로 모두 지워요.</p></div>';
     var f = $('#mb-code'), a = $('#mb-new');
     a.onclick = function () { enter('/api/member/signup', {}, a); };
     $('#mb-old').onclick = function () { f.hidden = false; $('input', f).focus(); };
@@ -140,18 +140,11 @@
       '<section class="fd-card"><h3>관심 종목 <small class="num" id="mb-n"></small></h3>' +
       '<form class="mb-add" role="search" autocomplete="off"><input type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" aria-label="담을 회사 이름 또는 종목코드" placeholder="회사 이름이나 종목코드로 담기"><button class="btn" type="submit">찾기</button></form>' +
       '<div id="mb-sug" aria-live="polite"></div><ul class="mb-list" id="mb-list"></ul></section>' +
-      '<section class="fd-card"><h3>알림 소식</h3><p class="sub">' + (my.checked ? '마지막 확인 ' + esc(my.checked) + '. ' : '') + '평일 오전 7시부터 저녁 8시까지 30분쯤마다 새 공시를 확인해요. 전환가에 닿은 소식도 여기에 쌓여요.</p>' +
-      '<div class="seg sm" role="group" aria-label="알림 종류"><button type="button" data-w="all">모든 공시</button><button type="button" data-w="cb">CB·증자만</button></div>' +
-      '<p class="mb-msg" role="status"></p><ul class="mb-news" id="mb-news"></ul></section>' +
-      // 서버가 아직 예전 것이면(배포 전) 전환가 알림 칸을 보이지 않는다
-      (my.touch == null ? '' : '<section class="fd-card" id="mb-touch"><h3>CB 전환가 알림</h3><p class="sub">담은 회사의 주가가 CB 전환가까지 올라오면 한 번 알려 드려요. 이 값부터는 CB가 주식으로 바뀌어 새 주식이 나올 수 있어요.</p>' +
-        '<div class="seg sm" role="group" aria-label="CB 전환가 알림"><button type="button" data-tc="1">켜기</button><button type="button" data-tc="0">끄기</button></div><p class="mb-tm" role="status"></p>' +
-        '<ul class="mb-rule"><li>평일 오전 7시부터 저녁 8시까지 30분쯤마다 그때 주가를 봐요. 알림이 늦을 수 있고, 그 사이 잠깐 닿았다가 내려가면 놓칠 수 있어요.</li>' +
-        '<li>이미 전환가 위에 있는 종목은 알리지 않아요. 전환가보다 5% 이상 내려갔다가 다시 닿으면 알려 드려요. 같은 회차는 하루 한 번까지예요.</li>' +
-        '<li>주식으로 바꿀 수 있는 기간이 아니거나 회사 밖에 남은 CB가 없는 회차는 빼요.</li></ul></section>') +
+      '<section class="fd-card"><h3>알림 소식</h3><p class="sub">' + (my.checked ? '마지막 확인 ' + esc(my.checked) + '. ' : '') + '평일 오전 7시부터 저녁 8시까지 30분쯤마다 새 공시를 확인해 모두 알려 드려요.</p>' +
+      '<ul class="mb-news" id="mb-news"></ul></section>' +
       (store.get('code') ? '<section class="fd-card"><h3>내 회원 코드</h3><p class="sub">다른 기기에서 로그인하거나 앱을 지웠다가 다시 쓸 때 필요해요. 메모 앱에 적어 두고 남에게 보여 주지 마세요.</p><p class="mb-code num">' + esc(store.get('code')) + '</p><button class="btn ghost" type="button" id="mb-copy">코드 복사</button></section>' : '') +
       '<section class="mb-out"><button type="button" id="mb-exit">로그아웃</button><button type="button" id="mb-del">회원 탈퇴</button></section>';
-    drawPush(); drawList(); drawNews(); drawTouch(); wire();
+    drawPush(); drawList(); drawNews(); wire();
     if (/^#news/.test(location.hash)) $('#mb-news').scrollIntoView();
   }
 
@@ -181,16 +174,11 @@
     return n.no + '회차 전환가' + (n.d < 0 ? '까지 ' + fmt(n.to * 100, 1) + '%' : n.d < 0.0005 ? '와 같음' : '보다 ' + fmt(n.d * 100, 1) + '% 위');
   }
 
-  function drawTouch() {
-    Array.prototype.forEach.call(root.querySelectorAll('[data-tc]'), function (b) { b.setAttribute('aria-pressed', (b.dataset.tc === '1') === my.touch); });
-  }
-
   function drawNews() {
     $('#mb-news').innerHTML = my.alerts.length ? my.alerts.map(function (a) {
       var url = /^https:\/\/dart\.fss\.or\.kr\//.test(a.url) || /^review\.html#[0-9A-Z]{6}$/.test(a.url) ? a.url : 'review.html#' + a.code;
-      return '<li><a href="' + esc(url) + '" rel="noopener"><b>' + esc(a.name) + '</b> ' + esc(a.title) + (a.body ? '<em' + (/전환가에 닿았어요$/.test(a.title) ? ' class="soft"' : '') + '>' + esc(a.body) + '</em>' : '') + '<small class="num">' + esc(a.at) + '</small></a></li>';
+      return '<li><a href="' + esc(url) + '" rel="noopener"><b>' + esc(a.name) + '</b> ' + esc(a.title) + (a.body ? '<em>' + esc(a.body) + '</em>' : '') + '<small class="num">' + esc(a.at) + '</small></a></li>';
     }).join('') : '<li class="fd-none">아직 소식이 없어요. 관심 종목에 새 공시가 뜨면 여기에 쌓여요.</li>';
-    Array.prototype.forEach.call(root.querySelectorAll('[data-w]'), function (b) { b.setAttribute('aria-pressed', b.dataset.w === my.want); });
   }
 
   // ---------- 알림 켜기 ----------
@@ -217,7 +205,7 @@
     }).catch(function (e) { pushOff(); pm(e.message, true); });
   }
   function pushOff() {
-    pushBox('알림 켜기', '관심 종목에 새 공시나 CB 변동이 생기면 이 아이폰으로 알려 드려요.', '<button class="btn" type="button">알림 켜기</button>');
+    pushBox('알림 켜기', '관심 종목에 새 공시가 뜨면 이 아이폰으로 모두 알려 드려요.', '<button class="btn" type="button">알림 켜기</button>');
     $('#mb-push .btn').onclick = function () {
       var b = this; b.disabled = true;
       Notification.requestPermission().then(function (p) {
@@ -234,7 +222,7 @@
     return call('/api/member/test', {}).then(function () { pm('시험 알림을 보냈어요. 곧 화면에 떠요.'); }, function (e) { pm(e.message, true); });
   }
   function pushOn(s) {
-    pushBox('알림이 켜져 있어요', '새 공시나 CB 변동이 생기면 이 기기로 알려 드려요.', '<button class="btn ghost" type="button" data-t>시험 알림</button><button class="btn ghost" type="button" data-o>알림 끄기</button>');
+    pushBox('알림이 켜져 있어요', '관심 종목에 새 공시가 뜨면 이 기기로 모두 알려 드려요.', '<button class="btn ghost" type="button" data-t>시험 알림</button><button class="btn ghost" type="button" data-o>알림 끄기</button>');
     $('#mb-push [data-t]').onclick = test;
     $('#mb-push [data-o]').onclick = function () {
       call('/api/member/push', { off: s.endpoint }).then(function () { return s.unsubscribe(); }).then(pushOff, function (e) { pm(e.message, true); });
@@ -269,19 +257,6 @@
       b.disabled = true;
       watch(b.parentNode.dataset.c, false).catch(function (x) { b.disabled = false; note(x.message, true); });
     };
-    Array.prototype.forEach.call(root.querySelectorAll('[data-w]'), function (b) {
-      b.onclick = function () {
-        call('/api/member/settings', { want: b.dataset.w }).then(function (d) { my.want = d.want; drawNews(); say(d.want === 'cb' ? '전환사채와 증자·감자 공시만 알려 드려요.' : '새 공시를 모두 알려 드려요.'); }, function (x) { say(x.message, true); });
-      };
-    });
-    Array.prototype.forEach.call(root.querySelectorAll('[data-tc]'), function (b) {
-      b.onclick = function () {
-        var p = $('.mb-tm', root), put = function (t, bad) { p.textContent = t; p.classList.toggle('neg', !!bad); };
-        call('/api/member/settings', { touch: b.dataset.tc === '1' }).then(function (d) {
-          my.touch = d.touch; drawTouch(); put(d.touch ? '전환가에 닿으면 알려 드려요.' : '전환가 알림을 껐어요. 공시 알림은 그대로 와요.');
-        }, function (x) { put(x.message, true); });
-      };
-    });
     var cp = $('#mb-copy');
     if (cp) cp.onclick = function () {
       Promise.resolve().then(function () { return navigator.clipboard.writeText(store.get('code')); })
