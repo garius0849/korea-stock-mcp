@@ -1,5 +1,5 @@
 name: radar-probe
-# 시험용: 잠든 서버가 어떤 답을 주고 언제 깨는지 주소 확인(ping)만으로 본다. 알림은 보내지 않는다
+# 시험용: 20분 동안 아무도 안 부른 서버가 바로 답하는지 주소 확인(ping)만으로 본다. 알림은 보내지 않는다
 on:
   push:
     branches: [radar-probe]
@@ -7,16 +7,15 @@ permissions: {}
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     steps:
       - run: |
-          sleep 2700 # 서버가 다시 잠들 때까지 기다린다
-          for i in $(seq 1 25); do
+          sleep 1200
+          for i in 1 2 3 4 5; do
             t=$(date -u +%T)
             code=$(curl -s -D h.txt -o b.txt -w '%{http_code} %{time_total}s' --max-time 120 https://korea-stock-web-api.onrender.com/api/ping || true)
             echo "== $i $t $code"
             grep -iE '^(server|x-render|rndr|cf-mitigated|retry-after|content-type)' h.txt | tr -d '\r' || true
             head -c 160 b.txt | tr '\n' ' '; echo
-            case "$code" in 200*) echo "깨어남"; exit 0;; esac
-            sleep 45
+            sleep 30
           done
