@@ -4,7 +4,8 @@
   python site/update_cb.py [이번에 쓸 DART 요청 수]
 
 회사 한 곳의 기록: x 남은 CB가 지금 전환가로 모두 주식이 되면 주식 수가 몇 배인지 (종목 리뷰의 calc_dilution과 같은 셈)
-                n 잔액이 남은 회차 수, h 그중 회사가 되사서 들고 있는 CB가 차지하는 몫(지금 주식 수에 견준 비율)
+                아직 돈이 들어오지 않은(납입 전) 회차는 세지 않는다
+                n 잔액이 남은 회차 수, u 납입 전이라 뺀 회차 수, p 뺀 회차를 다시 볼 날, h 그중 회사가 되사서 들고 있는 CB가 차지하는 몫(지금 주식 수에 견준 비율)
                 d 계산한 날, s 그 뒤에 새 CB 공시가 나와 다시 계산해야 하는 회사
 기록이 없는 회사는 'CB 없음'이 아니라 '아직 확인 안 됨'이다.
 
@@ -63,14 +64,14 @@ def mark(ca, codes, last):
 
 
 def order(want, codes, now):
-    """다시 읽을 회사, 급한 순서로: 새 공시가 나온 곳, 회차 수가 없는 예전 기록, 아직 모르는 곳, 오래된 곳."""
+    """다시 읽을 회사, 급한 순서로: 새 공시가 나왔거나 납입예정일이 지난 곳, 회차 수나 납입 여부가 없는 예전 기록, 아직 모르는 곳, 오래된 곳."""
     def rank(c):
         r = codes.get(c)
         if not r:
             return 2, 0
-        if r.get("s"):
+        if r.get("s") or r.get("p", "9") <= now.isoformat():
             return 0, 0
-        if "n" not in r:
+        if "n" not in r or (r["n"] and "u" not in r):
             return 1, 0
         age = (now - datetime.strptime(r["d"], "%Y-%m-%d").date()).days
         return (3, -age) if age >= (FRESH if r["n"] else IDLE) else None
@@ -91,10 +92,14 @@ def one(ca, code, now):
         raise Unknown("전환가를 읽지 못함")
     if any(r.get("주의") for r in rows):
         raise Unknown("주식병합·분할 반영을 확인하지 못함")
+    wait = [r for r in rows if ca.pay_wait(r, now)]
+    rows = [r for r in rows if r not in wait]
     base, _ = ca._shares_after_splits(*ca._issued_shares(corp), rep["splits"])
     if not base:
         raise Unknown("발행주식 수를 찾지 못함")
-    out = {"x": round(1 + sum(r["전환 가능 주식 수"] for r in rows) / base, 4), "n": len(rows), "d": now.isoformat()}
+    out = {"x": round(1 + sum(r["전환 가능 주식 수"] for r in rows) / base, 4), "n": len(rows), "u": len(wait), "d": now.isoformat()}
+    if wait:  # 연기되면 새 공시가 나와 다시 읽고, 안 나오면 이날 납입된 것으로 센다
+        out["p"] = min((ca._date(r["납입일"]) + timedelta(days=ca.PAY_DAYS + 1)).isoformat() for r in wait)
     held = sum(r["전환 가능 주식 수"] - (r["외부 보유분 전환 가능 주식 수"] or 0) for r in rows)
     if held:
         out["h"] = round(held / base, 4)

@@ -192,12 +192,12 @@
   function renderCapital(box, d, price) {
     var cb = d.cb || {}, dil = d.dilution || {}, ri = d.rights || {}, ev = d.events || {};
     var html = '';
-    var base = num(dil['현재 발행주식']), cbn = cb['합계'] ? num(cb['합계']['전환 가능 주식 수']) : 0, pend = num(dil['유증 예정 신주']) || 0;
-    if (base) {
-      var tot = base + (cbn || 0) + pend, pct = function (v) { return (v / tot * 100); };
-      html += '<div class="fd-card"><h3>완전 희석 시 주식 수</h3><p class="dil-big"><b class="num cu">' + fmt((tot / base - 1) * 100, 1) + '%</b> 늘어남 <small>(' + fmt(base) + '주 → ' + fmt(tot) + '주)</small></p>' +
+    var X = KSValue.dilution(d);
+    if (X) {
+      var base = X.base, cbn = X.cb, pend = X.pend, tot = X.total, pct = function (v) { return (v / tot * 100); };
+      html += '<div class="fd-card"><h3>완전 희석 시 주식 수</h3><p class="dil-big"><b class="num cu">' + fmt((tot / base - 1) * 100, 1) + '%</b> 늘어남 <small>(' + fmt(base) + '주 → ' + fmt(tot) + '주)</small></p>' + (X.note ? '<p class="ok">' + esc(X.note) + '</p>' : '') +
         '<div class="dil" role="img" aria-label="주식 수 구성"><span class="d0" style="--w:' + pct(base).toFixed(2) + '%"></span>' + (cbn ? '<span class="d1" style="--w:' + pct(cbn).toFixed(2) + '%"></span>' : '') + (pend ? '<span class="d2" style="--w:' + pct(pend).toFixed(2) + '%"></span>' : '') + '</div>' +
-        '<div class="legend"><span><i class="k5"></i>현재 발행주식 ' + fmt(pct(base), 1) + '%</span>' + (cbn ? '<span><i class="k6"></i>CB 전환 가능 ' + fmt(cbn) + '주 · ' + fmt(pct(cbn), 1) + '%</span>' : '<span>미전환 CB 없음</span>') + (pend ? '<span><i class="k7"></i>유증 예정 ' + fmt(pend) + '주</span>' : '') + '</div></div>';
+        '<div class="legend"><span><i class="k5"></i>현재 발행주식 ' + fmt(pct(base), 1) + '%</span>' + (cbn ? '<span><i class="k6"></i>CB 전환 가능 ' + fmt(cbn) + '주 · ' + fmt(pct(cbn), 1) + '%</span>' : '<span>' + (X.wait.length ? '납입된 CB 없음' : '미전환 CB 없음') + '</span>') + (pend ? '<span><i class="k7"></i>유증 예정 ' + fmt(pend) + '주</span>' : '') + '</div></div>';
     } else if (dil.error) html += '<p class="ok">희석 계산: ' + esc(dil.error) + '</p>';
     var rows = cb['회차별'] || [];
     if (rows.length) {
@@ -206,12 +206,12 @@
         var cv = num(r['현재 전환가(원)']), fl = num(r['리픽싱 하한(원)']), gap = px && cv ? (px / cv - 1) * 100 : null;
         var lo = Math.min.apply(null, [cv, fl, px].filter(Boolean)) * 0.85, hi = Math.max.apply(null, [cv, fl, px].filter(Boolean)) * 1.15;
         var P = function (v) { return ((v - lo) / (hi - lo) * 100).toFixed(1) + '%'; };
-        var can = canConvert(r);
-        return '<div class="fd-card cb"><div class="cb-h"><b>' + esc(r['회차']) + '회차</b><span class="' + (can ? 'pill on' : 'pill') + '">' + (can ? '지금 전환 가능' : can === false ? '전환 기간 아님' : '전환 기간 확인 필요') + '</span></div>' +
+        var can = canConvert(r), p = KSValue.pay(r);
+        return '<div class="fd-card cb"><div class="cb-h"><b>' + esc(r['회차']) + '회차</b><span class="' + (can && !p ? 'pill on' : 'pill') + '">' + (p ? p.tag : can ? '지금 전환 가능' : can === false ? '전환 기간 아님' : '전환 기간 확인 필요') + '</span></div>' +
           '<div class="cb-k"><div><small>미전환 잔액</small><b class="num">' + eok(num(r['미전환 잔액(원)']) / 1e8) + '</b></div><div><small>전환 가능 주식</small><b class="num">' + fmt(r['전환 가능 주식 수']) + '주</b></div><div><small>만기</small><b class="num">' + esc(r['만기'] || '–') + '</b></div></div>' +
           (cv ? '<div class="gauge">' + (fl ? '<i class="g-fl' + edge(P(fl)) + '" style="--x:' + P(fl) + '"><span>하한 ' + fmt(fl) + '</span></i>' : '') + '<i class="g-cv' + edge(P(cv)) + '" style="--x:' + P(cv) + '"><span>전환가 ' + fmt(cv) + '</span></i>' + (px ? '<i class="g-px' + edge(P(px)) + '" style="--x:' + P(px) + '"><span>주가 ' + fmt(px) + '</span></i>' : '') + '</div>' : '') +
           (gap != null ? '<p class="cb-n ' + (gap > 0 ? 'w' : '') + '">' + (gap > 0 ? '주가가 전환가보다 ' + fmt(gap, 1) + '% 높아 전환 후 매도 물량이 나올 수 있어요.' : '주가가 전환가보다 ' + fmt(-gap, 1) + '% 낮아 당장 전환 이점은 적어요. 리픽싱으로 전환가가 내려갈 수 있어요.') + '</p>' : '') +
-          '<p class="ok">전환청구기간 ' + esc(r['전환청구기간'] || '–') + ' · 이자율 ' + esc(r['표면/만기 이자율(%)'] || '–') + '%</p></div>';
+          '<p class="ok">전환청구기간 ' + esc(r['전환청구기간'] || '–') + ' · 이자율 ' + esc(r['표면/만기 이자율(%)'] || '–') + '%</p>' + (p ? '<p class="ok">' + KSValue.payNote(p) + '</p>' : '') + '</div>';
       }).join('') + '</div>';
     } else html += '<p class="fd-none">만기가 남은 전환사채가 없습니다.</p>';
     // 3년 공시 목록

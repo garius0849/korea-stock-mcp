@@ -27,11 +27,27 @@ class One(unittest.TestCase):
 
     def test_values(self):
         self.assertEqual(self.run_one([]), {"x": 1.0, "n": 0, "d": "2026-12-28"})
-        self.assertEqual(self.run_one([row(190, 62), row(10)]), {"x": 1.2, "n": 2, "h": 0.128, "d": "2026-12-28"})
+        self.assertEqual(self.run_one([row(190, 62), row(10)]), {"x": 1.2, "n": 2, "u": 0, "h": 0.128, "d": "2026-12-28"})
+
+    def test_not_paid_yet(self):
+        """아이오케이이엔엠(078860)의 2026-12-29 실제 숫자: 23회차는 2027-01-14 납입예정이라 세지 않는다"""
+        base, first = 6177188, "발행 결정 공시(이후 잔액 공시를 찾지 못함)"
+        rows = [{**row(3361064), "납입일": "2025-02-07"}, {**row(1830831), "납입일": "2024-07-10", "잔액 기준": first},
+                {**row(5235602), "회차": 23, "납입일": "2027-01-14", "잔액 기준": first}]
+        self.assertEqual(self.run_one(rows, base), {"x": 1.8405, "n": 2, "u": 1, "p": "2027-01-22", "d": "2026-12-28"})
+        self.assertEqual(self.run_one(rows[2:], base), {"x": 1.0, "n": 0, "u": 1, "p": "2027-01-22", "d": "2026-12-28"})
+
+    def test_when_it_counts(self):
+        first = "발행 결정 공시(이후 잔액 공시를 찾지 못함)"
+        r = lambda src=first: {"납입일": "2027-01-14", "잔액 기준": src}
+        for day, src, want in ((date(2026, 12, 29), first, "납입예정"), (date(2027, 1, 14), first, "납입예정"), (date(2027, 1, 15), first, "납입 확인 전"),
+                               (date(2027, 1, 21), first, "납입 확인 전"), (date(2027, 1, 22), first, None), (date(2027, 1, 16), "20270115 전환가액 조정 공시", None)):
+            self.assertEqual(ca.pay_wait(r(src), day), want, day)
+        self.assertIsNone(ca.pay_wait({"납입일": None}, NOW))
 
     def test_same_as_review(self):
         """종목 리뷰가 쓰는 calc_dilution과 같은 배수"""
-        rows = [row(190, 62), row(10)]
+        rows = [row(190, 62), row(10), {**row(500), "회차": 2, "납입일": "2099-01-01"}]
         with mock.patch.object(ca, "_find", lambda c: ("회사", "corp", c)), mock.patch.object(ca, "_cb_report", lambda c: {"rows": rows, "splits": []}), \
                 mock.patch.object(ca, "_issued_shares", lambda c: (1000, "3분기")):
             self.assertEqual(ca.calc_dilution("000010")["현재 대비 배수"], round(uc.one(ca, "000010", NOW)["x"], 2))
@@ -45,8 +61,12 @@ class One(unittest.TestCase):
 class Order(unittest.TestCase):
     def test_order(self):
         codes = {"A": {"x": 1.0, "n": 0, "d": "2026-12-01"}, "B": {"x": 1.2, "n": 1, "d": "2026-12-01"}, "C": {"x": 1.2, "n": 1, "d": "2026-12-20"},
-                 "D": {"x": 1.0, "d": "2026-12-27"}, "E": {"x": 1.0, "n": 0, "d": "2026-12-27", "s": "2026-12-28"}, "G": {"x": 1.0, "n": 0, "d": "2026-10-01"}}
-        self.assertEqual(uc.order(list("ABCDEFG"), codes, NOW), ["E", "D", "F", "G", "B"])
+                 "D": {"x": 1.0, "d": "2026-12-27"}, "E": {"x": 1.0, "n": 0, "d": "2026-12-27", "s": "2026-12-28"}, "G": {"x": 1.0, "n": 0, "d": "2026-10-01"},
+                 "H": {"x": 1.0, "n": 0, "u": 1, "p": "2026-12-28", "d": "2026-12-27"}, "I": {"x": 1.0, "n": 0, "u": 1, "p": "2026-12-29", "d": "2026-12-27"},
+                 "J": {"x": 1.2, "n": 1, "d": "2026-12-27"}}  # H는 다시 볼 날이 됐고, J는 납입 여부를 모르는 예전 기록
+        for c in "BC":
+            codes[c]["u"] = 0
+        self.assertEqual(uc.order(list("ABCDEFGHIJ"), codes, NOW), ["E", "H", "D", "J", "F", "G", "B"])
 
     def test_eligible(self):
         f = lambda op, eq: {"op": op, "eq": eq}
@@ -90,8 +110,8 @@ class Collect(unittest.TestCase):
 
     def test_run(self):
         d, calls, said = self.go()
-        self.assertEqual(d["codes"], {"000010": {"x": 1.3, "n": 1, "d": "2026-12-28"}, "000020": {"x": 1.0, "n": 0, "d": "2026-12-27"},
-                                      "000030": {"x": 1.3, "n": 1, "d": "2026-12-28"}})  # 000040은 기록 없음 = 확인 안 됨
+        self.assertEqual(d["codes"], {"000010": {"x": 1.3, "n": 1, "u": 0, "d": "2026-12-28"}, "000020": {"x": 1.0, "n": 0, "d": "2026-12-27"},
+                                      "000030": {"x": 1.3, "n": 1, "u": 0, "d": "2026-12-28"}})  # 000040은 기록 없음 = 확인 안 됨
         self.assertEqual((d["seen"], calls.count("000040")), ("2026-12-28", 2))  # 잠깐 끊긴 것일 수 있어 한 번 더
         self.assertNotIn("키가", said)
 

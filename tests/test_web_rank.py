@@ -100,7 +100,7 @@ class Same(unittest.TestCase):
         self.assertEqual(ask(cb="high", exclude="admin"), (["000020"], 0))
         self.assertEqual(ask(cb="딴것"), ask())
         cb = {x["code"]: x["cb"] for x in self.screen(roe_min=5)["results"]}
-        self.assertEqual(cb["000020"], {"n": 2, "up": 50.0, "held": 20.0, "d": "2026-12-27"})
+        self.assertEqual(cb["000020"], {"n": 2, "wait": 0, "up": 50.0, "held": 20.0, "d": "2026-12-27"})
         self.assertEqual((cb["000040"]["up"], cb["000010"]["n"], cb["000030"]), (3.2, 0, None))
 
     def test_no_condition_same_as_before(self):

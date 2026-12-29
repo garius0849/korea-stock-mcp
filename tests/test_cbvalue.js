@@ -69,4 +69,16 @@ let q = K.calc({ cb: { '회차별': [row({})] }, bw: {} }, { price: 2755, vol: 5
 assert(q.assume.rf === 3.2 && q.assume.credit === 9.5); // 안 넣으면 화면에 넣어 준 금리
 assert.strictEqual(K.calc({}, { price: 1, vol: 1, rf: 5, credit: 12 }).assume.credit, 12); // 직접 넣은 값이 먼저
 assert.strictEqual(K.rateNote('2027-01-07'), ''); assert(/2026\.12\.28 금리를 쓰고/.test(K.rateNote('2027-01-08')));
+// 납입 전 회차: 아이오케이이엔엠의 2026-12-29 실제 숫자. 23회차는 희석에 넣지 않는다. company_server.py의 pay_wait와 같은 규칙
+const FIRST = '발행 결정 공시(이후 잔액 공시를 찾지 못함)', PR = (no, sh, pay, src) => ({ '회차': no, '전환 가능 주식 수': sh, '납입일': pay, '잔액 기준': src || '20260807 전환가액 조정 공시' });
+const CAP = { dilution: { '현재 발행주식': 6177188, '유증 예정 신주': 0, '합계(완전 희석)': 16604685 }, cb: { '회차별': [PR(21, 3361064, '2025-02-07'), PR(22, 1830831, '2024-07-10'), PR(23, 5235602, '2027-01-14', FIRST)] } };
+let x = V.dilution(CAP, '2026-12-29');
+near(x.pct, 84.05, 0.005, '납입 전을 뺀 희석'); assert(x.total === 11369083 && x.count === 2 && x.wait.join() === '23' && /23회차/.test(x.note));
+[['2026-12-29', 'due'], ['2027-01-14', 'due'], ['2027-01-15', 'late'], ['2027-01-21', 'late'], ['2027-01-22', undefined]].forEach(d => assert.strictEqual((V.pay(CAP.cb['회차별'][2], d[0]) || {}).k, d[1], d[0]));
+assert.strictEqual(V.pay(PR(23, 1, '2027-01-14'), '2027-01-16'), null); // 전환가 조정 공시가 나왔으면 바로 센다
+assert.strictEqual(V.pay(CAP.cb['회차별'][2], '2026-12-29').tag, '납입예정 2027.01.14');
+near(V.dilution(CAP, '2027-01-22').pct, 168.8, 0.05, '납입된 뒤'); assert.strictEqual(V.dilution(CAP, '2027-01-22').note, '');
+assert.strictEqual(V.dilution({ dilution: { error: 'x' } }), null); assert.strictEqual(V.dilution({ dilution: CAP.dilution, cb: { error: 'x' } }).total, 16604685);
+assert.strictEqual(V.dilution({ dilution: { '현재 발행주식': 100, '합계(완전 희석)': 100 }, cb: { info: '없음' } }).pct, 0);
+assert.strictEqual(one({ '납입일': '2027-01-14' }).pay.k, 'due');
 console.log('모두 맞음');

@@ -195,11 +195,11 @@ CB_LINE = 10  # 남은 전환사채가 모두 주식이 되면 주식 수가 10%
 
 def cb_info(status, code):
     """화면에 적을 남은 CB. 아직 읽지 못한 회사는 None이고, 'CB 없음'(n=0)과 다르다.
-    n 잔액이 남은 회차 수, up 모두 주식이 되면 늘어나는 주식 수(%), held 그중 회사가 들고 있는 몫(%p), d 계산한 날"""
+    n 잔액이 남은 회차 수, wait 아직 돈이 안 들어와 세지 않은 회차 수, up 모두 주식이 되면 늘어나는 주식 수(%), held 그중 회사가 들고 있는 몫(%p), d 계산한 날"""
     r = ((status or {}).get("cb") or {}).get(code)
     if not r:
         return None
-    return {"n": r["n"] if "n" in r else int(r["x"] > 1), "up": round((r["x"] - 1) * 100, 1), "held": round(r.get("h", 0) * 100, 1), "d": r["d"]}
+    return {"n": r["n"] if "n" in r else int(r["x"] > 1), "wait": r.get("u", 0), "up": round((r["x"] - 1) * 100, 1), "held": round(r.get("h", 0) * 100, 1), "d": r["d"]}
 
 
 def cb_much(status, code):

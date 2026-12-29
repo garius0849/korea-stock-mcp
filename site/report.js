@@ -179,8 +179,8 @@
     facts.name = name; facts.cap = cap; facts.market = mkt; facts.ind = s.ind || pr.ind;
     var TR = D.trend || {}, TY = TR['연도별'] || [], TS = TR['요약'] || {}, last = TY[TY.length - 1];
     if (last) facts.trend = { wins: TS['영업흑자 연수'], year: last['연도'], sales: num(last['매출액']), g: num(last['매출 증가율(%)']), op: num(last['영업이익']) };
-    var C = D.capital || {}, dil = C.dilution || {}, cb = C.cb || {}, CR = cb['회차별'] || [], b0 = num(dil['현재 발행주식']), b1 = num(dil['합계(완전 희석)']);
-    if (b0 && b1) facts.dil = (b1 / b0 - 1) * 100; if (CR.length) facts.cbn = CR.length;
+    var C = D.capital || {}, dil = C.dilution || {}, cb = C.cb || {}, CR = cb['회차별'] || [], DX = window.KSValue.dilution(C), b0 = DX && DX.base, b1 = DX && DX.total;
+    if (DX) { facts.dil = DX.pct; facts.cbn = DX.count; facts.cbw = DX.wait.length; }
     var HO = (D.holders || {}).holders || {}, HM = HO['최대주주 현황'] || {}, HL = (HM['명단'] || []).slice().sort(function (a, b) { return (num(b['지분율(%)']) || 0) - (num(a['지분율(%)']) || 0); });
     var hsum = HL.reduce(function (a, r) { return a + (num(r['지분율(%)']) || 0); }, 0);
     if (HL.length) facts.major = { name: HL[0]['이름'], pct: num(HL[0]['지분율(%)']), sum: hsum };
@@ -281,10 +281,12 @@
     part('capital', '전환사채·유상증자와 희석', '', 60, function () {
       if (facts.dil != null && !CR.length && facts.dil < 0.05) f.para('지금 발행주식은 ' + fmt(b0) + '주입니다.');
       else if (facts.dil != null) f.para('남은 전환사채가 모두 주식이 되면 주식 수가 ' + fmt(b0) + '주에서 ' + fmt(b1) + '주로 ' + (facts.dil > 0.05 ? fmt(facts.dil, 1) + '% 늘어납니다.' : '거의 그대로입니다.'), { b: 1, c: facts.dil >= 20 ? WARN : INK });
+      if (DX && DX.note) f.para(stiff(DX.note));
       else if (dil.error) f.para('희석 계산: ' + tidy(dil.error), { c: MUT });
       if (CR.length) { f.table([['회차', 38], ['남은 금액', 110, 'r'], ['현재 전환가', 60, 'r'], ['바꿀 수 있는 주식', 80, 'r'], ['만기', 62, 'r'], ['전환청구기간', 142]], CR.map(function (r) {
-        var now = K.canConvert(r); var own = num(r['회사 보유분(원)']); return [r['회차'] + '회차', eok(num(r['미전환 잔액(원)']) / 1e8) + (own > 0 ? ' (회사 보유 ' + eok(own / 1e8) + ')' : ''), fmt(r['현재 전환가(원)']) + '원', fmt(r['전환 가능 주식 수']) + '주', r['만기'], (r['전환청구기간'] || '–') + (now ? ' (지금 전환 가능)' : now === false ? ' (전환 기간 아님)' : '')];
-      })); f.note('바꿀 수 있는 주식 수는 현재 전환가 기준이라, 전환가가 내려가면(리픽싱) 늘어납니다.'); }
+        var now = K.canConvert(r), p = window.KSValue.pay(r); var own = num(r['회사 보유분(원)']); return [r['회차'] + '회차', eok(num(r['미전환 잔액(원)']) / 1e8) + (own > 0 ? ' (회사 보유 ' + eok(own / 1e8) + ')' : ''), fmt(r['현재 전환가(원)']) + '원', fmt(r['전환 가능 주식 수']) + '주', r['만기'], (r['전환청구기간'] || '–') + (p ? ' (' + p.tag + ')' : now ? ' (지금 전환 가능)' : now === false ? ' (전환 기간 아님)' : '')];
+      })); CR.forEach(function (r) { var p = window.KSValue.pay(r); if (p) f.note(r['회차'] + '회차: ' + stiff(window.KSValue.payNote(p))); });
+        f.note('바꿀 수 있는 주식 수는 현재 전환가 기준이라, 전환가가 내려가면(리픽싱) 늘어납니다.'); }
       else f.para(cb.error ? '전환사채: ' + tidy(cb.error) : '만기가 남은 전환사채가 없습니다.');
       var RI = ((C.rights || {})['건별 이력'] || []).slice(0, 3), ev = C.events || {}, cnt = [];
       Object.keys(ev).forEach(function (k) { if (Array.isArray(ev[k]) && ev[k].length) cnt.push(k + ' ' + ev[k].length + '건'); });
@@ -305,6 +307,7 @@
       if (B.length) f.table([['전환사채', 46], ['전환가', 56, 'r'], ['전환가당 이론가', 74, 'r'], ['채권 가치', 60, 'r'], ['주식으로 바꿀 권리', 82, 'r'], ['지금 주식으로 바꾸면', 86, 'r'], ['남은 전환 기간', 88]], B.map(function (o) {
         return [o.no + '회차', won(o.strike), { t: won(o.value), b: 1 }, won(o.bond), won(Math.max(0, o.opt)), o.state === 'over' ? '–' : won(o.parity), left(o)];
       }));
+      B.concat(S).forEach(function (o) { if (o.pay) f.note(o.no + '회차 ' + (o.kind === 'cb' ? '전환사채' : '신주인수권') + ': ' + o.pay.tag); });
       if (B.length) f.note('전환사채 금액은 모두 전환가만큼, 곧 주식 1주로 바뀌는 몫의 값이라 주가와 바로 견줄 수 있습니다.');
       if (S.length) f.table([['신주인수권', 48], ['1주를 살 권리의 이론가', 100, 'r'], ['지금 행사하면 남는 돈', 96, 'r'], ['남은 기간의 가치', 80, 'r'], ['행사가', 62, 'r'], ['남은 행사 기간', 106]], S.map(function (o) {
         return [o.no + '회차', { t: won(o.value), b: 1 }, won(o.now), won(Math.max(0, o.time)), won(o.strike), left(o)];
