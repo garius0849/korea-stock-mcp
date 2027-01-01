@@ -161,7 +161,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2027-01-01-3';
+const BUILD = '2027-01-01-4';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -1039,6 +1039,7 @@ $('sf').onsubmit = async e => {
     findPrice(q);
     return;
   }
+  closeSheet(); // 열려 있던 시세·건물 창이 찾은 곳 목록을 가리지 않게 닫아요
   const ask = parseAsk(q);
   if (ask) { // "미금역 근처 카페" 같은 질문
     try { showAsk(await askNearby(ask), box); } catch (err) { box.innerHTML = '<p class="err" style="padding:12px 16px;margin:0">근처 장소를 찾지 못했어요. 잠시 뒤 다시 해 주세요.</p>'; }
