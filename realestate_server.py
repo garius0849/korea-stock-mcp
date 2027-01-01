@@ -42,7 +42,8 @@ NOTE = "국토교통부 실거래 신고 자료 기준(신고 기한 30일이라
 KINDS = {
     "아파트": ("RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev", "RTMSDataSvcAptRent/getRTMSDataSvcAptRent"),
     "오피스텔": ("RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade", "RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent"),
-    "연립다세대": ("RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade", "RTMSDataSvcRHRent/getRTMSDataSvcRHRent"),
+    # 연립다세대 매매만 끝에 2가 붙은 새 주소(2026년 12월에 바뀜). 옛 주소는 활용신청을 해도 403
+    "연립다세대": ("RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2", "RTMSDataSvcRHRent/getRTMSDataSvcRHRent"),
     "단독다가구": ("RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade", "RTMSDataSvcSHRent/getRTMSDataSvcSHRent"),
     "토지": ("RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade", None),
     "상업업무용": ("RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade", None),
@@ -83,8 +84,20 @@ def _key():
 def _get(url, params, timeout=25):
     q = urllib.parse.urlencode(params)
     req = urllib.request.Request(f"{url}?{q}", headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:  # 포털이 본문에 적어 준 거절 이유를 오류에 붙임(인증키는 가림)
+        try:
+            why = re.sub(r"<[^>]*>|\s+", " ", e.read(2000).decode("utf-8", "ignore")).strip()
+        except Exception:
+            why = ""
+        key = str(params.get("serviceKey") or "")
+        for k in {key, urllib.parse.quote(key, safe=""), urllib.parse.quote_plus(key)} - {""}:
+            why = why.replace(k, "(인증키)")
+        if why:
+            e.msg = f"{e.msg} ({why[:200]})"
+        raise
 
 
 GW_HINT = {

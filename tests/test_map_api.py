@@ -1,6 +1,7 @@
 """지도 앱용 /api/building, /api/nearby 테스트. 인터넷과 인증키 없이 가짜 공공데이터 응답으로 돈다.
 실행: python -m unittest tests.test_map_api -v
 """
+import io
 import json
 import os
 import sys
@@ -407,6 +408,36 @@ class Price(Base):
         with mock.patch.object(rs, "_PX_MAX", 5):
             rs.price_view(self.SGG, self.DONG, "아파트", "시범한양", "91")
         self.assertLessEqual(len([k for k in rs._CACHE if k[0] == "px"]), 10)
+
+
+class Portal(unittest.TestCase):
+    def test_villa_sale_uses_the_new_address(self):
+        # 2026-12에 이 자료만 주소 끝에 2가 붙음. 나머지는 그대로
+        self.assertEqual(rs.KINDS["연립다세대"], ("RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2", "RTMSDataSvcRHRent/getRTMSDataSvcRHRent"))
+        self.assertEqual(rs.KINDS["오피스텔"][0], "RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade")
+
+    def test_new_villa_reply_is_read(self):  # 공식 명세의 응답 칸 이름
+        row = ("<item><sggCd>11170</sggCd><umdNm>후암동</umdNm><mhouseNm>드림빌</mhouseNm><jibun>48-8</jibun><buildYear>2015</buildYear>"
+               "<excluUseAr>29.9</excluUseAr><landAr>15.1</landAr><dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>3</dealDay>"
+               "<dealAmount>40,000</dealAmount><floor>2</floor><cdealType> </cdealType></item>")
+        xml = f"<response><header><resultCode>000</resultCode></header><body><items>{row}</items><totalCount>1</totalCount></body></response>"
+        asked = []
+        with mock.patch.object(rs, "_get", lambda url, params, timeout=25: asked.append(url) or xml.encode()), \
+                mock.patch.dict(os.environ, {"DATA_GO_KR_KEY": "k"}):
+            got = rs._px_month("11170", "연립다세대", "202611", False)
+        self.assertTrue(asked[0].endswith("/1613000/RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2"))
+        self.assertEqual((got[0]["이름"], got[0]["값"], got[0]["면적"], got[0]["날짜"]), ("드림빌", 40000, 29.9, "2026-11-03"))
+
+    def test_refusal_reason_is_kept_and_key_hidden(self):
+        key = "ab+/c=="
+        body = io.BytesIO(f"<e><msg>SERVICE KEY {urllib.parse.quote_plus(key)} / {key} DENIED</msg></e>".encode())
+        err = urllib.error.HTTPError("u", 403, "Forbidden", {}, body)
+        with mock.patch.object(rs.urllib.request, "urlopen", side_effect=err), self.assertRaises(urllib.error.HTTPError) as cm:
+            rs._get("https://x", {"serviceKey": key})
+        self.assertTrue(rs._denied(cm.exception))
+        self.assertIn("DENIED", str(cm.exception))
+        self.assertNotIn(key, str(cm.exception))
+        self.assertNotIn(urllib.parse.quote_plus(key), str(cm.exception))
 
 
 class Rents(Base):
