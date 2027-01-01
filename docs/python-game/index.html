@@ -115,6 +115,7 @@ button.ln:not([disabled]):hover{background:#18245a}
 .tin:disabled{opacity:.7}
 .askbox{margin-top:14px;padding:14px;border-radius:16px;background:var(--deep)}
 .askh{margin:0 0 8px;font-weight:800}
+.copybox{display:block;width:100%;margin-top:8px;font:13px/1.5 "Red Hat Mono",ui-monospace,monospace;white-space:pre}
 .askgo{display:flex;align-items:center;justify-content:center;margin-top:10px;text-decoration:none;text-align:center}
 .msg{margin:8px 0;padding:10px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
 .msg.me{background:var(--blue);margin-left:18%}
@@ -539,7 +540,7 @@ function getQ(id) {
 }
 
 // ===== 저장 =====
-const BUILD = '2027-01-01-1';
+const BUILD = '2027-01-01-2';
 const ONSITE = typeof location !== 'undefined' && /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -686,7 +687,7 @@ function start(mode, sid, base) {
 }
 function newQ() {
   const q = getQ(R.ids[R.i]);
-  R.picked = null; R.hint = false; R.sol = false; R.draft = ''; R.chat = []; R.askOpen = false; R.askDraft = ''; R.busy = false; R.askErr = ''; R.outSent = false;
+  R.picked = null; R.hint = false; R.sol = false; R.draft = ''; R.chat = []; R.askOpen = false; R.askDraft = ''; R.busy = false; R.askErr = ''; R.outSent = false; R.copied = 0; R.copyBox = false;
   R.ord = q.o ? shuffle(q.o.map((_, k) => k)) : null;
 }
 function judge(ok, q) {
@@ -811,6 +812,29 @@ function outPanel() {
     '<form class="tform" data-form="askout"><input id="askin" class="tin" autocomplete="off" enterkeyhint="go" placeholder="예: 왜 5.0이 나와요?" value="' + esc(R.askDraft || '') + '"></form>' +
     '<a class="btn main askgo" id="askgo" href="' + esc(outURL(R.askDraft)) + '" target="_blank" rel="noopener">Claude에게 물어보기</a>' +
     (R.outSent ? '<p class="tip">질문 글을 복사해 두었어요. Claude에 글이 안 들어가 있으면 입력칸을 길게 눌러 붙여넣기 하세요. 다 보고 이 화면으로 돌아오면 이어서 풀 수 있어요.</p>' : '') + '</div>';
+}
+
+// ===== 문제 복사 (정답은 빼고, 다른 곳에 붙여 묻기 좋게) =====
+function copyMsg(q) {
+  let s = '[파이썬 탐험대 문제] ' + KIND[q.t][0] + '\n' + (q.ask || defaultAsk(q)) + '\n';
+  if (q.c.length) s += '\n' + (q.t === 'line' ? q.c.map((l, i) => (i + 1) + ': ' + l).join('\n') : q.c.join('\n')) + '\n';
+  if (q.o && q.t !== 'line') s += '\n보기\n' + (R.ord || q.o.map((_, i) => i)).map((k, n) => (n + 1) + ') ' + q.o[k].replace(/\n/g, ' / ')).join('\n') + '\n';
+  return s.trim();
+}
+function copyQ() {
+  const q = getQ(R.ids[R.i]), text = copyMsg(q), myR = R;
+  const done = ok => { if (R !== myR) return; R.copied = ok ? 1 : 0; R.copyBox = !ok; render(); if (ok) setTimeout(() => { if (R === myR && R.copied === 1) { R.copied = 0; render(); } }, 4000); };
+  const old = () => {
+    try {
+      const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy'); document.body.removeChild(t); return ok;
+    } catch (e) { return false; }
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(old()));
+    else done(old());
+  } catch (e) { done(old()); }
 }
 
 // ===== 풀이 =====
@@ -941,8 +965,10 @@ function play() {
     (!done && !R.hint && hintText ? '<button class="chipb" data-act="hint">힌트 보기 (점수 절반)</button>' : '') +
     (done ? '<button class="chipb" data-act="sol" aria-expanded="' + !!R.sol + '">' + (R.sol ? '풀이 접기' : '풀이 보기') + '</button>' : '') +
     '<button class="chipb" data-act="askopen" aria-expanded="' + !!R.askOpen + '">' + (R.askOpen ? '질문 닫기' : '질문하기') + '</button>' +
+    '<button class="chipb" data-act="copyq">' + (R.copied === 1 ? '복사했어요' : '문제 복사') + '</button>' +
     (done && R.sol && SAMPLE ? '<button class="chipb" data-act="askexplain">Claude에게 더 쉽게 듣기</button>' : '') + '</div>';
-  const hint = R.hint ? '<div class="hint"><b>힌트</b> ' + esc(hintText) + '</div>' : '';
+  const copyNote = R.copied === 1 ? '<p class="tip" role="status">문제를 복사했어요. 채팅 입력칸을 길게 눌러 붙여넣기 하세요.</p>' : R.copyBox ? '<div class="hint"><b>복사가 막혀 있어요</b> 아래 글을 길게 눌러 전체 선택한 뒤 복사하세요.<textarea class="tin copybox" readonly rows="8">' + esc(copyMsg(q)) + '</textarea></div>' : '';
+  const hint = copyNote + (R.hint ? '<div class="hint"><b>힌트</b> ' + esc(hintText) + '</div>' : '');
   let res = '', nextBtn = '';
   if (done) {
     let head;
@@ -1019,6 +1045,7 @@ app.addEventListener('click', e => {
   else if (a === 'sol') { R.sol = !R.sol; render(); }
   else if (a === 'rsol') { R.solOpen = R.solOpen || {}; R.solOpen[t.dataset.n] = !R.solOpen[t.dataset.n]; render(); }
   else if (a === 'askexplain') { R.askOpen = true; ask('이 코드를 한 줄씩 쉬운 말로 풀어서 설명해 줘.'); }
+  else if (a === 'copyq') copyQ();
   else if (a === 'askopen') { R.askOpen = !R.askOpen; render(); if (R.askOpen) { const b = document.getElementById('askbox'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
   else if (a === 'quit') { if (view === 'play') persistR(); view = 'home'; R = null; PEND = null; render(); scrollTo(0, 0); }
   else if (a === 'again') start(R.mode, R.sid, R.base);
