@@ -778,6 +778,8 @@ def nearby_trades(sgg, dong, months=3, jibun=""):
                 same = bool(pr and pr[1:] == pj[1:])
             items.append({"이름": _name(r), "면적": _area(r), "층": (r.get("floor") or "").strip() or None,
                           "가격": _won(_num(r.get("dealAmount"))), "계약일": _date(r), "지번": jb or None, "같은지번": same})
+            if k == "단독다가구" and _num(r.get("plottageAr")):
+                items[-1]["대지"] = _num(r.get("plottageAr"))
         out.append({"종류": k, "건수": len(rows), "가격": _stats(ps), "최근": items})
     return {"지역": f"{sname} {dong}", "기간": f"최근 {len(yms)}개월", "결과": out,
             "실패": errs or None, "참고": NOTE}
@@ -885,6 +887,8 @@ def _px_month(code, kind, ym, rent):
                 x.update(용도=_shared((r.get("landUse") or "").strip()), 지분=bool((r.get("shareDealingType") or "").strip()))
             else:
                 x["년"] = _shared((r.get("buildYear") or "").strip())
+                if kind == "단독다가구":
+                    x["대지"] = _num(r.get("plottageAr"))
         if ok:
             rows.append(x)
     with _CLOCK:
@@ -1110,13 +1114,48 @@ def _price_land(rows):
     return {"보기": "토지", "종류": "토지", "지목": out, "지분": share}
 
 
+def _spread(xs):
+    xs = [x for x in xs if x]
+    return {"건수": len(xs), "중간값": _mid(xs), "최저": round(min(xs)), "최고": round(max(xs))} if xs else None
+
+
+def _price_house(sales, rents):
+    """단독·다가구: 단지가 없고 번지도 일부 가려져 나와서, 동네 단위로 대지 평당가와 거래 목록을 보여 줌.
+    집값은 땅 크기에 크게 좌우돼서 대지 평당가를 앞에 둠. 6개월 안에 거래가 없으면 1년치로 계산."""
+    def land_py(x):
+        return x["값"] / (x["대지"] / PYEONG) if x.get("대지") else None
+
+    def recent(xs):
+        now = [x for x in xs if x["날짜"][:7] >= _since(RECENT_MONTHS)]
+        return (now, RECENT_MONTHS) if now else (xs, PRICE_MONTHS)
+
+    out = []
+    for name in sorted({x["이름"] for x in sales + rents}, key=lambda n: (n != "단독", n != "다가구", n)):
+        s, l = (sorted((x for x in xs if x["이름"] == name), key=lambda x: x["날짜"], reverse=True) for xs in (sales, rents))
+        jeon, wol = [x for x in l if not x["월세"]], [x for x in l if x["월세"]]
+        (sn, sm), (jn, jm), (wn, wm) = recent(s), recent(jeon), recent(wol)
+        out.append({
+            "유형": name or "단독·다가구", "거래수": len(s) + len(l),
+            "매매": {**_spread([x["값"] for x in sn]), "개월": sm, "대지평당": _spread([land_py(x) for x in sn]),
+                   "연면적평당": _spread([_per_py(x) for x in sn])} if sn else None,
+            "전세": {"건수": len(jn), "개월": jm, "중간값": _mid([x["보증금"] for x in jn]),
+                   "최저": min(x["보증금"] for x in jn), "최고": max(x["보증금"] for x in jn)} if jn else None,
+            "월세": {"건수": len(wn), "개월": wm, "보증금": _mid([x["보증금"] for x in wn]), "월": _mid([x["월세"] for x in wn])} if wn else None,
+            "흐름": _flow([x for x in s if x.get("대지")], land_py),
+            "최근": {"매매": [{"날짜": x["날짜"], "동": x["동"], "지번": x["지번"], "대지": x["대지"], "면적": x["면적"], "준공": x["년"],
+                            "값": x["값"], "대지평당": round(land_py(x)) if x["대지"] else None} for x in s[:15]],
+                   "전세": [{"날짜": x["날짜"], "동": x["동"], "면적": x["면적"], "값": x["보증금"], "갱신": x["갱신"]} for x in jeon[:15]],
+                   "월세": [{"날짜": x["날짜"], "동": x["동"], "면적": x["면적"], "값": x["보증금"], "월": x["월세"], "갱신": x["갱신"]} for x in wol[:15]]}})
+    return {"보기": "단독", "종류": "단독다가구", "유형": out}
+
+
 def price_view(sgg, dong="", kind="", name="", jibun=""):
     """시세 화면용 자료. 단지(이름·번지)를 못 찾으면 그 동네 목록을 줌."""
     if not _sp(sgg):
         raise ValueError("시·군·구 이름이 필요해요.")
     k0 = _kind(kind) if (kind or "").strip() else ""
-    if k0 and k0 not in PRICE_KINDS + ("토지",):
-        raise ValueError("시세는 아파트·오피스텔·빌라·토지만 볼 수 있어요.")
+    if k0 and k0 not in PRICE_KINDS + ("단독다가구", "토지"):
+        raise ValueError("시세는 아파트·오피스텔·빌라·단독주택·토지만 볼 수 있어요.")
     dong = re.sub(r"\s+", " ", str(dong or "")).strip()
     d = _sp(dong)
     codes, rname = _price_codes(sgg, dong)
@@ -1126,6 +1165,14 @@ def price_view(sgg, dong="", kind="", name="", jibun=""):
         rows, no, bad = _px_rows(codes, "토지", False)
         out = _price_land([x for x in rows if _in_dong(x["동"], d)])
         return {**base, **out, "미신청": ["토지 매매"] if no else [], "못가져옴": bad}
+    if k0 == "단독다가구":
+        sales, no_s, bad = _px_rows(codes, k0, False)
+        rents, no_r, bad_r = _px_rows(codes, k0, True)
+        out = _price_house([x for x in sales if _in_dong(x["동"], d)], [x for x in rents if _in_dong(x["동"], d)])
+        if want:
+            out["안내"] = "단독주택은 국토부가 번지를 일부 가려서 줘서, 이 집만 따로 볼 수 없어요. 동네 거래를 보여 줘요."
+        return {**base, **out, "미신청": [f"단독·다가구 {t}" for t, n in (("매매", no_s), ("전월세", no_r)) if n],
+                "못가져옴": sorted(set(bad + bad_r))}
     first = None
     for kd in ([k0] if k0 else PRICE_KINDS if want else ["아파트"]):  # 종류를 모르면 차례로 찾음
         sales, no_s, bad = _px_rows(codes, kd, False)

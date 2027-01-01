@@ -110,7 +110,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 .pform input{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;padding:0 14px}
 .ptabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding-bottom:3px}
 .ptabs::-webkit-scrollbar{display:none}
-.ptabs .chip{flex:1 0 auto;padding:0 12px}
+.ptabs .chip{flex:1 0 auto;padding:0 10px}
 .ptabs .chip[aria-pressed="true"]{background:var(--acc);color:#2a1a00}
 .big1{font-size:26px;font-weight:800;line-height:1.2;margin:0}
 .ptable{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}
@@ -160,7 +160,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2027-01-01-1';
+const BUILD = '2027-01-01-2';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -728,7 +728,7 @@ async function loadNear(ctx, deal) {
     $('nearRetry').onclick = () => loadNear(ctx, deal);
   }
 }
-const trSub = t => [t.계약일, t.면적 ? Math.round(t.면적 * 10) / 10 + '㎡' : '', t.층 ? t.층 + '층' : '', t.지번].filter(Boolean).map(esc).join(' · ');
+const trSub = t => [t.계약일, t.대지 ? '대지 ' + Math.round(t.대지) + '㎡' : '', t.면적 ? (t.대지 ? '건물 ' : '') + Math.round(t.면적 * 10) / 10 + '㎡' : '', t.층 ? t.층 + '층' : '', t.지번].filter(Boolean).map(esc).join(' · ');
 function saleHtml(r) {
   let h = `<p class="muted">${esc(r.지역)} · ${esc(r.기간)}</p>`;
   if (!r.결과 || !r.결과.length) h += '<p class="muted">이 기간에 신고된 거래가 없어요.</p>';
@@ -736,7 +736,9 @@ function saleHtml(r) {
     h += `<div class="kind"><h4>${esc(k.종류)} <span class="muted">${k.건수}건 · 중간값 ${esc((k.가격 && k.가격.중앙값) || '-')}</span></h4>` +
       k.최근.map(t => `<div class="tr${t.같은지번 ? ' same' : ''}"><span>${esc(t.이름 || k.종류)}${t.같은지번 ? ' <span class="badge">이 건물</span>' : ''}<br><span class="muted">${trSub(t)}</span></span><span class="p">${esc(t.가격)}</span></div>`).join('') + '</div>';
   }
-  if (r.실패) h += `<p class="muted">못 가져온 종류: ${esc(Object.keys(r.실패).join(', '))}</p>`;
+  const bad = Object.keys(r.실패 || {}), no = bad.filter(k => /활용신청/.test(r.실패[k])), etc = bad.filter(k => !no.includes(k));
+  if (no.length) h += `<p class="muted">아직 안 열린 자료: ${esc(no.join(', '))}</p>`;
+  if (etc.length) h += `<p class="muted">못 가져온 종류: ${esc(etc.join(', '))}</p>`;
   return h + `<p class="muted">${esc(r.참고 || '')}</p>`;
 }
 function rentHtml(r, deal, hasJibun) {
@@ -758,9 +760,9 @@ function rentHtml(r, deal, hasJibun) {
 
 // ===== 시세 찾기 =====
 // 단지·동네 이름으로 국토부 실거래 시세를 봐요. 서버 /api/price 가 전용면적별 중간값과 월별 흐름을 계산해 줘요.
-const PKINDS = ['아파트', '오피스텔', '빌라', '토지'];
-const SVKIND = { 빌라: '연립다세대' }, UIKIND = { 연립다세대: '빌라' };
-const kindOf = t => /아파트/.test(t) ? '아파트' : /오피스텔/.test(t) ? '오피스텔' : /다세대|연립|빌라/.test(t) ? '빌라' : '';
+const PKINDS = ['아파트', '오피스텔', '빌라', '단독', '토지'];
+const SVKIND = { 빌라: '연립다세대', 단독: '단독다가구' }, UIKIND = { 연립다세대: '빌라', 단독다가구: '단독' };
+const kindOf = t => /아파트/.test(t) ? '아파트' : /오피스텔/.test(t) ? '오피스텔' : /다세대|연립|빌라/.test(t) ? '빌라' : /단독주택|다가구/.test(t) ? '단독' : '';
 function won(m) { // 만원 → 12억 3,500만
   if (m == null) return '-';
   m = Math.round(m);
@@ -838,10 +840,13 @@ $('priceBtn').onclick = async () => { // 누르면 지도 가운데 동네 시�
 async function findPrice(raw) {
   const my = clearPick();
   const land = /토지|땅값|땅/.test(raw);
-  const q = raw.replace(/실거래가?|시세|가격|땅값|토지|땅(?=\s|$)|평당가?|(찾아|알려|보여)\s*(줘|주세요)|[?？!]/g, ' ').replace(/\s+/g, ' ').trim();
+  let q = raw.replace(/실거래가?|시세|가격|땅값|토지|땅(?=\s|$)|평당가?|(찾아|알려|보여)\s*(줘|주세요)|[?？!]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!q) { $('priceBtn').onclick(); return; }
   priceShell(esc(q) + ' 시세', '', '<p class="load">찾는 중</p>');
-  const kind = land ? '토지' : '';
+  // "서현동 단독주택", "서현동 빌라"처럼 동네 뒤에 종류를 붙이면 그 종류로 찾아요
+  const km = !land && q.match(/^(.*(?:동|읍|면|리|가|구|군|시))(?:\s+(주택|빌라|연립주택|연립|다세대|오피스텔|아파트)|\s*(단독주택|단독|다가구주택|다가구))$/); // "대동아파트" 같은 단지 이름은 띄어쓰기가 없어 안 걸려요
+  const kind = land ? '토지' : km ? (km[3] || km[2] === '주택' ? '단독' : kindOf(km[2])) : '';
+  if (km) q = km[1].trim();
   let region = null, homes = [];
   if (K && K.services) {
     const OK = K.services.Status.OK;
@@ -862,7 +867,7 @@ async function findPrice(raw) {
     try { const r = await nomi('search', { q, countrycodes: 'kr', limit: 1 }); const a = r && r[0] && r[0].address; if (a) region = { sgg: sggOf(a), dong: dongOf(a), jibun: '' }; } catch (e) {}
   }
   if (my !== reqId) return;
-  const isArea = /(동|읍|면|리|가|구|군|시)$/.test(q) || /\d+(-\d+)?(번지)?$/.test(q);
+  const isArea = !!km || /(동|읍|면|리|가|구|군|시)$/.test(q) || /\d+(-\d+)?(번지)?$/.test(q);
   if (region && (land || isArea || !homes.length)) { openPrice(Object.assign({}, region, { kind: kind || (region.jibun ? '' : '아파트'), jibun: land ? '' : region.jibun })); return; }
   if (homes.length === 1) { openPrice(homes[0]); return; }
   if (!homes.length) { priceShell(esc(q) + ' 시세', '', pmsg('찾지 못했어요. "분당구 서현동"이나 "시범한양아파트"처럼 써 보세요.')); return; }
@@ -882,7 +887,7 @@ async function openPrice(t) { // t: {sgg, dong, kind, name, jibun}
     const r = await priceGot.get(key);
     if ((r.미신청 || []).length || (r.못가져옴 || []).length) priceGot.delete(key); // 덜 받은 건 다음에 새로 받아요
     if (my !== reqId) return;
-    ({ 단지: showComplex, 토지: showLand }[r.보기] || showTown)(r, t);
+    ({ 단지: showComplex, 단독: showHouse, 토지: showLand }[r.보기] || showTown)(r, t);
   } catch (e) {
     priceGot.delete(key);
     if (my !== reqId) return;
@@ -958,6 +963,36 @@ function showComplex(r, t) { // 단지: 평형별 표 → 누른 평형의 월�
     V.setView([hit[0].lat, hit[0].lon], 17);
     tapAt(hit[0].lat, hit[0].lon);
   };
+}
+
+function showHouse(r, t) { // 단독·다가구: 단지가 없어서 동네 단위로 대지 평당가와 거래 목록
+  const G = r.유형 || [], NAMES = { 단독: '단독주택', 다가구: '다가구주택' }, name = g => NAMES[g.유형] || g.유형;
+  const closed = (r.미신청 || []).some(x => /매매/.test(x));
+  let cur = 0, deal = closed ? '전세' : '매매';
+  let h = kindTabs('단독');
+  if (r.안내) h += `<p class="muted">${esc(r.안내)}</p>`;
+  if (!G.length) h += pmsg((r.미신청 || []).length ? '단독주택 자료가 아직 안 열려서 보여 줄 거래가 없어요.' : '최근 1년에 신고된 단독·다가구 거래가 없어요.');
+  else h += `<div class="ptabs" role="group" aria-label="집 종류">${G.map((g, i) => `<button class="chip" type="button" data-g="${i}" aria-pressed="${i === 0}">${esc(name(g))} ${g.거래수}</button>`).join('')}</div><div class="sec" id="pd"></div><p class="muted">같은 동네라도 땅 크기, 도로, 지은 해에 따라 값이 크게 달라요. 번지는 국토부가 일부를 가려서 줘요.</p>`;
+  priceShell(esc(t.dong || r.지역) + ' 단독주택 시세', esc(r.지역), h + priceFoot(r));
+  const size = a => a ? fmtArea(a) : '';
+  const detail = () => {
+    const g = G[cur], s = g[deal], list = g.최근[deal] || [], when = s ? `최근 ${s.개월 === 12 ? '1년' : s.개월 + '개월'} ${s.건수}건의 중간값` : '';
+    let top = `<p class="muted">최근 1년 ${deal} 거래가 없어요.</p>`;
+    if (s && deal === '매매') {
+      const p = s.대지평당, f = s.연면적평당;
+      top = (p ? `<p class="big1">대지 평당 ${won(p.중간값)}</p><p class="muted">${when} · 가장 낮은 값 ${won(p.최저)}, 가장 높은 값 ${won(p.최고)}</p>` : '') +
+        `<dl class="grid" style="margin:8px 0"><dt>집값 중간값</dt><dd>${won(s.중간값)}</dd>${f ? `<dt>건물 평당</dt><dd>${won(f.중간값)}</dd>` : ''}</dl>` + chart('pc', g.흐름, '대지 평당');
+    } else if (s && deal === '전세') top = `<p class="big1">${won(s.중간값)}</p><p class="muted">${when} · 가장 낮은 값 ${won(s.최저)}, 가장 높은 값 ${won(s.최고)}</p>`;
+    else if (s) top = `<p class="big1">월 ${won(s.월)}</p><p class="muted">보증금 ${won(s.보증금)} · ${when}</p>`;
+    $('pd').innerHTML = `<h3>${esc(name(g))}</h3><div class="ptabs" role="group" aria-label="거래 종류">${['매매', '전세', '월세'].filter(d => !(closed && d === '매매')).map(d => `<button class="chip" type="button" data-d="${d}" aria-pressed="${d === deal}">${d}</button>`).join('')}</div>${top}
+      ${deal !== '매매' && s ? '<p class="muted">방 하나부터 집 전체까지 섞여 있으니 아래 면적을 같이 봐 주세요.</p>' : ''}
+      ${list.length ? `<div class="kind"><h4>최근 ${deal} 거래</h4>${list.map(x => `<div class="tr"><span>${esc([x.동, x.지번].filter(Boolean).join(' '))}${x.갱신 ? ' <span class="badge">갱신</span>' : ''}<br><span class="muted">${esc([x.날짜, x.준공 ? x.준공 + '년 지음' : ''].filter(Boolean).join(' · '))}${x.대지 ? '<br>대지 ' + size(x.대지) : ''}${x.면적 ? `<br>${deal === '매매' ? '건물' : '면적'} ${size(x.면적)}` : ''}</span></span><span class="p">${x.월 ? `월 ${won(x.월)}<br><span class="muted">보증금 ${won(x.값)}</span>` : won(x.값) + (x.대지평당 ? `<br><span class="muted">대지 평당 ${won(x.대지평당)}</span>` : '')}</span></div>`).join('')}</div>` : ''}`;
+    if (deal === '매매') wireChart('pc', g.흐름, '대지 평당');
+    $('pd').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { deal = b.dataset.d; detail(); });
+  };
+  if (G.length) detail();
+  wireTabs(t);
+  body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { cur = +b.dataset.g; body.querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); detail(); });
 }
 
 function showLand(r, t) { // 토지: 지목별 평당가
