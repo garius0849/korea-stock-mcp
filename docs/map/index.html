@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>건물 지도</title>
-<meta name="description" content="지역을 찾아 지도를 보고, 건물을 누르면 건축물대장(용도·층수·연면적·사용승인일)과 그 동네 매매·전세·월세 실거래가를 보여 주는 아이폰용 지도예요.">
+<meta name="description" content="지역을 찾아 지도를 보고, 건물을 누르면 건축물대장(용도·층수·연면적·사용승인일)과 그 동네 매매·전세·월세 실거래가, 단지·동네·토지 시세를 보여 주는 아이폰용 지도예요.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -102,6 +102,34 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 .pin{width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5)}
 .me{width:16px;height:16px;border-radius:50%;background:#3b8cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,140,255,.25)}
 .ver{color:var(--soft);font-size:11px;text-align:center;margin:14px 0 0}
+/* 시세 */
+.fab button[hidden]{display:none}
+.sheet .muted{word-break:keep-all}
+.fab button.price{background:var(--acc);color:#2a1a00;font:800 14px system-ui,sans-serif}
+.pform{display:flex;gap:6px;margin:0 0 10px}
+.pform input{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;padding:0 14px}
+.ptabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding-bottom:3px}
+.ptabs::-webkit-scrollbar{display:none}
+.ptabs .chip{flex:1 0 auto;padding:0 12px}
+.ptabs .chip[aria-pressed="true"]{background:var(--acc);color:#2a1a00}
+.big1{font-size:26px;font-weight:800;line-height:1.2;margin:0}
+.ptable{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}
+.ptable th{color:var(--soft);font-size:13px;font-weight:700;text-align:right;padding:4px 4px 6px}
+.ptable th:first-child,.ptable td:first-child{text-align:left}
+.ptable td{padding:9px 4px;border-top:1px solid var(--line);text-align:right;font-weight:800;vertical-align:top;line-height:1.3}
+.ptable td small{display:block;color:var(--soft);font-size:12px;font-weight:400}
+.ptable tr[data-i]{cursor:pointer}
+.ptable tr[aria-selected="true"] td{background:rgba(255,181,71,.16)}
+.ptable tr:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.plist button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.plist button:first-child{border-top:0}
+.plist b{font-size:15px}.plist .p{font-weight:800;text-align:right}
+.chart{display:block;width:100%;height:auto;touch-action:pan-y;cursor:pointer}
+.chart text{fill:var(--soft);font:11px system-ui,sans-serif}
+.chart .g{stroke:var(--line)}.chart .l{fill:none;stroke:var(--acc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .l.gap{stroke-dasharray:2 5}
+.chart .d{fill:var(--acc);stroke:var(--panel);stroke-width:2}.chart .d.on{fill:#fff;stroke:var(--acc)}
+.cread{margin:0 0 4px;font-size:14px;font-weight:700;min-height:20px}
 @media(prefers-reduced-motion:reduce){.sheet,.fab,.hint{transition:none}}
 </style>
 </head>
@@ -119,6 +147,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
   <div class="recent" id="recent"></div>
 </div>
 <div class="fab" id="fab">
+  <button type="button" class="price" id="priceBtn" aria-label="시세 찾기">시세</button>
   <button type="button" class="base" id="base" aria-pressed="false" aria-label="위성사진으로 보기">위성</button>
   <button type="button" id="locate" aria-label="내 위치로">◎</button>
 </div>
@@ -131,7 +160,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2026-12-28-4';
+const BUILD = '2027-01-01-1';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -365,11 +394,13 @@ function openSheet(html) {
   body.innerHTML = html + `<p class="ver">${K ? '지도 © Kakao · 건물 모양 © OpenStreetMap 기여자' : `지도 © OpenStreetMap 기여자${glOn ? ' · OpenFreeMap' : ''}${S.base === 'sat' ? ' · 위성 © Esri' : ''}`} · 버전 ${BUILD}</p>`;
   body.scrollTop = 0;
   sheet.classList.add('on');
+  $('priceBtn').hidden = true; // 정보창이 열리면 위쪽 검색칸과 겹쳐서 숨겨요. 정보창 안에 '시세 보기'가 있어요
   $('fab').style.bottom = 'calc(env(safe-area-inset-bottom) + 24px + ' + Math.min(sheet.offsetHeight, innerHeight * 0.62) + 'px)';
   updHint();
 }
 function closeSheet() {
   sheet.classList.remove('on', 'big');
+  $('priceBtn').hidden = false;
   $('fab').style.bottom = '';
   if (shape) { shape.remove(); shape = null; }
   if (pin) { pin.remove(); pin = null; }
@@ -581,7 +612,8 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
   const ctx = pj || ka ? { sgg, dong, jibun, road: '', num: '', name: '' } : { sgg, dong, jibun, road, num, name: tags.name || '' };
   let html = `<h2>${esc(name)}</h2>
     <p class="sub">${b && typeName(tags.building) ? `<span class="badge">${esc(typeName(tags.building))}</span>` : ''}${esc(roadAddr || (place && place.display_name) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`)}${jibun ? ` · ${esc(dong)} ${esc(jibun)}` : ''}</p>`;
-  if (!(preset && preset.jibun) && (cc === 'kr' || ka)) html += `<div class="btns" style="margin:0 0 6px">${routeBtn(name === '건물을 못 찾았어요' ? (ka && ka.jibunAddr) || '도착지' : name, lat, lon)}</div>`;
+  if (!(preset && preset.jibun) && (cc === 'kr' || ka)) html += `<div class="btns" style="margin:0 0 6px">${routeBtn(name === '건물을 못 찾았어요' ? (ka && ka.jibunAddr) || '도착지' : name, lat, lon)}<button class="chip" type="button" data-price>시세 보기</button></div>`;
+  else if (preset && preset.jibun) html += '<div class="btns" style="margin:0 0 6px"><button class="chip" type="button" data-price>시세 보기</button></div>';
   if (preset && preset.jibun) html += `<p class="muted">지번으로 찾았어요. 지도 위치는 그 동의 가운데예요.</p>`;
   else if (ka) html += `<p class="muted">누른 자리의 카카오 주소 <b>${esc(ka.jibunAddr)}</b>로 찾았어요.</p>`;
   else if (!b && busy && !ka) html += `<p class="muted">건물 모양 자료 서버가 지금 바빠요.${addrOnly ? ' 주소로 찾은 정보만 보여 줘요.' : ' 잠시 뒤 건물을 다시 눌러 주세요.'}</p>`;
@@ -598,6 +630,8 @@ function showBuilding(b, place, lat, lon, preset, busy, ka) {
     html += `<div class="sec"><p class="muted">건축물대장과 실거래가는 한국 건물만 보여 줘요.</p></div>`;
   }
   openSheet(html);
+  const pb = body.querySelector('[data-price]');
+  if (pb) pb.onclick = () => openPrice({ sgg: ctx.sgg, dong: ctx.legal || ctx.dong, jibun: ctx.jibun, kind: ctx.kind || '', name: /^(이름 없는 건물|건물을 못 찾았어요)$/.test(name) || name === (ka && ka.jibunAddr) || pj ? '' : name });
   if (cc === 'kr' || (!cc && (preset || ka))) {
     for (const t of document.querySelectorAll('#near [data-deal]')) t.onclick = () => loadNear(ctx, t.dataset.deal);
     if (!b && !addrOnly && !(preset && preset.jibun) && !ka) regForm(ctx, null, '건물을 먼저 골라 주세요. 지번을 알면 아래에 넣어도 돼요.');
@@ -619,6 +653,7 @@ async function loadReg(ctx) {
     if (r.찾음 && r.건물 && r.건물.length) {
       if (r.법정동) ctx.legal = r.법정동;
       if (r.지번) ctx.jibun = r.지번;
+      ctx.kind = kindOf(r.건물.map(x => `${x.주용도} ${x.기타용도}`).join(' '));
       // 버튼이 위에 있어 대장보다 먼저 누를 수 있어요. 대장에서 법정동·지번을 알아냈으면 그걸로 다시 찾아요
       if (ctx.deal && ctx.nearFor !== nearFor(ctx)) loadNear(ctx, ctx.deal);
       box().innerHTML = `<h3>건축물대장</h3><p class="muted">${esc(r.지역)}${r.지번 ? ' ' + esc(r.지번) : ''} · 건물 ${r.건물.length}개</p>` + r.건물.map(bldCard).join('') +
@@ -721,6 +756,229 @@ function rentHtml(r, deal, hasJibun) {
   return h + `<p class="muted">${esc(r.참고 || '')}</p>`;
 }
 
+// ===== 시세 찾기 =====
+// 단지·동네 이름으로 국토부 실거래 시세를 봐요. 서버 /api/price 가 전용면적별 중간값과 월별 흐름을 계산해 줘요.
+const PKINDS = ['아파트', '오피스텔', '빌라', '토지'];
+const SVKIND = { 빌라: '연립다세대' }, UIKIND = { 연립다세대: '빌라' };
+const kindOf = t => /아파트/.test(t) ? '아파트' : /오피스텔/.test(t) ? '오피스텔' : /다세대|연립|빌라/.test(t) ? '빌라' : '';
+function won(m) { // 만원 → 12억 3,500만
+  if (m == null) return '-';
+  m = Math.round(m);
+  const e = Math.floor(m / 10000), r = m % 10000;
+  return (e ? e.toLocaleString('ko-KR') + '억' : '') + (e && r ? ' ' : '') + (r || !e ? r.toLocaleString('ko-KR') + '만' : '');
+}
+const wonShort = m => m >= 10000 ? (Math.round(m / 1000) / 10).toLocaleString('ko-KR') + '억' : Math.round(m).toLocaleString('ko-KR') + '만';
+const m2 = a => Math.floor(a) + '㎡';
+function parseAddr(t) { // "경기 성남시 분당구 서현동 91" → {sgg, dong, jibun}
+  const w = String(t || '').trim().split(/\s+/);
+  if (w.length < 2) return null;
+  const sido = SIDO[w[0]] || w[0], sgg = [sido], dong = [];
+  let i = 1, jibun = '';
+  while (i < w.length && /[시군구]$/.test(w[i])) sgg.push(w[i++]);
+  for (; i < w.length; i++) {
+    if (/^산?\d+(-\d+)?$/.test(w[i]) || w[i] === '산') { jibun = w.slice(i).join(' ').replace(/^산\s*/, '산 '); break; }
+    dong.push(w[i]);
+  }
+  return { sgg: sgg.join(' '), dong: dong.join(' '), jibun };
+}
+
+// 월별 흐름 그림. 거래 없는 달은 점선으로 이어요. 달을 누르면 그 달 값이 위에 나와요.
+function chart(id, flow, unit) {
+  const W = 340, H = 150, L = 8, R0 = 50, T = 12, B = 24, n = flow.length;
+  const pts = flow.map((f, i) => ({ i, f, v: f.값 })).filter(p => p.v != null);
+  if (!pts.length) return '<p class="muted">최근 1년 거래가 없어 흐름을 그릴 수 없어요.</p>';
+  let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+  const pad = (hi - lo) * 0.15 || hi * 0.05 || 1; lo = Math.max(0, lo - pad); hi += pad;
+  const x = i => L + (W - L - R0) * (n < 2 ? 0.5 : i / (n - 1)), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let segs = '';
+  for (let k = 1; k < pts.length; k++) segs += `<path class="l${pts[k].i - pts[k - 1].i > 1 ? ' gap' : ''}" d="M${x(pts[k - 1].i).toFixed(1)} ${y(pts[k - 1].v).toFixed(1)}L${x(pts[k].i).toFixed(1)} ${y(pts[k].v).toFixed(1)}"/>`;
+  const top = Math.max(...pts.map(p => p.v)), bot = Math.min(...pts.map(p => p.v));
+  const grid = (top === bot ? [top] : [top, bot]).map(v => `<line class="g" x1="${L}" x2="${W - R0 + 4}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${W - R0 + 8}" y="${(y(v) + 4).toFixed(1)}">${wonShort(v)}</text>`).join('');
+  const lab = flow.map((f, i) => i % 3 === (n - 1) % 3 ? `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : 'middle'}">${f.월.slice(2, 4)}.${+f.월.slice(5)}</text>` : '').join('');
+  const last = pts[pts.length - 1];
+  return `<p class="cread" id="${id}R" aria-live="polite">${readMonth(last.f, unit)}</p><svg class="chart" id="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="월별 흐름 ${esc(pts.map(p => p.f.월 + ' ' + won(p.v)).join(', '))}">
+    ${grid}${segs}${pts.map(p => `<circle class="d${p === last ? ' on' : ''}" data-i="${p.i}" cx="${x(p.i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="5"/>`).join('')}${lab}</svg>`;
+}
+const readMonth = (f, unit) => `${f.월.slice(0, 4)}년 ${+f.월.slice(5)}월 · ${f.건수}건 · ${unit} ${won(f.값)}`;
+function wireChart(id, flow, unit) {
+  const el = $(id); if (!el) return;
+  el.onclick = e => {
+    const b = el.getBoundingClientRect(), dots = [...el.querySelectorAll('.d')], px = (e.clientX - b.left) / (b.width || 1) * 340;
+    const hit = dots.reduce((a, c) => Math.abs(+c.getAttribute('cx') - px) < Math.abs(+a.getAttribute('cx') - px) ? c : a);
+    dots.forEach(c => c.classList.toggle('on', c === hit));
+    $(id + 'R').textContent = readMonth(flow[+hit.dataset.i], unit);
+  };
+}
+
+function priceShell(title, sub, inner) {
+  openSheet(`<form class="pform" id="pf"><input id="pq" type="search" enterkeyhint="search" autocomplete="off" placeholder="단지나 동네 (예: 시범한양)" aria-label="시세를 볼 단지나 동네 이름"><button class="chip acc" type="submit">찾기</button></form>
+    <h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${inner}`);
+  sheet.classList.add('big'); // 글자판이 올라와도 입력칸이 가려지지 않게 높게 열어요
+  $('pf').onsubmit = e => { e.preventDefault(); const q = $('pq').value.trim(); if (q) { $('pq').blur(); findPrice(q); } };
+}
+const pmsg = t => `<p class="muted">${esc(t)}</p>`;
+function clearPick() { // 지도에 남은 건물 표시를 지우고 새 화면 번호를 받아요
+  if (shape) { shape.remove(); shape = null; }
+  if (pin) { pin.remove(); pin = null; }
+  return ++reqId;
+}
+
+$('priceBtn').onclick = async () => { // 누르면 지도 가운데 동네 시세가 바로 나와요
+  $('res').classList.remove('on');
+  const my = clearPick(), c = V.center();
+  priceShell('시세', '', '<p class="load">지도 가운데 동네를 알아보는 중</p>');
+  let a = await kakaoAddr(c.lat, c.lng);
+  if (!a) { try { const r = await nomi('reverse', { lat: c.lat, lon: c.lng, zoom: 16 }); if (r && r.address && r.address.country_code === 'kr') a = { sgg: sggOf(r.address), dong: dongOf(r.address) }; } catch (e) {} }
+  if (my !== reqId) return;
+  if (!a || !a.sgg || !a.dong) { priceShell('시세', '', pmsg('위 칸에 단지나 동네 이름을 넣고 찾기를 눌러 주세요.')); return; }
+  openPrice({ sgg: a.sgg, dong: a.dong, kind: '아파트' });
+};
+
+// 이름 → 어느 단지·동네인지 (카카오 검색)
+async function findPrice(raw) {
+  const my = clearPick();
+  const land = /토지|땅값|땅/.test(raw);
+  const q = raw.replace(/실거래가?|시세|가격|땅값|토지|땅(?=\s|$)|평당가?|(찾아|알려|보여)\s*(줘|주세요)|[?？!]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!q) { $('priceBtn').onclick(); return; }
+  priceShell(esc(q) + ' 시세', '', '<p class="load">찾는 중</p>');
+  const kind = land ? '토지' : '';
+  let region = null, homes = [];
+  if (K && K.services) {
+    const OK = K.services.Status.OK;
+    const [A, P] = await Promise.all([
+      kplaces(ok => new K.services.Geocoder().addressSearch(q, (r, st) => ok(st === OK ? r : []))),
+      kplaces(ok => new K.services.Places().keywordSearch(q, (r, st) => ok(st === OK ? r : []), { size: 15 })),
+    ]);
+    if (A && A[0]) region = parseAddr(A[0].address && A[0].address.address_name || A[0].address_name);
+    const seen = new Set();
+    for (const p of P || []) { // 집만 골라요 (상가·중개업소·정류장은 빼고)
+      if (!/주거시설|아파트|오피스텔|빌라|연립|주상복합/.test(p.category_name || '')) continue;
+      const a = parseAddr(p.address_name);
+      if (!a || !a.dong || seen.has(p.address_name)) continue;
+      seen.add(p.address_name);
+      homes.push(Object.assign(a, { name: p.place_name, kind: kindOf(p.category_name) }));
+    }
+  } else {
+    try { const r = await nomi('search', { q, countrycodes: 'kr', limit: 1 }); const a = r && r[0] && r[0].address; if (a) region = { sgg: sggOf(a), dong: dongOf(a), jibun: '' }; } catch (e) {}
+  }
+  if (my !== reqId) return;
+  const isArea = /(동|읍|면|리|가|구|군|시)$/.test(q) || /\d+(-\d+)?(번지)?$/.test(q);
+  if (region && (land || isArea || !homes.length)) { openPrice(Object.assign({}, region, { kind: kind || (region.jibun ? '' : '아파트'), jibun: land ? '' : region.jibun })); return; }
+  if (homes.length === 1) { openPrice(homes[0]); return; }
+  if (!homes.length) { priceShell(esc(q) + ' 시세', '', pmsg('찾지 못했어요. "분당구 서현동"이나 "시범한양아파트"처럼 써 보세요.')); return; }
+  priceShell(esc(q) + ' 시세', `${homes.length}곳이 나왔어요. 하나를 눌러 주세요.`, `<div class="sec plist">${homes.map((h, i) => `<button type="button" data-i="${i}"><b>${esc(h.name)}</b><span class="muted">${esc(h.kind)}</span><span class="muted">${esc([h.sgg, h.dong, h.jibun].join(' '))}</span></button>`).join('')}</div>`);
+  body.querySelectorAll('.plist button').forEach(b => b.onclick = () => openPrice(homes[+b.dataset.i]));
+}
+
+const priceGot = new Map(); // 한 번 받은 시세는 앱을 닫을 때까지 다시 받지 않아요
+async function openPrice(t) { // t: {sgg, dong, kind, name, jibun}
+  const my = clearPick(), title = esc(t.name || [t.dong || t.sgg, t.jibun].filter(Boolean).join(' ')) + ' 시세';
+  const where = esc([t.sgg, t.dong].filter(Boolean).join(' '));
+  if (!t.sgg) { priceShell('시세', '', pmsg('이 자리의 시·군·구를 알지 못했어요. 위 칸에 단지나 동네 이름을 넣어 주세요.')); return; }
+  priceShell(title, where, `<p class="load">최근 1년 거래를 모으는 중${woke ? '' : ' (처음엔 1분쯤 걸릴 수 있어요)'}</p>`);
+  const p = { sgg: t.sgg, dong: t.dong || '', kind: SVKIND[t.kind] || t.kind || '', name: t.name || '', jibun: t.jibun || '' }, key = JSON.stringify(p);
+  try {
+    if (!priceGot.has(key)) priceGot.set(key, api('price', p, 150000));
+    const r = await priceGot.get(key);
+    if ((r.미신청 || []).length || (r.못가져옴 || []).length) priceGot.delete(key); // 덜 받은 건 다음에 새로 받아요
+    if (my !== reqId) return;
+    ({ 단지: showComplex, 토지: showLand }[r.보기] || showTown)(r, t);
+  } catch (e) {
+    priceGot.delete(key);
+    if (my !== reqId) return;
+    const old = e && (e.status === 404 || (woke && !e.status && e.name !== 'AbortError')); // 옛 서버엔 이 주소가 없어요
+    priceShell(title, where, `<p class="err">${old ? '시세는 부동산 서버를 새로 배포하면 나와요.' : /활용신청/.test(e && e.message || '') ? '이 자료는 활용신청이 아직 안 됐어요.' : esc(apiErr(e))}</p><div class="btns"><button class="chip" type="button" id="priceRetry">다시 불러오기</button></div>`);
+    $('priceRetry').onclick = () => openPrice(t);
+  }
+}
+const kindTabs = k => `<div class="ptabs" role="group" aria-label="종류">${PKINDS.map(x => `<button class="chip" type="button" data-k="${x}" aria-pressed="${x === k}">${x}</button>`).join('')}</div>`;
+const wireTabs = t => body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => openPrice({ sgg: t.sgg, dong: t.dong, kind: b.dataset.k }));
+function priceFoot(r) {
+  return ((r.미신청 || []).length ? `<p class="muted">아직 안 열린 자료: ${esc(r.미신청.join(', '))}. 활용신청이 승인되면 바로 나와요.</p>` : '') +
+    ((r.못가져옴 || []).length ? `<p class="muted">지금 못 가져온 달: ${esc(r.못가져옴.join(', '))}. 잠시 뒤 다시 보면 채워져요.</p>` : '') +
+    '<p class="muted">국토교통부에 신고된 실제 거래의 중간값이에요. 신고 기한이 30일이라 최근 한 달은 덜 들어와 있을 수 있어요. 감정가나 부르는 값(호가)과는 달라요.</p>';
+}
+
+function showTown(r, t) { // 동네: 평당가 흐름 + 단지 목록
+  const k = UIKIND[r.종류] || r.종류, rent = r.기준 === '전세', list = r.단지 || [];
+  let h = kindTabs(k);
+  if (r.안내) h += `<p class="muted">${esc(r.안내)}</p>`;
+  if (r.평당가) h += `<div class="sec"><h3>${esc(k)} 매매 평당가</h3><p class="big1">${won(r.평당가)}</p><p class="muted">최근 6개월 ${r.건수}건의 중간값, 전용면적 기준</p>${chart('pc', r.흐름, '평당')}</div>`;
+  if (list.length) {
+    h += `<div class="sec"><h3>단지별 ${rent ? '전세' : '매매'}</h3><p class="muted">${r.단지수 > list.length ? `거래 많은 ${list.length}곳이에요. 더 좁히려면 동 이름으로 찾아 주세요.` : `${list.length}곳이에요.`} 단지를 누르면 평형별로 나와요.</p><div class="plist">` +
+      list.map((x, i) => `<button type="button" data-i="${i}"><b>${esc(x.이름 || x.지번 || '이름 없음')}</b><span class="p">${won(x.값)}</span><span class="muted">${esc([t.dong && x.동.replace(/\s/g, '') === t.dong.replace(/\s/g, '') ? '' : x.동, `1년 ${x.건수}건`].filter(Boolean).join(' · '))}</span><span class="muted" style="text-align:right">전용 ${m2(x.면적)}</span></button>`).join('') + '</div></div>';
+  } else if (!(r.미신청 || []).length) h += pmsg(`최근 1년에 신고된 ${k} 거래가 없어요.`);
+  priceShell(esc(t.dong || r.지역) + ' 시세', esc(r.지역), h + priceFoot(r));
+  wireTabs(t);
+  wireChart('pc', r.흐름, '평당');
+  body.querySelectorAll('.plist button').forEach(b => b.onclick = () => { const x = list[+b.dataset.i]; openPrice({ sgg: t.sgg, dong: x.동, kind: k, name: x.이름, jibun: x.지번 }); });
+}
+
+function showComplex(r, t) { // 단지: 평형별 표 → 누른 평형의 월별 흐름과 최근 거래
+  const k = UIKIND[r.종류] || r.종류, P = r.평형 || [], closed = (r.미신청 || []).some(x => /매매/.test(x));
+  let cur = P.reduce((a, p, i) => p.거래수 > P[a].거래수 ? i : a, 0), deal = closed ? '전세' : '매매';
+  const sale = p => { // 최근 6개월 중간값, 없으면 1년 안의 마지막 거래
+    if (p.매매) return `${won(p.매매.중간값)}<small>${p.매매.건수}건</small>`;
+    const l = p.최근.매매[0];
+    return l ? `${won(l.값)}<small>${+l.날짜.slice(5, 7)}월 거래</small>` : '-';
+  };
+  const h = `<div class="btns" style="margin:0 0 10px"><button class="chip" type="button" id="toMap">지도에서 보기</button><button class="chip" type="button" id="toTown">${esc(r.동)} 다른 단지</button></div>
+    <div class="sec"><h3>평형별 시세</h3><p class="muted">최근 6개월 중간값이에요. 평형을 누르면 아래가 바뀌어요.</p>
+      <table class="ptable"><thead><tr><th>전용면적</th>${closed ? '' : '<th>매매</th>'}<th>전세</th></tr></thead><tbody>${P.map((p, i) => `<tr data-i="${i}" tabindex="0" aria-selected="${i === cur}"><td>${m2(p.면적)}<small>${p.평}평</small></td>${closed ? '' : `<td>${sale(p)}</td>`}<td>${p.전세 ? `${won(p.전세.중간값)}<small>${p.전세.건수}건</small>` : '-'}</td></tr>`).join('')}</tbody></table>
+      <p class="muted">평은 전용면적이라, 흔히 부르는 분양 평수보다 작아요.</p></div>
+    <div class="sec" id="pd"></div>` + priceFoot(r);
+  priceShell(esc(r.이름) + ' 시세', esc([r.지역.split(' ').slice(1).join(' '), r.지번].join(' ')) + (r.준공 ? ` · ${esc(r.준공)}년 지음` : '') + ` · ${esc(k)}`, h);
+  const detail = () => {
+    const p = P[cur], list = p.최근[deal] || [], s = p[deal];
+    const sum = !s ? `<p class="muted">최근 6개월 ${deal} 거래가 없어요.</p>`
+      : deal === '월세' ? `<p class="big1">월 ${won(s.월)}</p><p class="muted">보증금 ${won(s.보증금)} · 최근 6개월 ${s.건수}건의 중간값</p>`
+      : `<p class="big1">${won(s.중간값)}</p><p class="muted">최근 6개월 ${s.건수}건의 중간값 · 가장 낮은 값 ${won(s.최저)}, 가장 높은 값 ${won(s.최고)}</p>`;
+    $('pd').innerHTML = `<h3>전용 ${m2(p.면적)} (${p.평}평)</h3><div class="ptabs" role="group" aria-label="거래 종류">${['매매', '전세', '월세'].filter(d => !(closed && d === '매매')).map(d => `<button class="chip" type="button" data-d="${d}" aria-pressed="${d === deal}">${d}</button>`).join('')}</div>
+      ${sum}${deal === '월세' ? '' : chart('pc', p.흐름[deal], '중간값')}
+      ${list.length ? `<div class="kind"><h4>최근 ${deal} 거래</h4>${list.map(x => `<div class="tr"><span>${esc(x.날짜)}${x.갱신 ? ' <span class="badge">갱신</span>' : ''}<br><span class="muted">${esc([x.층 ? x.층 + '층' : '', x.면적 + '㎡'].filter(Boolean).join(' · '))}</span></span><span class="p">${x.월 ? `월 ${won(x.월)}<br><span class="muted">보증금 ${won(x.값)}</span>` : won(x.값)}</span></div>`).join('')}</div>` : ''}`;
+    if (deal !== '월세') wireChart('pc', p.흐름[deal], '중간값');
+    $('pd').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { deal = b.dataset.d; detail(); });
+  };
+  if (P.length) detail();
+  body.querySelectorAll('tr[data-i]').forEach(tr => {
+    tr.onclick = () => {
+      cur = +tr.dataset.i;
+      body.querySelectorAll('tr[data-i]').forEach(x => x.setAttribute('aria-selected', String(x === tr)));
+      detail();
+      $('pd').scrollIntoView && $('pd').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.onclick(); } };
+  });
+  $('toTown').onclick = () => openPrice({ sgg: t.sgg, dong: r.동, kind: k });
+  $('toMap').onclick = async () => {
+    const addr = `${t.sgg} ${r.동} ${r.지번}`, my = reqId, hit = (await kakaoSearch(addr)) || [];
+    if (my !== reqId) return;
+    if (!hit.length) { $('toMap').textContent = '지도에서 못 찾았어요'; return; }
+    sheet.classList.remove('big');
+    V.setView([hit[0].lat, hit[0].lon], 17);
+    tapAt(hit[0].lat, hit[0].lon);
+  };
+}
+
+function showLand(r, t) { // 토지: 지목별 평당가
+  const G = (r.지목 || []).filter(g => g.최근.length), NAMES = { 대: '대지' };
+  let cur = 0;
+  let h = kindTabs('토지');
+  if (!G.length && !(r.미신청 || []).length) h += pmsg('최근 1년에 신고된 토지 거래가 없어요.');
+  if (G.length) h += `<div class="ptabs" role="group" aria-label="지목">${G.map((g, i) => `<button class="chip" type="button" data-g="${i}" aria-pressed="${i === 0}">${esc(NAMES[g.지목] || g.지목)} ${g.거래수}</button>`).join('')}</div><div class="sec" id="pd"></div>`;
+  if (r.지분) h += `<p class="muted">땅의 일부만 사고판 지분 거래 ${r.지분}건은 값이 들쭉날쭉해서 뺐어요.</p>`;
+  priceShell(esc(t.dong || r.지역) + ' 토지 시세', esc(r.지역), h + '<p class="muted">땅값은 도로가 닿는지, 용도지역이 무엇인지에 따라 크게 달라요. 번지는 국토부가 일부를 가려서 줘요.</p>' + priceFoot(r));
+  const detail = () => {
+    const g = G[cur], s = g.평당가;
+    $('pd').innerHTML = `<h3>${esc(NAMES[g.지목] || g.지목)} 평당가</h3>${s ? `<p class="big1">${won(s.중간값)}</p><p class="muted">최근 6개월 ${s.건수}건의 중간값 · 가장 낮은 값 ${won(s.최저)}, 가장 높은 값 ${won(s.최고)}</p>` : '<p class="muted">최근 6개월 거래가 없어요.</p>'}
+      ${chart('pc', g.흐름, '평당')}<div class="kind"><h4>최근 거래</h4>${g.최근.map(x => `<div class="tr"><span>${esc(x.동)} ${esc(x.지번)}<br><span class="muted">${esc([x.날짜, x.용도].filter(Boolean).join(' · '))}<br>${x.면적 ? fmtArea(x.면적) : ''}</span></span><span class="p">${won(x.값)}<br><span class="muted">평당 ${won(x.평당)}</span></span></div>`).join('')}</div>`;
+    wireChart('pc', g.흐름, '평당');
+  };
+  if (G.length) detail();
+  wireTabs(t);
+  body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { cur = +b.dataset.g; body.querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); detail(); });
+}
+
 // ===== 찾기 =====
 const JADDR = /^(.*?)([가-힣0-9]+(?:동|리|가))\s+(산\s*)?(\d{1,4}(?:-\d{1,4})?)(?:번지)?$/;
 $('sf').onsubmit = async e => {
@@ -732,6 +990,12 @@ $('sf').onsubmit = async e => {
   box.innerHTML = '<p class="load" style="padding:12px 16px;margin:0">찾는 중</p>';
   box.classList.add('on');
   const jm = q.match(JADDR);
+  if (/시세|실거래/.test(q)) { // "서현동 시세", "시범한양 시세"
+    box.classList.remove('on'); clearMarks();
+    S.recent = [q].concat(S.recent.filter(v => v !== q)).slice(0, 6); save(); drawRecent();
+    findPrice(q);
+    return;
+  }
   const ask = parseAsk(q);
   if (ask) { // "미금역 근처 카페" 같은 질문
     try { showAsk(await askNearby(ask), box); } catch (err) { box.innerHTML = '<p class="err" style="padding:12px 16px;margin:0">근처 장소를 찾지 못했어요. 잠시 뒤 다시 해 주세요.</p>'; }
@@ -913,7 +1177,7 @@ $('locate').onclick = () => {
 };
 
 // 시험용
-window.__mapapp = { routeUrl, parseAsk, askNearby, qMarks, kakaoSearch, fromKakao, glState: () => glWhy, kakaoOn: () => !!K, V, startKakao, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
+window.__mapapp = { parseAddr, findPrice, openPrice, won, chart, routeUrl, parseAsk, askNearby, qMarks, kakaoSearch, fromKakao, glState: () => glWhy, kakaoOn: () => !!K, V, startKakao, koLabels, applyBase, osm, sat, toBuildings, pickBuilding, ringArea, inRing, sggOf, dongOf, jibunOf, JADDR, tapAt, go, map, S };
 }
 </script>
 </body>

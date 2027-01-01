@@ -16,7 +16,7 @@
   5. jeonse_ratio      단지별·면적별 전세가율(전세 중앙값 ÷ 매매 중앙값)
   6. region_summary    한 달 지역 요약: 거래량·가격 분포·거래 많은 단지·최고가·해제 건수
 
-지도 앱(docs/map)용 웹 주소 /api/building, /api/nearby(매매), /api/rents(전월세) 도 같이 엽니다(아래 '지도 앱용' 부분).
+지도 앱(docs/map)용 웹 주소 /api/building, /api/nearby(매매), /api/rents(전월세), /api/price(시세 찾기) 도 같이 엽니다(아래 '지도 앱용' 부분).
   - 건축물대장: 국토교통부_건축HUB_건축물대장정보 서비스 활용신청 필요(자동승인)
 """
 import os
@@ -483,11 +483,14 @@ def region_summary(region: str, ym: str = "", kind: str = "아파트", jimok: st
 #   GET /api/building?sgg=서울특별시 강남구&dong=역삼동&jibun=364        (지번을 알 때, 빠름)
 #   GET /api/building?sgg=서울특별시 강남구&dong=역삼1동&road=테헤란로&num=152&name=…  (도로명만 알 때, 동 전체를 훑어 찾음)
 #   GET /api/nearby?sgg=서울특별시 강남구&dong=역삼동&months=3&jibun=364   (그 동 최근 매매 실거래)
+#   GET /api/price?sgg=서울특별시 강남구&dong=역삼동&kind=아파트&name=…&jibun=364  (단지·동네·토지 시세, 최근 1년)
 #   GET /api/rents?sgg=서울특별시 강남구&dong=역삼동&months=3&jibun=364    (그 동 최근 전세·월세, 같은 지번은 따로)
 # 건축물대장은 공공데이터포털 '국토교통부_건축HUB_건축물대장정보 서비스' 활용신청이 필요합니다(같은 인증키, 자동승인).
+import sys as _sys
 import time as _time
 import threading as _threading
 from concurrent.futures import ThreadPoolExecutor as _Pool
+from difflib import SequenceMatcher as _SM
 
 HUB = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
 _CACHE, _CLOCK = {}, _threading.Lock()
@@ -853,6 +856,304 @@ def nearby_rents(sgg, dong, months=3, jibun=""):
     return {"지역": f"{sname} {dong}", "기간": f"최근 {len(yms)}개월", **out,
             "미신청": [k for k in RENT_KINDS if k in denied], "실패": [k for k in RENT_KINDS if k in errs], "참고": NOTE}
 
+# ---------------------------------------------------------------- 시세 찾기 (/api/price)
+# 단지 하나: 전용면적별 매매·전세·월세 중간값과 월별 흐름. 동네: 단지 목록과 평당가 흐름. 토지: 지목별 평당가.
+# 금액은 모두 만원 단위 숫자로 주고, 화면에서 '12억 3,500만'으로 바꿉니다.
+PRICE_MONTHS = 12   # 월별 흐름과 거래 목록
+RECENT_MONTHS = 6   # '지금 시세'로 보는 중간값
+PRICE_KINDS = ("아파트", "오피스텔", "연립다세대")
+_PX_MAX = 72        # 무료·소형 서버 메모리 아끼기: 기억해 두는 (지역·종류·달) 개수
+_shared = _sys.intern
+
+
+def _px_month(code, kind, ym, rent):
+    """한 시군구·한 달 거래를 쓰는 칸만 남긴 작은 dict 목록으로"""
+    rows = []
+    for r in _fetch(KINDS[kind][1 if rent else 0], code, ym):
+        if r.get("cdealType", "").strip():  # 계약 해제
+            continue
+        x = {"동": _shared(r.get("umdNm") or ""), "지번": _shared((r.get("jibun") or "").strip()), "이름": _shared(_name(r)),
+             "면적": _area(r), "층": _shared((r.get("floor") or "").strip()), "날짜": _shared(_date(r))}
+        if rent:
+            x.update(보증금=_num(r.get("deposit")), 월세=_num(r.get("monthlyRent")) or 0,
+                     갱신="갱신" in (r.get("contractType") or ""))
+            ok = x["보증금"] is not None
+        else:
+            x["값"] = _num(r.get("dealAmount"))
+            ok = bool(x["값"])
+            if kind == "토지":
+                x.update(용도=_shared((r.get("landUse") or "").strip()), 지분=bool((r.get("shareDealingType") or "").strip()))
+            else:
+                x["년"] = _shared((r.get("buildYear") or "").strip())
+        if ok:
+            rows.append(x)
+    with _CLOCK:
+        old = sorted((v[0], k) for k, v in _CACHE.items() if k[0] == "px")
+        for _, k in old[:max(0, len(old) - _PX_MAX + 1)]:
+            _CACHE.pop(k, None)
+    return rows
+
+
+def _px_rows(codes, kind, rent, months=PRICE_MONTHS):
+    """여러 시군구 코드의 최근 거래 → (거래 목록, 활용신청 안 됨, 못 가져온 달 목록)"""
+    yms = _months("", months)
+
+    def one(c, m):
+        for last in (False, True):  # 포털이 잠깐 실패하면 한 번 더
+            try:
+                return _cached(("px", kind, rent, c, m), 21600, lambda: _px_month(c, kind, m, rent))
+            except Exception as e:
+                if last or _denied(e):
+                    raise
+                _time.sleep(0.7)
+
+    rows, bad = [], []
+    try:  # 막힌 자료면 첫 번째에서 바로 알고 멈춤
+        rows += one(codes[0], yms[0])
+    except Exception as e:
+        if _denied(e):
+            return [], True, []
+        bad.append(yms[0])
+    with _Pool(max_workers=5) as pool:
+        futs = [(m, pool.submit(one, c, m)) for c in codes for m in yms if (c, m) != (codes[0], yms[0])]
+        for m, f in futs:
+            try:
+                rows += f.result()
+            except Exception:
+                bad.append(m)
+    return rows, False, [f"{m[:4]}-{m[4:]}" for m in sorted(set(bad))]
+
+
+def _in_dong(umd, d):
+    """실거래의 법정동이 찾는 동·읍·면·리에 드는지. '남양읍'이면 '남양읍 문호리'도 듦."""
+    return not d or _same_dong(umd, d) or (d.endswith(("읍", "면")) and _sp(umd).startswith(d))
+
+
+def _price_codes(sgg, dong):
+    """지역 이름 → (코드 목록, 이름). 구로 나뉜 시(화성시 등)는 그 동이 있는 구만 남김."""
+    code, name = _cached(("sgg", _sp(sgg)), 86400, lambda: _resolve(sgg))
+    codes = code.split(",")
+    name = re.sub(r"\s*전체.*$", "", name)
+    if len(codes) > 1 and dong:
+        def find():
+            raw = _get("https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList",
+                       {"serviceKey": _key(), "type": "json", "pageNo": 1, "numOfRows": 1000, "locatadd_nm": dong.split()[0]})
+            out = set()
+            for block in json.loads(raw.decode("utf-8", "ignore")).get("StanReginCd", []):
+                for r in block.get("row", []):
+                    cd, nm = str(r.get("region_cd", "")), str(r.get("locatadd_nm", ""))
+                    if cd[:5] in codes and cd[5:8] != "000" and _in_dong(" ".join(nm.split()[-len(dong.split()):]), _sp(dong)):
+                        out.add(cd[:5])
+            return sorted(out)
+        try:
+            codes = _cached(("dgu", code, _sp(dong)), 86400, find) or codes
+        except Exception:
+            pass
+    return codes, name
+
+
+def _mid(xs):
+    xs = [x for x in xs if x is not None]
+    return round(st.median(xs)) if xs else None
+
+
+def _per_py(x):
+    return x["값"] / (x["면적"] / PYEONG) if x.get("면적") and x.get("값") else None
+
+
+def _since(months):
+    m = _months("", months)[-1]
+    return f"{m[:4]}-{m[4:]}"
+
+
+def _flow(rows, val):
+    """월별 건수와 중간값. 거래 없는 달은 값이 None."""
+    by = {}
+    for x in rows:
+        by.setdefault(x["날짜"][:7], []).append(val(x))
+    return [{"월": k, "건수": len(by.get(k, [])), "값": _mid(by.get(k, []))}
+            for k in (f"{m[:4]}-{m[4:]}" for m in reversed(_months("", PRICE_MONTHS)))]
+
+
+def _sizes(areas):
+    """전용면적을 비슷한 것끼리 묶음(84.93과 84.99, 28.0과 28.71). 면적 → 묶음 번호"""
+    out, start, i = {}, None, -1
+    for a in sorted({a for a in areas if a}):
+        if start is None or a - start > 1.2:
+            start, i = a, i + 1
+        out[a] = i
+    return out
+
+
+def _dedupe(rents):
+    """같은 계약이 두 번 들어온 것(면적만 28.0/28.71로 다르거나 똑같은 줄)을 하나로"""
+    seen, out = set(), []
+    for x in sorted(rents, key=lambda x: (x["날짜"], x["면적"] or 0), reverse=True):
+        k = (x["동"], x["지번"], x["이름"], x["날짜"], x["층"], x["보증금"], x["월세"], int(x["면적"] or 0))
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
+    return out
+
+
+def _plain(name):
+    """단지 이름 비교용: '효자촌(동아)'과 '효자촌동아아파트'를 같게"""
+    n = re.sub(r"[^0-9A-Za-z가-힣]", "", str(name or "")).lower()
+    return re.sub(r"(아파트|오피스텔|주상복합|단지|마을|시범(?=.)|제(?=\d))", "", n) or n
+
+
+def _alike(a, b):
+    """이름이 얼마나 비슷한지 0~1"""
+    a, b = _plain(a), _plain(b)
+    if not a or not b:
+        return 0
+    if a == b:
+        return 1
+    if min(len(a), len(b)) >= 2 and (a in b or b in a):
+        return 0.9
+    return _SM(None, a, b).ratio()
+
+
+def _pick_complex(keys, name, jibun):
+    """(동, 지번, 이름) 목록에서 찾는 단지 고르기 → (고른 것, 같은 번지의 다른 단지)"""
+    pj = _parse_jibun(jibun)
+    same = [k for k in keys if pj and _parse_jibun(k[1]) == pj]
+    # 큰 단지는 누른 자리의 번지가 신고된 번지와 다를 수 있어서, 이름이 딱 맞는 곳이 따로 있으면 그쪽이 먼저
+    exact = [k for k in keys if name and _alike(k[2], name) == 1]
+    if same and not (exact and max(_alike(k[2], name) for k in same) < 0.5):
+        same.sort(key=lambda k: (-_alike(k[2], name), -keys[k]) if name else (-keys[k],))
+        return same[0], same[1:]
+    if name:
+        # 정확한 이름이 먼저, 그다음 비슷한 이름. 번지가 다른데 이름만 조금 비슷한 곳은 고르지 않음
+        hit = sorted((k for k in keys if _alike(k[2], name) >= 0.8), key=lambda k: (-_alike(k[2], name), -keys[k]))
+        if hit:
+            return hit[0], []
+    return None, []
+
+
+def _key3(x):
+    return x["동"], x["지번"], x["이름"]
+
+
+def _price_complex(kind, sales, rents, key, others):
+    """한 단지의 전용면적별 시세"""
+    mine = [x for x in sales if _key3(x) == key]
+    lease = [x for x in rents if x["동"] == key[0] and x["지번"] == key[1]]
+    names = sorted({x["이름"] for x in sales if (x["동"], x["지번"]) == key[:2]} | {key[2]})
+    if len(names) > 1:  # 한 번지에 단지가 여럿이면 이름까지 봄(시범한신·시범삼성 등)
+        lease = [x for x in lease if max(names, key=lambda n: _alike(n, x["이름"])) == key[2]]
+    grp = _sizes([x["면적"] for x in mine + lease])
+    since = _since(RECENT_MONTHS)
+    out = []
+    for g in sorted(set(grp.values())):
+        s = sorted((x for x in mine if grp.get(x["면적"]) == g), key=lambda x: x["날짜"], reverse=True)
+        l = sorted((x for x in lease if grp.get(x["면적"]) == g), key=lambda x: x["날짜"], reverse=True)
+        jeon, wol = [x for x in l if not x["월세"]], [x for x in l if x["월세"]]
+        areas = [x["면적"] for x in (s or l)]
+        area = max(set(areas), key=lambda a: (areas.count(a), a))
+        now = [x["값"] for x in s if x["날짜"][:7] >= since]
+        jn, wn = [x for x in jeon if x["날짜"][:7] >= since], [x for x in wol if x["날짜"][:7] >= since]
+        out.append({
+            "면적": area, "평": round(area / PYEONG, 1),
+            "매매": {"건수": len(now), "중간값": _mid(now), "최저": min(now), "최고": max(now)} if now else None,
+            "전세": {"건수": len(jn), "중간값": _mid([x["보증금"] for x in jn]),
+                   "최저": min(x["보증금"] for x in jn), "최고": max(x["보증금"] for x in jn)} if jn else None,
+            "월세": {"건수": len(wn), "보증금": _mid([x["보증금"] for x in wn]), "월": _mid([x["월세"] for x in wn])} if wn else None,
+            "흐름": {"매매": _flow(s, lambda x: x["값"]), "전세": _flow(jeon, lambda x: x["보증금"])},
+            "최근": {"매매": [{k: x[k] for k in ("날짜", "층", "면적", "값")} for x in s[:10]],
+                   "전세": [{"날짜": x["날짜"], "층": x["층"], "면적": x["면적"], "값": x["보증금"], "갱신": x["갱신"]} for x in jeon[:10]],
+                   "월세": [{"날짜": x["날짜"], "층": x["층"], "면적": x["면적"], "값": x["보증금"], "월": x["월세"], "갱신": x["갱신"]} for x in wol[:10]]},
+            "거래수": len(s) + len(l)})
+    years = [x["년"] for x in mine if x.get("년")]
+    return {"보기": "단지", "종류": kind, "이름": key[2], "동": key[0], "지번": key[1], "준공": years[0] if years else None,
+            "평형": out, "같은번지": [k[2] for k in others]}
+
+
+def _price_town(kind, sales, rents, limit=40):
+    """동네의 단지 목록. 매매 자료가 막힌 종류는 전세로 보여 줌."""
+    use, val = (sales, lambda x: x["값"]) if sales else ([x for x in rents if not x["월세"]], lambda x: x["보증금"])
+    since, groups = _since(RECENT_MONTHS), {}
+    for x in use:
+        groups.setdefault(_key3(x), []).append(x)
+    out = []
+    for key, xs in groups.items():
+        grp = _sizes([x["면적"] for x in xs])
+        recent = [x for x in xs if x["날짜"][:7] >= since] or xs
+        ids = [grp.get(x["면적"]) for x in recent]
+        top = max(set(ids), key=lambda i: (ids.count(i), -(i or 0)))  # 가장 많이 거래된 면적을 대표로
+        rep = [x for x in recent if grp.get(x["면적"]) == top]
+        out.append({"이름": key[2], "동": key[0], "지번": key[1], "건수": len(xs), "면적": rep[0]["면적"],
+                    "값": _mid([val(x) for x in rep]), "최근": max(x["날짜"] for x in xs)})
+    out.sort(key=lambda x: (-x["건수"], x["이름"]))
+    per = [x for x in sales if x["날짜"][:7] >= since]
+    return {"보기": "동네", "종류": kind, "기준": "매매" if sales else "전세", "단지": out[:limit], "단지수": len(out),
+            "평당가": _mid([_per_py(x) for x in per]), "건수": len(per),
+            "흐름": _flow(sales, _per_py) if sales else None}
+
+
+def _price_land(rows):
+    """지목별 토지 평당가. 지분만 사고판 거래는 값이 튀어서 계산에서 빼고 건수만 알려 줌."""
+    share, rows = sum(1 for x in rows if x["지분"]), [x for x in rows if not x["지분"]]
+    since, groups = _since(RECENT_MONTHS), {}
+    for x in rows:
+        groups.setdefault(x["이름"] or "기타", []).append(x)
+    out = []
+    for jm, xs in groups.items():
+        xs.sort(key=lambda x: x["날짜"], reverse=True)
+        recent = [p for p in (_per_py(x) for x in xs if x["날짜"][:7] >= since) if p]
+        out.append({"지목": jm, "거래수": len(xs),
+                    "평당가": {"건수": len(recent), "중간값": _mid(recent), "최저": round(min(recent)), "최고": round(max(recent))} if recent else None,
+                    "흐름": _flow(xs, _per_py),
+                    "최근": [{"날짜": x["날짜"], "동": x["동"], "지번": x["지번"], "용도": x["용도"], "면적": x["면적"], "값": x["값"],
+                            "평당": round(_per_py(x)) if _per_py(x) else None} for x in xs[:12]]})
+    out.sort(key=lambda x: (x["지목"] != "대", -x["거래수"]))  # 집 지을 수 있는 '대'가 먼저
+    return {"보기": "토지", "종류": "토지", "지목": out, "지분": share}
+
+
+def price_view(sgg, dong="", kind="", name="", jibun=""):
+    """시세 화면용 자료. 단지(이름·번지)를 못 찾으면 그 동네 목록을 줌."""
+    if not _sp(sgg):
+        raise ValueError("시·군·구 이름이 필요해요.")
+    k0 = _kind(kind) if (kind or "").strip() else ""
+    if k0 and k0 not in PRICE_KINDS + ("토지",):
+        raise ValueError("시세는 아파트·오피스텔·빌라·토지만 볼 수 있어요.")
+    dong = re.sub(r"\s+", " ", str(dong or "")).strip()
+    d = _sp(dong)
+    codes, rname = _price_codes(sgg, dong)
+    base = {"지역": f"{rname} {dong}".strip(), "참고": NOTE}
+    want = bool(name or _parse_jibun(jibun))
+    if k0 == "토지":
+        rows, no, bad = _px_rows(codes, "토지", False)
+        out = _price_land([x for x in rows if _in_dong(x["동"], d)])
+        return {**base, **out, "미신청": ["토지 매매"] if no else [], "못가져옴": bad}
+    first = None
+    for kd in ([k0] if k0 else PRICE_KINDS if want else ["아파트"]):  # 종류를 모르면 차례로 찾음
+        sales, no_s, bad = _px_rows(codes, kd, False)
+        sales = [x for x in sales if _in_dong(x["동"], d)]
+        rents, no_r = [], False
+        if want or no_s:  # 동네 목록은 매매만으로 되니 전월세는 필요할 때만 받음
+            rents, no_r, bad_r = _px_rows(codes, kd, True)
+            rents = _dedupe([x for x in rents if _in_dong(x["동"], d)])
+            bad = sorted(set(bad + bad_r))
+        label = "빌라" if kd == "연립다세대" else kd
+        extra = {"미신청": [f"{label} {t}" for t, n in (("매매", no_s), ("전월세", no_r)) if n], "못가져옴": bad}
+        if want:
+            keys = {}
+            for x in sales:
+                keys[_key3(x)] = keys.get(_key3(x), 0) + 1
+            sold = {k[:2] for k in keys}
+            for x in rents:  # 전월세 자료의 이름이 조금 달라도 같은 번지면 매매 쪽 이름을 씀
+                if (x["동"], x["지번"]) not in sold:
+                    keys[_key3(x)] = keys.get(_key3(x), 0) + 1
+            key, others = _pick_complex(keys, name, jibun)
+            if key:
+                return {**base, **_price_complex(kd, sales, rents, key, others), **extra}
+        if first is None:
+            first = {**base, **_price_town(kd, sales, rents), **extra}
+    if want:
+        first["안내"] = f"{name or jibun}의 최근 1년 거래를 찾지 못해서 동네 단지를 보여 줘요."
+    return first
+
 
 _HITS = {}
 
@@ -907,6 +1208,9 @@ def _web(fn_name):
             elif fn_name == "rents":
                 data = await run_in_threadpool(nearby_rents, q.get("sgg", ""), q.get("dong", ""),
                                                q.get("months", "3"), q.get("jibun", ""))
+            elif fn_name == "price":
+                data = await run_in_threadpool(price_view, q.get("sgg", ""), q.get("dong", ""), q.get("kind", ""),
+                                               q.get("name", ""), q.get("jibun", ""))
             else:
                 data = await run_in_threadpool(nearby_trades, q.get("sgg", ""), q.get("dong", ""),
                                                q.get("months", "3"), q.get("jibun", ""))
@@ -920,7 +1224,7 @@ def _web(fn_name):
 
 if hasattr(mcp, "custom_route"):
     for _p, _f in (("/api/ping", "ping"), ("/api/building", "building"), ("/api/nearby", "nearby"),
-                   ("/api/rents", "rents"), ("/api/hubtest", "hubtest")):
+                   ("/api/rents", "rents"), ("/api/price", "price"), ("/api/hubtest", "hubtest")):
         mcp.custom_route(_p, methods=["GET"])(_web(_f))
 
 

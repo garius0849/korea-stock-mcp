@@ -120,7 +120,7 @@ class FakePortal:
             if self.apt_denied and "Apt" in url:
                 return b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_ACCESS_DENIED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>"
             body = ""
-            if "Apt" in url and params["DEAL_YMD"].endswith("12"):
+            if "Apt" in url and params["DEAL_YMD"] == rs._months("", 1)[0]:
                 body = trade("역삼동", "역삼래미안", "250,000", "3") + trade("역삼동", "역삼아이파크", "310,000", "20", jibun="737-1") \
                     + trade("대치동", "은마", "260,000", "5")
             return f"<response><header><resultCode>000</resultCode></header><body><items>{body}</items><totalCount>3</totalCount></body></response>".encode()
@@ -230,6 +230,133 @@ class Nearby(Base):
         self.assertEqual(out["결과"], [])
 
 
+def sale(umd, name, amt, back, day, area, jibun="91", floor="5", cancel=""):
+    """back달 전의 아파트 매매 한 건 → (YYYYMM, 행)"""
+    ym = rs._months("", 24)[back]
+    return ym, {"umdNm": umd, "aptNm": name, "jibun": jibun, "dealAmount": amt, "excluUseAr": area, "floor": floor,
+                "buildYear": "1991", "cdealType": cancel, "dealYear": ym[:4], "dealMonth": str(int(ym[4:])), "dealDay": day}
+
+
+def lease(umd, name, dep, mon, back, day, area, jibun="91", floor="5", ctype="신규"):
+    ym = rs._months("", 24)[back]
+    return ym, {"umdNm": umd, "aptNm": name, "jibun": jibun, "deposit": dep, "monthlyRent": mon, "excluUseAr": area, "floor": floor,
+                "contractType": ctype, "dealYear": ym[:4], "dealMonth": str(int(ym[4:])), "dealDay": day}
+
+
+def land(umd, jimok, amt, area, back, share=""):
+    ym = rs._months("", 24)[back]
+    return ym, {"umdNm": umd, "jimok": jimok, "jibun": "1**", "dealAmount": amt, "dealArea": area, "landUse": "계획관리지역",
+                "shareDealingType": share, "dealYear": ym[:4], "dealMonth": str(int(ym[4:])), "dealDay": "3"}
+
+
+class Price(Base):
+    SGG, DONG = "경기도 성남시 분당구", "서현동"
+    SALES = [sale("서현동", "시범한양", "100,000", 1, "3", "28.71"), sale("서현동", "시범한양", "110,000", 1, "9", "28.71"),
+             sale("서현동", "시범한양", "90,000", 9, "9", "28.71"), sale("서현동", "시범한양", "999,000", 1, "9", "28.71", cancel="O"),
+             sale("서현동", "시범한양", "210,000", 2, "9", "84.99"), sale("서현동", "시범한양", "230,000", 2, "1", "84.93"),
+             sale("서현동", "시범한신", "180,000", 1, "5", "59.9", jibun="87"), sale("서현동", "시범삼성", "190,000", 1, "5", "59.9", jibun="87"),
+             sale("서현동", "효자촌(동아)", "188,000", 1, "5", "84.72", jibun="291"), sale("야탑동", "장미마을(동부)", "100,200", 1, "5", "59.76", jibun="330")]
+    RENTS = [lease("서현동", "시범한양", "28,000", "0", 1, "3", "28.71"), lease("서현동", "시범한양", "28,000", "0", 1, "3", "28.0", ctype=""),
+             lease("서현동", "시범한양", "30,000", "0", 1, "4", "28.71", ctype="갱신"), lease("서현동", "시범한양", "1,000", "80", 1, "4", "28.71"),
+             lease("서현동", "시범한신", "60,000", "0", 1, "4", "59.9", jibun="87"), lease("삼평동", "시범한양", "90,000", "0", 1, "4", "28.71")]
+    LANDS = [land("남양읍 문호리", "임야", "10,000", "330.5785", 1), land("남양읍 남양리", "대", "50,000", "330.5785", 1),
+             land("남양읍 남양리", "대", "1", "330.5785", 1, share="지분"), land("송산면 고정리", "대", "9,000", "67", 1)]
+
+    def setUp(self):
+        super().setUp()
+        self.closed, self.broken, self.asked = set(), set(), []
+
+        def fetch(path, code, ym):
+            self.asked.append((path, code, ym))
+            if any(c in path for c in self.closed):
+                raise urllib.error.HTTPError(path, 403, "Forbidden", {}, None)
+            if (code, ym) in self.broken:
+                raise urllib.error.HTTPError(path, 500, "x", {}, None)
+            src = self.LANDS if "Land" in path else self.RENTS if "AptRent" in path else self.SALES if "AptTrade" in path else []
+            return [dict(r) for m, r in src if m == ym and code != "41593"]
+        for p in (mock.patch.object(rs, "_fetch", fetch),
+                  mock.patch.object(rs, "_resolve", lambda s: ("41135", "경기도 성남시 분당구") if "분당" in s
+                                    else ("41591,41593", "경기도 화성시 전체(2개 구 합산)"))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_complex_by_jibun(self):
+        out = rs.price_view(self.SGG, self.DONG, "아파트", "시범단지한양아파트", "91")
+        self.assertEqual((out["보기"], out["이름"], out["준공"]), ("단지", "시범한양", "1991"))
+        small, big = out["평형"]  # 28.0·28.71, 84.93·84.99는 한 평형
+        self.assertEqual(small["매매"], {"건수": 2, "중간값": 105000, "최저": 100000, "최고": 110000})  # 해제·6개월 지난 거래는 뺌
+        self.assertEqual((small["전세"]["건수"], small["전세"]["중간값"]), (2, 29000))  # 두 번 들어온 계약은 한 번만
+        self.assertEqual(small["월세"], {"건수": 1, "보증금": 1000, "월": 80})
+        self.assertEqual((big["매매"]["건수"], big["매매"]["중간값"]), (2, 220000))
+        flow = small["흐름"]["매매"]
+        self.assertEqual((len(flow), flow[-2]["건수"], flow[-2]["값"], flow[-10]["값"], flow[-1]["값"]), (12, 2, 105000, 90000, None))
+
+    def test_two_complexes_on_one_jibun(self):
+        out = rs.price_view(self.SGG, self.DONG, "아파트", "시범단지한신아파트", "87")
+        self.assertEqual((out["이름"], out["같은번지"]), ("시범한신", ["시범삼성"]))
+        self.assertEqual(out["평형"][0]["전세"]["건수"], 1)
+        out = rs.price_view(self.SGG, self.DONG, "아파트", "시범삼성", "87")
+        self.assertIsNone(out["평형"][0]["전세"])
+
+    def test_name_beats_odd_jibun(self):
+        self.assertEqual(rs.price_view(self.SGG, self.DONG, "아파트", "효자촌동아아파트", "")["이름"], "효자촌(동아)")
+        self.assertEqual(rs.price_view(self.SGG, self.DONG, "아파트", "효자촌동아아파트", "91")["이름"], "효자촌(동아)")
+
+    def test_unknown_complex_falls_back_to_town(self):
+        out = rs.price_view(self.SGG, self.DONG, "아파트", "없는아파트", "5")
+        self.assertEqual(out["보기"], "동네")
+        self.assertIn("없는아파트", out["안내"])
+
+    def test_kind_is_found_when_unknown(self):
+        self.closed = {"OffiTrade", "RHTrade"}
+        self.assertEqual(rs.price_view(self.SGG, self.DONG, "", "시범한양", "91")["종류"], "아파트")
+        self.assertEqual(rs.price_view(self.SGG, self.DONG, "", "강남빌딩", "777")["보기"], "동네")
+
+    def test_town_list(self):
+        out = rs.price_view(self.SGG, self.DONG, "아파트")
+        self.assertEqual([x["이름"] for x in out["단지"]][0], "시범한양")
+        self.assertNotIn("장미마을(동부)", [x["이름"] for x in out["단지"]])
+        self.assertEqual(out["건수"], 7)
+        self.assertFalse([a for a in self.asked if "Rent" in a[0]])  # 동네 목록은 전월세를 부르지 않음
+
+    def test_closed_sale_shows_rents(self):
+        self.closed = {"AptTrade"}
+        out = rs.price_view(self.SGG, self.DONG, "아파트")
+        self.assertEqual((out["기준"], out["미신청"]), ("전세", ["아파트 매매"]))
+        self.assertEqual(len([a for a in self.asked if "AptTrade" in a[0]]), 1)  # 막힌 자료는 한 번만 물음
+        one = rs.price_view(self.SGG, self.DONG, "아파트", "시범한양", "91")
+        self.assertIsNone(one["평형"][0]["매매"])
+        self.assertEqual(one["평형"][0]["전세"]["건수"], 2)
+
+    def test_all_closed(self):
+        self.closed = {"RHTrade", "RHRent"}
+        out = rs.price_view(self.SGG, self.DONG, "빌라")
+        self.assertEqual((out["단지"], out["미신청"]), ([], ["빌라 매매", "빌라 전월세"]))
+
+    def test_failed_month_is_reported_and_retried_later(self):
+        ym = rs._months("", 3)[2]
+        self.broken = {("41135", ym)}
+        self.assertEqual(rs.price_view(self.SGG, self.DONG, "아파트")["못가져옴"], [f"{ym[:4]}-{ym[4:]}"])
+        self.broken = set()
+        self.assertEqual(rs.price_view(self.SGG, self.DONG, "아파트")["못가져옴"], [])
+
+    def test_land(self):
+        out = rs.price_view("경기도 화성시", "남양읍", "토지")
+        self.assertEqual([g["지목"] for g in out["지목"]], ["대", "임야"])
+        self.assertEqual((out["지목"][0]["평당가"]["중간값"], out["지목"][0]["거래수"], out["지분"]), (500, 1, 1))  # 지분 거래는 뺌
+        self.assertEqual(out["지목"][1]["평당가"]["중간값"], 100)
+
+    def test_bad_input(self):
+        for a in (("", ""), (self.SGG, self.DONG, "공장")):
+            with self.assertRaises(ValueError):
+                rs.price_view(*a)
+
+    def test_cache_is_bounded(self):
+        with mock.patch.object(rs, "_PX_MAX", 5):
+            rs.price_view(self.SGG, self.DONG, "아파트", "시범한양", "91")
+        self.assertLessEqual(len([k for k in rs._CACHE if k[0] == "px"]), 10)
+
+
 class Rents(Base):
     SGG = "서울특별시 강남구"
 
@@ -305,6 +432,12 @@ class Routes(Base):
                        headers={"Origin": "https://garius0849.github.io"})
         self.assertEqual((r.status_code, r.headers["access-control-allow-origin"]), (200, "*"))
         self.assertEqual(r.json()["전세"]["이건물"]["건수"], 2)
+
+    def test_price_route(self):
+        r = self.c.get("/api/price?" + urllib.parse.urlencode({"sgg": "서울특별시 강남구", "dong": "역삼동", "name": "역삼래미안", "jibun": "364"}),
+                       headers={"Origin": "https://garius0849.github.io"})
+        self.assertEqual((r.status_code, r.headers["access-control-allow-origin"]), (200, "*"))
+        self.assertEqual((r.json()["보기"], r.json()["이름"]), ("단지", "역삼래미안"))
 
     def test_hubtest_hides_key(self):
         r = self.c.get("/api/hubtest?" + urllib.parse.urlencode({"sgg": "서울특별시 강남구", "dong": "역삼동"}))
