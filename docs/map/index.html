@@ -69,6 +69,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 .card:first-of-type{border-top:0;padding-top:0}
 .card b{font-size:16px}
 .muted{color:var(--soft);font-size:13px}
+.note{margin:8px 0;padding:9px 11px;border-radius:10px;background:var(--panel2);font-size:13px;line-height:1.5;word-break:keep-all}
 .err{color:var(--bad);font-size:14px;font-weight:700}
 .load{color:var(--soft);font-size:14px}
 .load::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid var(--soft);border-top-color:transparent;border-radius:50%;vertical-align:-2px;animation:sp 1s linear infinite}
@@ -160,7 +161,7 @@ h2{margin:2px 0 2px;font-size:21px;line-height:1.25}
 <script>
 {
 // ===== 기본 =====
-const BUILD = '2027-01-01-2';
+const BUILD = '2027-01-01-3';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
 const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -718,7 +719,7 @@ async function loadNear(ctx, deal) {
     const r = await got[key];
     // 활용신청이 덜 됐거나 못 가져온 종류가 있으면 기억하지 않아요. 다음에 누르면 새로 받아요
     if (path === 'rents' && ((r.미신청 || []).length || (r.실패 || []).length)) delete got[key];
-    if (now()) $('nearBody').innerHTML = deal === '매매' ? saleHtml(r) : rentHtml(r, deal, !!ctx.jibun);
+    if (now()) $('nearBody').innerHTML = deal === '매매' ? saleHtml(r, !!ctx.jibun) : rentHtml(r, deal, !!ctx.jibun);
   } catch (e) {
     delete got[key];
     if (!now()) return;
@@ -729,15 +730,17 @@ async function loadNear(ctx, deal) {
   }
 }
 const trSub = t => [t.계약일, t.대지 ? '대지 ' + Math.round(t.대지) + '㎡' : '', t.면적 ? (t.대지 ? '건물 ' : '') + Math.round(t.면적 * 10) / 10 + '㎡' : '', t.층 ? t.층 + '층' : '', t.지번].filter(Boolean).map(esc).join(' · ');
-function saleHtml(r) {
+const kindName = k => k === '연립다세대' ? '빌라(연립·다세대)' : k;
+function saleHtml(r, hasJibun) {
+  const bad = Object.keys(r.실패 || {}), no = bad.filter(k => /활용신청/.test(r.실패[k])), etc = bad.filter(k => !no.includes(k)), all = r.결과 || [];
   let h = `<p class="muted">${esc(r.지역)} · ${esc(r.기간)}</p>`;
-  if (!r.결과 || !r.결과.length) h += '<p class="muted">이 기간에 신고된 거래가 없어요.</p>';
-  for (const k of r.결과 || []) {
-    h += `<div class="kind"><h4>${esc(k.종류)} <span class="muted">${k.건수}건 · 중간값 ${esc((k.가격 && k.가격.중앙값) || '-')}</span></h4>` +
+  if (!all.length) h += '<p class="muted">이 기간에 신고된 거래가 없어요.</p>';
+  else if (hasJibun && !all.some(k => k.최근.some(t => t.같은지번))) h += '<p class="note"><b>이 건물로 확인된 매매는 없어요.</b> 아래는 같은 동네 거래예요. 이 건물의 1년 거래는 위의 "시세 보기"에서 볼 수 있어요.</p>';
+  if (no.length) h += `<p class="note">아직 안 열린 자료: ${esc(no.map(kindName).join(', '))} 매매. 이 종류의 건물은 매매가가 안 나와요.</p>`;
+  for (const k of all) {
+    h += `<div class="kind"><h4>${esc(kindName(k.종류))} <span class="muted">${k.건수}건 · 중간값 ${esc((k.가격 && k.가격.중앙값) || '-')}</span></h4>` +
       k.최근.map(t => `<div class="tr${t.같은지번 ? ' same' : ''}"><span>${esc(t.이름 || k.종류)}${t.같은지번 ? ' <span class="badge">이 건물</span>' : ''}<br><span class="muted">${trSub(t)}</span></span><span class="p">${esc(t.가격)}</span></div>`).join('') + '</div>';
   }
-  const bad = Object.keys(r.실패 || {}), no = bad.filter(k => /활용신청/.test(r.실패[k])), etc = bad.filter(k => !no.includes(k));
-  if (no.length) h += `<p class="muted">아직 안 열린 자료: ${esc(no.join(', '))}</p>`;
   if (etc.length) h += `<p class="muted">못 가져온 종류: ${esc(etc.join(', '))}</p>`;
   return h + `<p class="muted">${esc(r.참고 || '')}</p>`;
 }
@@ -751,7 +754,7 @@ function rentHtml(r, deal, hasJibun) {
   let h = `<p class="muted">${esc(r.지역)} · ${esc(r.기간)}</p>`;
   if (g.이건물) h += group(`이 건물 ${deal}`, g.이건물, true);
   else if (hasJibun && (g.동네 || []).length) h += `<p class="muted">이 건물로 확인된 ${deal} 계약은 없어서 동네 계약을 보여 줘요.</p>`;
-  for (const k of g.동네 || []) h += group(k.종류, k, false);
+  for (const k of g.동네 || []) h += group(kindName(k.종류), k, false);
   if (!g.이건물 && !(g.동네 || []).length) h += `<p class="muted">이 기간에 신고된 ${deal} 계약이 없어요.</p>`;
   if (no.length) h += `<p class="muted">아직 안 열린 자료: ${esc(no.join(', '))}</p>`;
   if (bad.length) h += `<p class="muted">지금 못 가져온 종류: ${esc(bad.join(', '))}. 잠시 뒤 다시 눌러 주세요.</p>`;
@@ -898,15 +901,15 @@ async function openPrice(t) { // t: {sgg, dong, kind, name, jibun}
 }
 const kindTabs = k => `<div class="ptabs" role="group" aria-label="종류">${PKINDS.map(x => `<button class="chip" type="button" data-k="${x}" aria-pressed="${x === k}">${x}</button>`).join('')}</div>`;
 const wireTabs = t => body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => openPrice({ sgg: t.sgg, dong: t.dong, kind: b.dataset.k }));
+const closedNote = r => (r.미신청 || []).length ? `<p class="note">아직 안 열린 자료: ${esc(r.미신청.join(', '))}. 활용신청이 승인되면 바로 나와요.</p>` : '';
 function priceFoot(r) {
-  return ((r.미신청 || []).length ? `<p class="muted">아직 안 열린 자료: ${esc(r.미신청.join(', '))}. 활용신청이 승인되면 바로 나와요.</p>` : '') +
-    ((r.못가져옴 || []).length ? `<p class="muted">지금 못 가져온 달: ${esc(r.못가져옴.join(', '))}. 잠시 뒤 다시 보면 채워져요.</p>` : '') +
+  return ((r.못가져옴 || []).length ? `<p class="muted">지금 못 가져온 달: ${esc(r.못가져옴.join(', '))}. 잠시 뒤 다시 보면 채워져요.</p>` : '') +
     '<p class="muted">국토교통부에 신고된 실제 거래의 중간값이에요. 신고 기한이 30일이라 최근 한 달은 덜 들어와 있을 수 있어요. 감정가나 부르는 값(호가)과는 달라요.</p>';
 }
 
 function showTown(r, t) { // 동네: 평당가 흐름 + 단지 목록
   const k = UIKIND[r.종류] || r.종류, rent = r.기준 === '전세', list = r.단지 || [];
-  let h = kindTabs(k);
+  let h = kindTabs(k) + closedNote(r);
   if (r.안내) h += `<p class="muted">${esc(r.안내)}</p>`;
   if (r.평당가) h += `<div class="sec"><h3>${esc(k)} 매매 평당가</h3><p class="big1">${won(r.평당가)}</p><p class="muted">최근 6개월 ${r.건수}건의 중간값, 전용면적 기준</p>${chart('pc', r.흐름, '평당')}</div>`;
   if (list.length) {
@@ -919,29 +922,34 @@ function showTown(r, t) { // 동네: 평당가 흐름 + 단지 목록
   body.querySelectorAll('.plist button').forEach(b => b.onclick = () => { const x = list[+b.dataset.i]; openPrice({ sgg: t.sgg, dong: x.동, kind: k, name: x.이름, jibun: x.지번 }); });
 }
 
+const josa = w => { const c = String(w || '').trim().slice(-1).charCodeAt(0) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '은' : '는'; };
 function showComplex(r, t) { // 단지: 평형별 표 → 누른 평형의 월별 흐름과 최근 거래
   const k = UIKIND[r.종류] || r.종류, P = r.평형 || [], closed = (r.미신청 || []).some(x => /매매/.test(x));
   let cur = P.reduce((a, p, i) => p.거래수 > P[a].거래수 ? i : a, 0), deal = closed ? '전세' : '매매';
-  const sale = p => { // 최근 6개월 중간값, 없으면 1년 안의 마지막 거래
-    if (p.매매) return `${won(p.매매.중간값)}<small>${p.매매.건수}건</small>`;
-    const l = p.최근.매매[0];
+  const cell = (p, d) => { // 최근 6개월 중간값, 없으면 1년 안의 마지막 거래
+    if (p[d]) return `${won(p[d].중간값)}<small>${p[d].건수}건</small>`;
+    const l = p.최근[d][0];
     return l ? `${won(l.값)}<small>${+l.날짜.slice(5, 7)}월 거래</small>` : '-';
   };
+  // 지도 이름과 국토부에 신고된 이름·종류가 다르면(빌라로 불리는 5층 넘는 건물은 아파트로 신고돼요) 먼저 알려 줘요
+  const plain = x => String(x || '').replace(/아파트|오피스텔|[^0-9A-Za-z가-힣]/g, ''), a = plain(t.name), b = plain(r.이름);
+  const other = a && !(b && (a.includes(b) || b.includes(a))), asVilla = k !== '빌라' && /빌라|연립|다세대/.test(t.name || '');
   const h = `<div class="btns" style="margin:0 0 10px"><button class="chip" type="button" id="toMap">지도에서 보기</button><button class="chip" type="button" id="toTown">${esc(r.동)} 다른 단지</button></div>
+    ${other || asVilla ? `<p class="note">지도의 "${esc(t.name)}"${josa(t.name)} 국토부 자료에 <b>${esc(r.이름 || r.지번)}</b>, ${esc(k)}로 신고돼 있어요.</p>` : ''}${closedNote(r)}
     <div class="sec"><h3>평형별 시세</h3><p class="muted">최근 6개월 중간값이에요. 평형을 누르면 아래가 바뀌어요.</p>
-      <table class="ptable"><thead><tr><th>전용면적</th>${closed ? '' : '<th>매매</th>'}<th>전세</th></tr></thead><tbody>${P.map((p, i) => `<tr data-i="${i}" tabindex="0" aria-selected="${i === cur}"><td>${m2(p.면적)}<small>${p.평}평</small></td>${closed ? '' : `<td>${sale(p)}</td>`}<td>${p.전세 ? `${won(p.전세.중간값)}<small>${p.전세.건수}건</small>` : '-'}</td></tr>`).join('')}</tbody></table>
+      <table class="ptable"><thead><tr><th>전용면적</th>${closed ? '' : '<th>매매</th>'}<th>전세</th></tr></thead><tbody>${P.map((p, i) => `<tr data-i="${i}" tabindex="0" aria-selected="${i === cur}"><td>${m2(p.면적)}<small>${p.평}평</small></td>${closed ? '' : `<td>${cell(p, '매매')}</td>`}<td>${cell(p, '전세')}</td></tr>`).join('')}</tbody></table>
       <p class="muted">평은 전용면적이라, 흔히 부르는 분양 평수보다 작아요.</p></div>
     <div class="sec" id="pd"></div>` + priceFoot(r);
   priceShell(esc(r.이름) + ' 시세', esc([r.지역.split(' ').slice(1).join(' '), r.지번].join(' ')) + (r.준공 ? ` · ${esc(r.준공)}년 지음` : '') + ` · ${esc(k)}`, h);
   const detail = () => {
     const p = P[cur], list = p.최근[deal] || [], s = p[deal];
-    const sum = !s ? `<p class="muted">최근 6개월 ${deal} 거래가 없어요.</p>`
+    const sum = !s ? `<p class="muted">${list.length ? '최근 6개월' : '최근 1년'} ${deal} 거래가 없어요.</p>`
       : deal === '월세' ? `<p class="big1">월 ${won(s.월)}</p><p class="muted">보증금 ${won(s.보증금)} · 최근 6개월 ${s.건수}건의 중간값</p>`
       : `<p class="big1">${won(s.중간값)}</p><p class="muted">최근 6개월 ${s.건수}건의 중간값 · 가장 낮은 값 ${won(s.최저)}, 가장 높은 값 ${won(s.최고)}</p>`;
     $('pd').innerHTML = `<h3>전용 ${m2(p.면적)} (${p.평}평)</h3><div class="ptabs" role="group" aria-label="거래 종류">${['매매', '전세', '월세'].filter(d => !(closed && d === '매매')).map(d => `<button class="chip" type="button" data-d="${d}" aria-pressed="${d === deal}">${d}</button>`).join('')}</div>
-      ${sum}${deal === '월세' ? '' : chart('pc', p.흐름[deal], '중간값')}
+      ${sum}${deal === '월세' || !list.length ? '' : chart('pc', p.흐름[deal], '중간값')}
       ${list.length ? `<div class="kind"><h4>최근 ${deal} 거래</h4>${list.map(x => `<div class="tr"><span>${esc(x.날짜)}${x.갱신 ? ' <span class="badge">갱신</span>' : ''}<br><span class="muted">${esc([x.층 ? x.층 + '층' : '', x.면적 + '㎡'].filter(Boolean).join(' · '))}</span></span><span class="p">${x.월 ? `월 ${won(x.월)}<br><span class="muted">보증금 ${won(x.값)}</span>` : won(x.값)}</span></div>`).join('')}</div>` : ''}`;
-    if (deal !== '월세') wireChart('pc', p.흐름[deal], '중간값');
+    if (deal !== '월세' && list.length) wireChart('pc', p.흐름[deal], '중간값');
     $('pd').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { deal = b.dataset.d; detail(); });
   };
   if (P.length) detail();
@@ -969,7 +977,7 @@ function showHouse(r, t) { // 단독·다가구: 단지가 없어서 동네 단�
   const G = r.유형 || [], NAMES = { 단독: '단독주택', 다가구: '다가구주택' }, name = g => NAMES[g.유형] || g.유형;
   const closed = (r.미신청 || []).some(x => /매매/.test(x));
   let cur = 0, deal = closed ? '전세' : '매매';
-  let h = kindTabs('단독');
+  let h = kindTabs('단독') + closedNote(r);
   if (r.안내) h += `<p class="muted">${esc(r.안내)}</p>`;
   if (!G.length) h += pmsg((r.미신청 || []).length ? '단독주택 자료가 아직 안 열려서 보여 줄 거래가 없어요.' : '최근 1년에 신고된 단독·다가구 거래가 없어요.');
   else h += `<div class="ptabs" role="group" aria-label="집 종류">${G.map((g, i) => `<button class="chip" type="button" data-g="${i}" aria-pressed="${i === 0}">${esc(name(g))} ${g.거래수}</button>`).join('')}</div><div class="sec" id="pd"></div><p class="muted">같은 동네라도 땅 크기, 도로, 지은 해에 따라 값이 크게 달라요. 번지는 국토부가 일부를 가려서 줘요.</p>`;
@@ -998,7 +1006,7 @@ function showHouse(r, t) { // 단독·다가구: 단지가 없어서 동네 단�
 function showLand(r, t) { // 토지: 지목별 평당가
   const G = (r.지목 || []).filter(g => g.최근.length), NAMES = { 대: '대지' };
   let cur = 0;
-  let h = kindTabs('토지');
+  let h = kindTabs('토지') + closedNote(r);
   if (!G.length && !(r.미신청 || []).length) h += pmsg('최근 1년에 신고된 토지 거래가 없어요.');
   if (G.length) h += `<div class="ptabs" role="group" aria-label="지목">${G.map((g, i) => `<button class="chip" type="button" data-g="${i}" aria-pressed="${i === 0}">${esc(NAMES[g.지목] || g.지목)} ${g.거래수}</button>`).join('')}</div><div class="sec" id="pd"></div>`;
   if (r.지분) h += `<p class="muted">땅의 일부만 사고판 지분 거래 ${r.지분}건은 값이 들쭉날쭉해서 뺐어요.</p>`;
