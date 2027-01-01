@@ -346,6 +346,58 @@ class Price(Base):
         self.assertEqual((out["지목"][0]["평당가"]["중간값"], out["지목"][0]["거래수"], out["지분"]), (500, 1, 1))  # 지분 거래는 뺌
         self.assertEqual(out["지목"][1]["평당가"]["중간값"], 100)
 
+    HOUSES = [{"umdNm": "서현동", "houseType": "단독", "jibun": "2**", "dealAmount": "200,000", "totalFloorAr": "200", "plottageAr": "330.5785", "buildYear": "1995"},
+              {"umdNm": "서현동", "houseType": "단독", "jibun": "3**", "dealAmount": "300,000", "totalFloorAr": "250", "plottageAr": "330.5785", "buildYear": "2001"},
+              {"umdNm": "서현동", "houseType": "다가구", "jibun": "4**", "dealAmount": "250,000", "totalFloorAr": "400", "plottageAr": "", "buildYear": ""},
+              {"umdNm": "야탑동", "houseType": "단독", "jibun": "1**", "dealAmount": "90,000", "totalFloorAr": "90", "plottageAr": "100"}]
+    HOUSE_RENTS = [{"umdNm": "서현동", "houseType": "다가구", "deposit": "5,000", "monthlyRent": "60", "totalFloorAr": "33"}] * 2 \
+        + [{"umdNm": "서현동", "houseType": "다가구", "deposit": "12,000", "monthlyRent": "0", "totalFloorAr": "50", "contractType": "갱신"}]
+
+    def _houses(self, back=1):
+        ym = rs._months("", 12)[back]
+        when = {"dealYear": ym[:4], "dealMonth": str(int(ym[4:])), "dealDay": "7"}
+
+        def fetch(path, code, m):
+            if any(c in path for c in self.closed):
+                raise urllib.error.HTTPError(path, 403, "Forbidden", {}, None)
+            src = self.HOUSES if "SHTrade" in path else self.HOUSE_RENTS if "SHRent" in path else []
+            return [{**r, **when} for r in src] if m == ym else []
+        p = mock.patch.object(rs, "_fetch", fetch)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_house(self):
+        self._houses()
+        out = rs.price_view(self.SGG, self.DONG, "단독", "", "255-1")
+        self.assertEqual((out["보기"], [g["유형"] for g in out["유형"]]), ("단독", ["단독", "다가구"]))
+        self.assertIn("번지", out["안내"])
+        one, multi = out["유형"]
+        self.assertEqual((one["매매"]["건수"], one["매매"]["중간값"], one["매매"]["개월"]), (2, 250000, 6))  # 야탑동은 빠짐
+        self.assertEqual(one["매매"]["대지평당"], {"건수": 2, "중간값": 2500, "최저": 2000, "최고": 3000})
+        self.assertEqual((one["흐름"][-2]["건수"], one["흐름"][-2]["값"]), (2, 2500))
+        self.assertEqual(one["최근"]["매매"][0]["지번"], "2**")
+        self.assertIsNone(multi["매매"]["대지평당"])  # 대지면적이 비어 있어도 멈추지 않음
+        self.assertEqual(multi["월세"], {"건수": 2, "개월": 6, "보증금": 5000, "월": 60})  # 같은 조건의 다른 방일 수 있어 합치지 않음
+        self.assertEqual((multi["전세"]["중간값"], multi["최근"]["전세"][0]["갱신"]), (12000, True))
+
+    def test_house_uses_a_year_when_quiet(self):
+        self._houses(back=9)
+        self.assertEqual(rs.price_view(self.SGG, self.DONG, "단독다가구")["유형"][0]["매매"]["개월"], 12)
+
+    def test_house_closed(self):
+        self._houses()
+        self.closed = {"SHTrade", "SHRent"}
+        out = rs.price_view(self.SGG, self.DONG, "단독")
+        self.assertEqual((out["유형"], out["미신청"]), ([], ["단독·다가구 매매", "단독·다가구 전월세"]))
+        self.closed = {"SHTrade"}
+        self.assertEqual([g["유형"] for g in rs.price_view(self.SGG, self.DONG, "단독")["유형"]], ["다가구"])
+
+    def test_house_in_nearby_list(self):
+        self._houses()
+        out = rs.nearby_trades(self.SGG, self.DONG, 3, "255-1")
+        h = [k for k in out["결과"] if k["종류"] == "단독다가구"][0]
+        self.assertEqual((h["건수"], h["최근"][0]["대지"], h["최근"][0]["같은지번"]), (3, 330.5785, False))
+
     def test_bad_input(self):
         for a in (("", ""), (self.SGG, self.DONG, "공장")):
             with self.assertRaises(ValueError):
