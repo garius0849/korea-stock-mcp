@@ -110,6 +110,8 @@ main.pad-on{padding-bottom:calc(env(safe-area-inset-bottom) + 300px)}
 .ch .k{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--dark);font-family:"Jua",sans-serif;font-size:16px}
 .ch:active{background:var(--card2)}
 .ch.ok{background:var(--okbg);border-color:var(--ok)}.ch.no{background:var(--nobg);border-color:var(--no)}
+.fmt{margin:6px 2px 0;font-size:14px;color:var(--soft)}
+.ansbox .raw{font-family:ui-monospace,Menlo,monospace;letter-spacing:.5px}
 .ansbox{display:flex;align-items:center;gap:10px;min-height:62px;padding:10px 14px;border-radius:16px;background:var(--dark);border:2px solid var(--line);font-size:22px;margin-top:4px}
 .ansbox .ph{color:var(--soft);font-size:16px}
 .ansbox.ok{border-color:var(--ok)}.ansbox.no{border-color:var(--no)}
@@ -127,11 +129,11 @@ main.pad-on{padding-bottom:calc(env(safe-area-inset-bottom) + 300px)}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(16,36,31,.97);border-top:2px solid var(--line);padding:10px max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(12px,env(safe-area-inset-left))}
 .dock .in{max-width:640px;margin:0 auto;display:flex;gap:10px}
 .dock .in>.btn{flex:1}
-.pad{max-width:640px;margin:0 auto 8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-.pad button{min-height:48px;border-radius:12px;background:var(--card2);font-family:"Jua",sans-serif;font-size:22px;text-align:center;box-shadow:0 3px 0 #0e2924}
+.pad{max-width:640px;margin:0 auto 8px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pad button{touch-action:manipulation;padding:0;min-width:0;min-height:46px;border-radius:12px;background:var(--card2);font-family:"Jua",sans-serif;font-size:22px;text-align:center;box-shadow:0 3px 0 #0e2924}
 .pad button:active{transform:translateY(2px);box-shadow:0 1px 0 #0e2924}
 .pad .op{background:#33473f;color:var(--yel)}
-.pad .go{grid-column:span 2;background:var(--yel);color:var(--dark);box-shadow:0 3px 0 var(--yel2)}
+.pad .go{font-size:19px;background:var(--yel);color:var(--dark);box-shadow:0 3px 0 var(--yel2)}
 /* 결과 */
 .res{text-align:center;border-radius:24px;background:var(--card);border:2px solid var(--line);padding:20px 16px;margin-bottom:14px}
 .res .big{font-size:48px;letter-spacing:6px}
@@ -172,10 +174,8 @@ main{padding-top:calc(env(safe-area-inset-top) + 12px)}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2026-12-28-2';
+const BUILD = '2027-01-02-1';
 const ONSITE = /github\.io$/.test(location.hostname);
-// 홈 화면 아이콘으로 열었으면 "나가기"(앱 홈으로)를 숨겨요. 다른 아이폰 앱처럼 위로 쓸어 올려 닫으면 돼요
-const OWNICON = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
 // 사이트에서 예전 파일이 남아 있으면 새 파일로 다시 열어요
@@ -1815,6 +1815,178 @@ GEN.push(
       [ty ? T`$${(pb / 1e4).toFixed(4)}-${(pa / 1e4).toFixed(4)}=${(Fv(ans)).toFixed(4)}$` : T`$${(pa / 1e4).toFixed(4)}+${(pb / 1e4).toFixed(4)}=${(Fv(ans)).toFixed(4)}$`], { pa, pb, ty });
   } }
 );
+
+// ===== 직접 적는 답 읽기: 수, 분수, 소수, √, 괄호, 좌표 (a, b), 여러 근 a, b =====
+// 같은 값이면 어떻게 써도 맞게 봐요 (예: 1/2 = 0.5 = 2/4, √12 = 2√3)
+function ansParse(src) {
+  const s = String(src).replace(/\s+/g, '').replace(/[−–]/g, '-');
+  let i = 0;
+  const peek = () => s[i];
+  const fail = () => { throw new Error('parse'); };
+  function list() { const out = [expr()]; while (peek() === ',') { i++; out.push(expr()); } return out; }
+  function expr() {
+    let n = term();
+    while (peek() === '+' || peek() === '-') { const op = s[i++]; n = { t: op, a: n, b: term() }; }
+    return n;
+  }
+  function term() {
+    let n = unary();
+    for (;;) {
+      const c = peek();
+      if (c === '/') { i++; n = { t: '/', a: n, b: unary() }; }
+      else if (c === '√' || c === '(' || (c !== undefined && /\d/.test(c))) n = { t: '*', a: n, b: factor() }; // 2√3, 3(1+√2)
+      else return n;
+    }
+  }
+  function unary() {
+    if (peek() === '-') { i++; return { t: 'neg', a: unary() }; }
+    if (peek() === '+') { i++; return unary(); }
+    return factor();
+  }
+  function factor() {
+    const c = peek();
+    if (c === undefined) fail();
+    if (c === '√') { i++; return { t: 'sqrt', a: factor() }; }
+    if (c === '(') {
+      i++; const v = list(); if (peek() !== ')') fail(); i++;
+      return v.length > 1 ? { t: 'tup', v } : { t: 'par', a: v[0] };
+    }
+    const m = s.slice(i).match(/^\d+(?:\.\d+)?/); if (!m) fail();
+    i += m[0].length; return { t: 'num', v: parseFloat(m[0]), s: m[0] };
+  }
+  try {
+    if (!s) return null;
+    const items = list(); if (i !== s.length) return null;
+    return items;
+  } catch (e) { return null; }
+}
+function ansEval(n) {
+  switch (n.t) {
+    case 'num': return n.v;
+    case 'par': return ansEval(n.a);
+    case 'neg': return -ansEval(n.a);
+    case '+': return ansEval(n.a) + ansEval(n.b);
+    case '-': return ansEval(n.a) - ansEval(n.b);
+    case '*': return ansEval(n.a) * ansEval(n.b);
+    case '/': { const b = ansEval(n.b); return b === 0 ? NaN : ansEval(n.a) / b; }
+    case 'sqrt': { const a = ansEval(n.a); return a < 0 ? NaN : Math.sqrt(a); }
+    default: return NaN; // 좌표를 식 속에 넣은 경우
+  }
+}
+function ansTexNode(n) {
+  const wrap = x => (x.t === '+' || x.t === '-' || x.t === 'neg') ? '\\left(' + ansTexNode(x) + '\\right)' : ansTexNode(x);
+  switch (n.t) {
+    case 'num': return n.s;
+    case 'par': return '\\left(' + ansTexNode(n.a) + '\\right)';
+    case 'neg': return '-' + wrap(n.a);
+    case '+': return ansTexNode(n.a) + '+' + ansTexNode(n.b);
+    case '-': return ansTexNode(n.a) + '-' + wrap(n.b);
+    case '*': return wrap(n.a) + (n.a.t === 'num' && n.b.t === 'num' ? '\\times ' : '') + wrap(n.b);
+    case '/': return '\\dfrac{' + ansTexNode(n.a.t === 'par' ? n.a.a : n.a) + '}{' + ansTexNode(n.b.t === 'par' ? n.b.a : n.b) + '}';
+    case 'sqrt': return '\\sqrt{' + ansTexNode(n.a.t === 'par' ? n.a.a : n.a) + '}';
+    case 'tup': return '\\left(' + n.v.map(ansTexNode).join(',\\ ') + '\\right)';
+  }
+  return '';
+}
+// 입력 미리보기 (덜 쓴 식이면 null)
+function ansPreviewTex(s) { const p = ansParse(s); return p ? p.map(ansTexNode).join(',\\ ') : null; }
+function sqNodes(n, inDen, out) { // √ 들과 그것이 분모에 있는지
+  if (!n || typeof n !== 'object') return out;
+  if (n.t === 'sqrt') out.push({ n, inDen });
+  if (n.t === '/') { sqNodes(n.a, inDen, out); sqNodes(n.b, true, out); return out; }
+  if (n.t === 'tup') { n.v.forEach(x => sqNodes(x, inDen, out)); return out; }
+  sqNodes(n.a, inDen, out); sqNodes(n.b, inDen, out); return out;
+}
+const sqFree = k => { if (!Number.isInteger(k) || k < 2) return false; for (let t = 2; t * t <= k; t++) if (k % (t * t) === 0) return false; return true; };
+const nearA = (a, b) => Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(b));
+// x: { k: 'val'|'pt'|'set', v: [수...], form: 'simp'|'ratden' }
+function ansCheck(x, typed) {
+  const p = ansParse(typed);
+  if (!p) return { err: '식을 끝까지 써 주세요 (괄호, √ 뒤의 수를 확인해 보세요)' };
+  let items = p, isTup = false;
+  if (p.length === 1 && p[0].t === 'tup') { items = p[0].v; isTup = true; }
+  const vals = items.map(ansEval);
+  if (vals.some(v => !Number.isFinite(v))) return { err: '계산할 수 없는 식이에요 (0으로 나누기나 음수의 √ 인지 보세요)' };
+  const need = x.v.length;
+  if (x.k === 'val' && (vals.length !== 1 || isTup)) return { err: '답은 수 하나로 써 주세요' };
+  if (x.k === 'pt' && vals.length !== need) return { err: '좌표는 ( , ) 로 두 수를 써 주세요. 예) (2, -3)' };
+  if (x.k === 'set' && vals.length !== need) return { err: '근 ' + need + '개를 쉼표(,)로 나눠 모두 써 주세요' };
+  let ok;
+  if (x.k === 'set') { const rest = x.v.slice(); ok = vals.every(v => { const j = rest.findIndex(w => nearA(v, w)); if (j < 0) return false; rest.splice(j, 1); return true; }); }
+  else ok = vals.every((v, j) => nearA(v, x.v[j]));
+  if (ok && x.form) {
+    const sq = sqNodes({ t: 'tup', v: items }, false, []);
+    if (x.form === 'simp' && sq.some(o => { const a = o.n.a.t === 'par' ? o.n.a.a : o.n.a; return o.inDen || a.t !== 'num' || !sqFree(a.v); })) return { err: '값은 맞아요. √ 안을 가장 작게 써 보세요. 예) √12 → 2√3' };
+    if (x.form === 'ratden' && sq.some(o => o.inDen)) return { err: '값은 맞아요. 분모에 √ 가 없게 써 보세요. 예) 2/√3 → 2√3/3' };
+  }
+  return { ok };
+}
+// 보기용 TeX(예: \frac{\sqrt{3}}{2}) → 입력 글(√3/2)
+function texToTyped(t) {
+  return t.replace(/\\d?frac\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\{([^{}]*)\}/g, (m, a, b) => (/[+\-]/.test(a.replace(/^-/, '')) ? '(' + a + ')' : a) + '/' + b)
+    .replace(/\\sqrt\{(\d+)\}/g, '√$1').replace(/\\sqrt(\d)/g, '√$1').replace(/\s+/g, '');
+}
+
+// ===== 좌표·근·√ 답을 직접 적는 문제로 바꿔 내기 (같은 씨앗이면 늘 같은 모양) =====
+function typedQ(q, x, qtext, extraSt) {
+  const o = Object.assign({}, q, { t: 'num', x, q: qtext || q.q });
+  delete o.ch; delete o.k; delete o.a;
+  if (extraSt) o.st = q.st.concat(extraSt);
+  return o;
+}
+const ptTex = v => '(' + v.join(',\\ ') + ')';
+const TYPED = {
+  f1(q) {
+    const p = q.p, h = -p.b / 2, k = p.c - h * h;
+    return typedQ(q, { k: 'pt', v: [h, k], tex: ptTex([h, k]), typed: '(' + h + ', ' + k + ')' }, q.q.replace(/의 꼭짓점의 \$[xy]\$좌표는\?/, '의 꼭짓점의 좌표는?'));
+  },
+  mg4(q) {
+    const p = q.p, x = (p.d - p.b) / (p.a - p.c), y = p.a * x + p.b;
+    return typedQ(q, { k: 'pt', v: [x, y], tex: ptTex([x, y]), typed: '(' + x + ', ' + y + ')' }, q.q.replace(/의 교점의 \$x\$좌표는\?/, '의 교점의 좌표는?'),
+      [T`$y=${poly([p.a, p.b])}$ 에 $x=${x}$ 를 넣으면 $y=${y}$. 교점 $(${x},\ ${y})$`]);
+  },
+  mg5(q) {
+    const p = q.p; if (p.ty === 2) return null;
+    return typedQ(q, { k: 'pt', v: [p.p, p.q], tex: ptTex([p.p, p.q]), typed: '(' + p.p + ', ' + p.q + ')' }, q.q.replace(/의 꼭짓점의 \$[xy]\$좌표는\?/, '의 꼭짓점의 좌표는?'));
+  },
+  mg9(q) {
+    const p = q.p, v = [p.p + p.m, p.q + p.n];
+    return typedQ(q, { k: 'pt', v, tex: ptTex(v), typed: '(' + v[0] + ', ' + v[1] + ')' }, q.q.replace(/의 꼭짓점의 \$[xy]\$좌표는\?/, '의 꼭짓점의 좌표는?'));
+  },
+  mr4(q) {
+    const p = q.p, v = [Math.max(p.p, p.q), Math.min(p.p, p.q)];
+    return typedQ(q, { k: 'set', v, tex: 'x=' + v[0] + '\\ \\text{또는}\\ x=' + v[1], typed: v[0] + ', ' + v[1] }, q.q.replace(/의 두 근 중 (큰|작은) 근은\?/, '의 두 근을 모두 구하면?'));
+  },
+  mr1(q) {
+    const p = q.p;
+    return typedQ(q, { k: 'val', v: [p.a * Math.sqrt(p.b)], form: 'simp', tex: q.ch[q.k].slice(1, -1), typed: p.a + '√' + p.b }, q.q.replace('간단히 하면?', '$a\\sqrt{b}$ 꼴로 간단히 하면?'));
+  },
+  mr2(q) {
+    const p = q.p;
+    return typedQ(q, { k: 'val', v: [p.a / Math.sqrt(p.b)], form: 'ratden', tex: q.ch[q.k].slice(1, -1), typed: texToTyped(q.ch[q.k].slice(1, -1)) });
+  },
+  mr5(q) {
+    const p = q.p, v = [(-p.b + Math.sqrt(p.D)) / 2, (-p.b - Math.sqrt(p.D)) / 2];
+    return typedQ(q, { k: 'set', v, tex: q.ch[q.k].slice(1, -1), typed: '(' + (-p.b) + '+√' + p.D + ')/2, (' + (-p.b) + '-√' + p.D + ')/2' }, q.q.replace('의 해는?', '의 두 근을 모두 구하면?'));
+  },
+  t2(q) { return trigTyped(q); },
+  mo5(q) { return trigTyped(q); },
+};
+function trigTyped(q) {
+  const tex = q.ch[q.k].slice(1, -1), typed = texToTyped(tex), items = ansParse(typed);
+  if (!items || items.length !== 1) return null;
+  return typedQ(q, { k: 'val', v: [ansEval(items[0])], tex, typed });
+}
+// 답 쓰는 법 (문제 아래에 보여 줘요)
+function ansFmt(q) {
+  const x = q.x;
+  if (!x) return '수나 분수로 써요. 예) -3, 7/4, 0.5';
+  if (x.k === 'pt') return '좌표는 ( , ) 로 써요. 예) (2, -3)';
+  if (x.k === 'set') return '근을 쉼표(,)로 나눠 모두 써요. 순서는 상관없어요. 예) ' + (x.v.every(Number.isInteger) ? '3, -5' : '1+√2, 1-√2');
+  if (x.form === 'simp') return '√ 안을 가장 작게 써요. 예) 2√3';
+  if (x.form === 'ratden') return '분모에 √ 가 없게 써요. 예) 2√3/3';
+  return '√ 와 / 를 써도 돼요. 예) √3/2, -1/2';
+}
 // 주관식 문제 일부를 객관식으로 바꿔 내기 (같은 씨앗이면 늘 같은 모양)
 function toMc(q, r) {
   const a = q.a;
@@ -1826,7 +1998,8 @@ GEN.forEach(g => {
   const mk = g.make;
   g.make = function (r) {
     const q = mk.call(this, r);
-    if (q.t === 'num' && q.a.d < 100 && !/^(s4|s6)$/.test(g.id) && r.f() < 0.3) return toMc(q, r);
+    if (TYPED[g.id] && r.f() < 0.5) { const t = TYPED[g.id](q); if (t) return t; }
+    if (q.t === 'num' && q.a && q.a.d < 100 && !/^(s4|s6)$/.test(g.id) && r.f() < 0.3) return toMc(q, r);
     return q;
   };
 });
@@ -1946,7 +2119,20 @@ function parseIn(s) {
   const b = toF(m[2]); if (!b || b.n === 0) return null;
   return Fdiv(a, b);
 }
-function inTex(s) { // 입력 미리보기
+function showAns() { // 작은 화면: 답 칸이 아래 자판에 가려지면 보이게 올려요
+  try {
+    const b = document.querySelector('.ansbox'), pad = document.querySelector('#dock .dock'); if (!b || !pad) return;
+    const over = b.getBoundingClientRect().bottom - pad.getBoundingClientRect().top + 12;
+    if (over > 0) window.scrollBy(0, over);
+  } catch (e) {}
+}
+function ansOf(q) { return q.x || { k: 'val', v: [Fv(q.a)] }; }
+function ansShow(q) { return q.x ? '$' + q.x.tex + '$' : ansTex(q.a); }
+function inPreview(s) { // 입력 미리보기: 읽을 수 있으면 수식으로, 덜 썼으면 쓴 글 그대로
+  const t = ansPreviewTex(s);
+  return t !== null ? md('$' + t + '$') : '<span class="raw">' + esc(s) + '</span>';
+}
+function inTex(s) { // 입력 미리보기 (예전)
   if (!s) return '';
   const m = s.match(/^(-?)([\d.]*)\/(-?[\d.]*)$/);
   if (m) return '$' + m[1] + '\\dfrac{' + (m[2] || '\\square') + '}{' + (m[3] || '\\square') + '}$';
@@ -1956,7 +2142,7 @@ function inTex(s) { // 입력 미리보기
 // ===== 판 만들기 =====
 const RECENT_MAX = 80;
 function qSig(q) { // 문제 글(숫자 포함)로 만든 짧은 지문
-  const t = q.gid + '|' + q.q + '|' + (q.t === 'mc' ? q.ch[q.k] : q.a.n + '/' + q.a.d);
+  const t = q.gid + '|' + q.q + '|' + (q.t === 'mc' ? q.ch[q.k] : q.x ? q.x.tex : q.a.n + '/' + q.a.d);
   let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
 }
@@ -2015,9 +2201,10 @@ function submit(choice) {
   let ok, given;
   if (q.t === 'mc') { ok = choice === q.k; given = choice; R.pick = choice; }
   else {
-    const v = parseIn(R.inp);
-    if (!v) { R.err = R.inp ? '숫자나 분수로 입력해 주세요 (예: -3, 0.5, 7/4)' : '답을 먼저 입력해 주세요'; render(); return; }
-    ok = v.n === q.a.n && v.d === q.a.d; given = R.inp;
+    if (!R.inp) { R.err = '답을 먼저 입력해 주세요'; render(); return; }
+    const c = ansCheck(ansOf(q), R.inp);
+    if (c.err) { R.err = c.err; render(); showAns(); return; } // 덜 쓴 식이나 꼴이 다른 답은 채점하지 않고 다시 쓰게 해요
+    ok = c.ok; given = R.inp;
   }
   grade(q, ok, given);
 }
@@ -2055,7 +2242,7 @@ function scrollTop() { try { window.scrollTo(0, 0); } catch (e) {} }
 // ===== Claude에게 질문 =====
 function askCtx(q) {
   const last = R && R.ph === 'a' ? R.res[R.res.length - 1] : null;
-  const ansTxt = q.t === 'mc' ? q.ch[q.k] : ft(q.a);
+  const ansTxt = q.t === 'mc' ? q.ch[q.k] : q.x ? q.x.tex : ft(q.a);
   let state;
   if (!last) state = '학생은 아직 답을 내지 않았어. 정답이나 마지막 계산 결과는 절대 말하지 말고, 다음에 할 일을 공식으로 힌트만 줘.';
   else state = '학생이 이미 답을 냈어. 학생의 답: ' + (last.given === null ? '모르겠다고 함' : q.t === 'mc' ? q.ch[last.given] : last.given) + ' (' + (last.ok ? '정답' : '오답') + '). 이제는 정답과 풀이를 자유롭게 설명해도 돼.';
@@ -2157,14 +2344,15 @@ function vPlay() {
       return '<button type="button" class="' + cls + '" data-a="pick" data-v="' + i + '"' + (done ? ' disabled style="opacity:1"' : '') + '><span class="k">' + '①②③④⑤'[i] + '</span><span>' + md(c) + '</span></button>';
     }).join('') + '</div>';
   } else {
-    const shown = done ? (last.given === null ? '<span class="ph">모르겠어요</span>' : md(inTex(last.given))) : (R.inp ? md(inTex(R.inp)) : '<span class="ph">아래 숫자판으로 입력하세요</span>');
-    h += '<div class="ansbox' + (done ? (last.ok ? ' ok' : ' no') : '') + '" aria-live="polite">' + shown + '</div>' + (R.err ? '<p class="err">' + esc(R.err) + '</p>' : '');
+    const shown = done ? (last.given === null ? '<span class="ph">모르겠어요</span>' : inPreview(last.given)) : (R.inp ? inPreview(R.inp) : '<span class="ph">아래 자판으로 입력하세요</span>');
+    h += '<div class="ansbox' + (done ? (last.ok ? ' ok' : ' no') : '') + '" aria-live="polite">' + shown + '</div>' + (R.err ? '<p class="err">' + esc(R.err) + '</p>' : '')
+      + (done ? '' : '<p class="fmt">답 쓰는 법: ' + esc(ansFmt(q)) + '</p>');
   }
   if (!done) {
     h += '<div class="tools" style="margin-top:12px">' + (R.hint ? '' : '<button type="button" class="chipb" data-a="hint">힌트 보기 (점수 반)</button>') + '<button type="button" class="chipb" data-a="giveup">모르겠어요 · 풀이 보기</button><button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">공식·증명</button>' + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div>';
   } else {
     h += '<div class="fb ' + (last.ok ? 'ok' : 'no') + '" style="margin-top:12px"><h3>' + (last.ok ? '정답! +' + last.pts + ' XP' : last.given === null ? '같이 풀어 봐요' : '아쉬워요') + '</h3>'
-      + (last.ok ? '' : '<p>정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansTex(q.a))) + '</p>')
+      + (last.ok ? '' : '<p>정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansShow(q))) + '</p>')
       + (flash ? '<p class="lvup">' + esc(flash) + '</p>' : '') + '</div>';
     const st = q.st, k = R.step;
     h += '<div class="sol"><b class="jua" style="font-size:18px">풀이</b>' + (k ? '<ol>' + st.slice(0, k).map((x, i) => '<li' + (i === k - 1 ? ' class="new"' : '') + '>' + md(x) + '</li>').join('') + '</ol>' : '<p class="note">한 단계씩 넘기며 볼 수 있어요.</p>')
@@ -2173,7 +2361,7 @@ function vPlay() {
   }
   if (q.t === 'num' && !done) {
     $app.className = 'pad-on';
-    const keys = [['7'], ['8'], ['9'], ['⌫', 'del', 'op'], ['4'], ['5'], ['6'], ['/', '/', 'op'], ['1'], ['2'], ['3'], ['−', '-', 'op'], ['0'], ['.', '.', 'op'], ['확인', 'ok', 'go']];
+    const keys = [['7'], ['8'], ['9'], ['√', '√', 'op'], ['⌫', 'del', 'op'], ['4'], ['5'], ['6'], ['(', '(', 'op'], [')', ')', 'op'], ['1'], ['2'], ['3'], ['/', '/', 'op'], [',', ',', 'op'], ['0'], ['.', '.', 'op'], ['−', '-', 'op'], ['+', '+', 'op'], ['확인', 'ok', 'go']];
     $dock.innerHTML = '<div class="dock"><div class="pad" role="group" aria-label="숫자 입력판">' + keys.map(([l, v, c]) => '<button type="button" class="' + (c || '') + '" data-a="key" data-v="' + (v || l) + '"' + (v === 'del' ? ' aria-label="지우기"' : '') + '>' + l + '</button>').join('') + '</div></div>';
   } else if (done) {
     $app.className = 'dock-on';
@@ -2185,7 +2373,7 @@ function itemHtml(id, mark, extra) {
   const q = getQ(id); if (!q) return '';
   return '<div class="item"><div class="h">' + (mark ? '<span class="mk ' + mark + '">' + (mark === 'ok' ? '○' : '✕') + '</span>' : '') + '<span class="chip">' + esc((SBY[q.s] || {}).n) + '</span>' + (extra || '') + '</div>'
     + '<div class="q">' + md(q.q) + '</div>'
-    + '<details><summary>정답과 풀이</summary><p style="margin:4px 0">정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansTex(q.a))) + '</p><ol>' + q.st.map(x => '<li>' + md(x) + '</li>').join('') + '</ol></details></div>';
+    + '<details><summary>정답과 풀이</summary><p style="margin:4px 0">정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansShow(q))) + '</p><ol>' + q.st.map(x => '<li>' + md(x) + '</li>').join('') + '</ol></details></div>';
 }
 function vResult() {
   const r = resultR; if (!r) { view = 'home'; return vHome(); }
@@ -2273,11 +2461,9 @@ function act(a, v) {
       let s = R.inp; R.err = '';
       if (v === 'ok') { submit(); break; }
       if (v === 'del') s = s.slice(0, -1);
-      else if (v === '-') { const p = s.lastIndexOf('/'); const part = s.slice(p + 1); if (part === '') s += '-'; else if (part === '-') s = s.slice(0, -1); }
-      else if (v === '/') { if (/\d$/.test(s) && !s.includes('/')) s += '/'; }
-      else if (v === '.') { const part = s.slice(s.lastIndexOf('/') + 1); if (/\d$/.test(part) && !part.includes('.')) s += '.'; }
-      else if (s.length < 12) s += v;
-      R.inp = s; render(); break;
+      else if (v === '.') { if (/\d$/.test(s)) s += '.'; }
+      else if (s.length < 40) s += v;
+      R.inp = s; render(); showAns(); break;
     }
     case 'hint': if (R && R.ph === 'q') { R.hint = true; persistR(); render(); } break;
     case 'giveup': giveUp(); break;
@@ -2298,7 +2484,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (view !== 'play' || sheet || !R || R.ph !== 'q') return;
   const q = curQ(); if (!q || q.t !== 'num') return;
-  const map = { Enter: 'ok', Backspace: 'del', '-': '-', '/': '/', '.': '.' };
+  const map = { Enter: 'ok', Backspace: 'del', '-': '-', '/': '/', '.': '.', '+': '+', '(': '(', ')': ')', ',': ',', '√': '√', r: '√' };
   const v = /^\d$/.test(e.key) ? e.key : map[e.key]; if (v) { e.preventDefault(); act('key', v); }
 });
 
