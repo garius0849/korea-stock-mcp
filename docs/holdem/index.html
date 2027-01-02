@@ -186,7 +186,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 @media(max-height:600px){.table{--av:40px;--sw:90px;--bw:clamp(34px,11.4vw,46px)}.many{--av:30px;--sw:78px;--bw:clamp(27px,8.6vw,38px)}.acts button{min-height:50px}.pl{margin-top:-6px;padding:2px 6px 3px}.st{font-size:14.5px}.tg{height:15px;top:calc(var(--av) - 23px)}.do{font-size:11px;line-height:15px}.felt{inset:18px 20px 2px}.mid{gap:3px}.me{padding-top:0}.me .l2{font-size:22px}.hero{zoom:.84}}
 @media(max-height:520px){.clock{padding-top:2px;padding-bottom:0}.clock button{min-height:34px}.table{--av:30px;--sw:80px;--bw:34px}.many{--av:24px;--sw:72px;--bw:25px}.seat .face{transform:none}.seat .face .c{--w:25px}.mini .c{--w:16px}.pl{min-width:70px;padding:1px 5px 2px}.nm{font-size:11.5px}.ps{font-size:10.5px;line-height:14px}.st{font-size:13px;line-height:1.15}.pot{height:19px}.pot b{font-size:17px}.say{font-size:12px;min-height:16px}.bet{font-size:12.5px}.felt{border-width:7px;inset:12px 16px 0}.me .l2{font-size:19px}.me .l3{font-size:13px}.bar{padding-bottom:6px;gap:3px}.acts button{min-height:44px;font-size:16px}.pre button{min-height:34px}.sl button,input[type=range]{min-height:36px;height:36px}.sl{grid-template-columns:36px 1fr 36px}}
 /* 낮은 화면: 위쪽 자리의 칩은 이름표 아래 대신 옆에 (바닥 카드와 겹치지 않게) */
-@media(max-height:600px){.table{--up:6px}.bc,.bul{left:calc(var(--x) + var(--sw)/2);top:calc(var(--t) + var(--av)/2 - 3px);transform:translateY(-50%)}.bur{left:auto;right:calc(100% - var(--x) + var(--sw)/2);top:calc(var(--t) + var(--av)/2 - 3px);transform:none}.bul{transform:translateY(-100%)}}
+@media(max-height:600px){.table{--up:6px}.table:not(.many) .bc,.table:not(.many) .bul{left:calc(var(--x) + var(--sw)/2);top:calc(var(--t) + var(--av)/2 - 3px);transform:translateY(-50%)}.table:not(.many) .bur{left:auto;right:calc(100% - var(--x) + var(--sw)/2);top:calc(var(--t) + var(--av)/2 - 3px);transform:none}.table:not(.many) .bul{transform:translateY(-100%)}}
 @media(max-height:520px){.table{--up:8px}}
 @media(max-height:600px){.duel{--av:48px;--sw:104px}.duel .st{font-size:16px}}
 @media(max-height:520px){.duel{--av:36px;--sw:92px}.duel .st{font-size:14.5px}.duel .nm{font-size:12px}.duel .pl{min-width:80px}.duel .felt{inset:12px 24px 0}.print{font-size:12px}.rzon .print{display:none}}
@@ -1572,9 +1572,11 @@ function seatHead(T, p, N) {
 const SEATS = {
   1: [[50, 15]], 2: [[21, 19, 27], [79, 19, 73]], 3: [[15, 24], [50, 13], [85, 24]],
   4: [[14, 77], [22, 19, 31], [78, 19, 69], [86, 77]], 5: [[14, 77], [14, 24], [50, 13], [86, 24], [86, 77]],
+  6: [[12, 76], [12, 42], [33, 12, 38], [67, 12, 62], [88, 42], [88, 76]], 7: [[12, 76], [12, 42], [20, 12, 30], [50, 11], [80, 12, 70], [88, 42], [88, 76]], // 옛날에 저장한 9명 대회를 이어서 칠 때
+  8: [[12, 76], [12, 42], [13, 11], [38, 11, 42], [62, 11, 58], [87, 11], [88, 42], [88, 76]],
 };
 // 친구 방: 얼굴 위와 이름표 아래에 말풍선 자리를 남김
-const TALK = { 3: [[15, 27], [50, 13], [85, 27]], 2: [[21, 18, 28], [79, 18, 72]], 4: [[14, 72], [21, 20, 31], [79, 20, 69], [86, 72]], 5: [[14, 72], [14, 27], [50, 13], [86, 27], [86, 72]] };
+const TALK = { 3: [[15, 26], [50, 13], [85, 26]], 2: [[21, 18, 28], [79, 18, 72]], 4: [[14, 72], [21, 20, 31], [79, 20, 69], [86, 72]], 5: [[14, 72], [14, 26], [50, 13], [86, 26], [86, 72]] };
 let seatKey = '', dealt = 0, flyHand = 0, paid = 0;
 const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function shell() {
@@ -1588,7 +1590,7 @@ let EL = {}, left = 0, leftHand = 0;
 function seats(T, N) {
   const box = $('#seats'), tb = $('#table'), me = T.players[T.seat], ring = Array.from({ length: T.n - 1 }, (_, i) => T.players[(T.seat + i + 1) % T.n]).filter(p => !p.out), live = ring.length + (me.out ? 0 : 1);
   const ch = NET.on && CHAT.ok, L = live === 2 && me.out ? DUO : (ch && TALK[ring.length]) || SEATS[ring.length], key = T.n + ':' + T.seat + ':' + ring.map(p => p.seat).join() + (me.out ? 'x' : '') + (ch ? 'c' : ''), rest = T.players.filter(p => !p.out && !p.folded);
-  if (!box.firstChild || seatKey.split(':', 2).join(':') !== T.n + ':' + T.seat) { box.innerHTML = '<div class="bet n" id="mybet" style="left:50%;top:88%;--fx:0px;--fy:26px"></div>'; EL = {}; seatKey = ''; }
+  if (!box.firstChild || seatKey.split(':', 2).join(':') !== T.n + ':' + T.seat) { box.innerHTML = '<div class="bet n" id="mybet" style="left:50%;top:calc(100% - 17px);--fx:0px;--fy:26px"></div>'; EL = {}; seatKey = ''; }
   if (key !== seatKey) {
     seatKey = key; tb.classList.toggle('many', live > 7); tb.classList.toggle('duel', live === 2); tb.classList.toggle('watch', live === 2 && me.out);
     for (const k of Object.keys(EL)) if (!ring.some(p => p.seat === +k)) { const e = EL[k]; delete EL[k]; e.b.remove(); e.s.classList.add('gone'); setTimeout(() => e.s.remove(), still ? 0 : 420); }
