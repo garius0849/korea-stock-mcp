@@ -133,7 +133,7 @@ h1,h2,h3,p{margin:0}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,-50%) scale(.8)}8%,88%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
 .inf.gone{text-align:center;width:100%}
 .bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;line-height:1.1;gap:4px;font-size:14px;font-weight:800;text-shadow:0 1px 2px rgba(0,24,14,.7);z-index:1;white-space:nowrap}
-.bet>*{animation:bet .22s ease-out both}
+.bet.sl,.bet.sr{transform:translateY(-50%)}.bet>*{animation:bet .22s ease-out both}
 @keyframes bet{from{transform:translate(var(--fx),var(--fy));opacity:0}to{transform:none}}
 .slide{position:absolute;z-index:3;pointer-events:none;animation:go .34s ease-in both}
 @keyframes go{to{transform:translate(var(--gx),var(--gy));opacity:.15}}
@@ -228,8 +228,8 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #past{display:grid;gap:11px;padding:8px 0 4px}#past p{font-size:17px;gap:9px}#past .av{--av:38px}#past b{font-size:14px}#past p>span:not(.av){border-radius:18px;padding:7px 14px 8px}#past .emo{font-size:34px}
 .talks .table{margin-top:4px}.talks .mid{top:52.5%}
 @media(min-height:601px) and (max-height:709px){.talks .table{--av:46px;--sw:96px;--bw:clamp(34px,12.4vw,50px)}.talks .duel{--av:62px;--sw:114px}.talks .pl{margin-top:-6px;padding:2px 7px 3px}.talks .st{font-size:15px}.talks .duel .st{font-size:17px}.talks .felt{inset:18px 18px 2px}.talks .duel .felt{inset:22px 24px 2px}.talks .me{--mc:54px;padding-top:0}.talks .me .l2{font-size:23px}.talks .acts button{min-height:52px}.talks .bar{padding-bottom:8px;gap:3px}}
-@media(max-height:600px){.talks:not(.typing) #talk{padding:2px 10px 3px}.game:not(.typing) #cin input,#cq button{min-height:36px}#cpast{width:36px;height:36px}.talks .print{display:none}}
-@media(max-height:520px){.talks:not(.typing) #talk{padding:1px 10px 2px}.game:not(.typing) #cin{flex-basis:80px}.game:not(.typing) #cin input,#cq button{min-height:32px}#cpast{width:32px;height:32px}#cq button{font-size:14px;padding:0 10px}}
+@media(max-height:600px){.talks .table{--up:6px;--av:38px;--bw:clamp(30px,10.4vw,40px)}.talks .duel{--av:48px;--bw:44px}.talks:not(.typing) #talk{padding:2px 10px 3px}.game:not(.typing) #cin input,#cq button{min-height:36px}#cpast{width:36px;height:36px}.talks .print{display:none}}
+@media(max-height:520px){.tg{top:calc(var(--av) - 24px)}.talks .table{--up:8px;--av:28px;--bw:27px}.talks .duel{--av:36px;--bw:32px}.talks:not(.typing) #talk{padding:1px 10px 2px}.game:not(.typing) #cin{flex-basis:80px}.game:not(.typing) #cin input,#cq button{min-height:32px}#cpast{width:32px;height:32px}#cq button{font-size:14px;padding:0 10px}}
 @media(max-width:359px){.talks .say{max-width:168px}.game:not(.typing) #cin{flex-basis:80px}.game:not(.typing) #cin input{padding:0 11px}}
 /* 친구가 들어왔다는 알림 */
 #come{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 20px);display:flex;align-items:center;gap:10px;padding:9px 20px 9px 11px;border-radius:30px;background:linear-gradient(#ffe3a0,var(--gold));color:var(--goldink);font-size:17px;line-height:1.3;box-shadow:0 0 0 3px rgba(26,10,12,.75),0 12px 30px rgba(0,0,0,.7);pointer-events:none;animation:come 5s ease both}
@@ -1368,7 +1368,7 @@ const CHAT = {
     for (const ln of [3, 2, 1]) for (const mw of [180, 140, 104]) add(true, mw, ln, 150 + (3 - ln) * 40);
     const gap = (r, f) => Math.hypot(Math.max(f.x - r.x - r.w, r.x - f.x - f.w, 0), Math.max(f.y - r.y - r.h, r.y - f.y - f.h, 0)), on = (r, f) => r.x < f.x + f.w && f.x < r.x + r.w && r.y < f.y + f.h && f.y < r.y + r.h; let best = null, bc = 1e9;
     const far = Object.entries(M.faces).filter(([i]) => s.me || +i !== s.i).map(e => e[1]), lo = s.me ? M.me[1] + 3 : M.bot;
-    for (const z of sizes) for (let y = Math.ceil(s.me ? Math.max(M.top, M.mid) : M.top); y + z.h <= lo; y += 5) for (let x = 4; x + z.w <= M.W - 3; x += 5) {
+    for (const z of sizes) for (let y = Math.ceil(s.me ? Math.max(M.top, M.mid) : M.top); y + z.h <= lo; y += 6) for (let x = 4; x + z.w <= M.W - 3; x += 6) {
       const r = { x, y, w: z.w, h: z.h }; let c = z.pen + (a ? gap(r, a) : Math.abs(x + z.w / 2 - M.W / 2) * .2 + (y - M.top) * .3); if (c >= bc) continue;
       if (a && on(r, a)) c += 46; for (const f of far) { if (on(r, f)) c += f.low ? 34 : 75; else if (a && gap(r, f) < gap(r, a)) c += 20; } for (const f of M.soft) if (on(r, f)) c += 14;
       if (c < bc && this.free(s, r, M)) { bc = c; best = { ...z, x, y }; }
@@ -1562,16 +1562,13 @@ function seatHead(T, p, N) {
   const hit = T.phase === 'end' && T.result.won[p.seat] && T.result.hands[p.seat] ? T.result.hands[p.seat].best : null;
   return `${T.button === p.seat ? '<span class="dbtn" aria-label="딜러 버튼">D</span>' : ''}${p.cards && !p.folded ? `<span class="face">${p.cards.map(c => card(c, hit && hit.includes(c) ? 'hit' : '')).join('')}</span>` : `${avatar(N.names[p.seat], N.av[p.seat])}${p.has ? `<span class="mini">${card()}${card()}</span>` : ''}`}`;
 }
-// 상대 자리(%)와 그 앞에 칩을 놓는 곳. 내 왼쪽부터 시계 방향
+// 상대 자리(%). 내 왼쪽부터 시계 방향. 칩은 양옆 자리면 이름표 바로 옆, 위쪽 자리면 이름표 바로 아래(셋째 수는 그때의 가로 자리)에 놓아 금액이 가려지지 않게 함
 const SEATS = {
-  1: [[50, 15, 50, 33]], 2: [[21, 21, 39, 31], [79, 21, 61, 31]], 3: [[15, 29, 35, 29], [50, 13, 50, 33], [85, 29, 65, 29]],
-  4: [[14, 77, 36, 68], [22, 20, 39, 31], [78, 20, 61, 31], [86, 77, 64, 68]], 5: [[14, 77, 36, 68], [14, 26, 34, 29], [50, 14, 50, 33], [86, 26, 66, 29], [86, 77, 64, 68]],
-  6: [[12, 76, 30, 68], [12, 42, 30, 36], [33, 12, 38, 27], [67, 12, 62, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
-  7: [[12, 76, 30, 68], [12, 42, 30, 36], [20, 12, 30, 27], [50, 11, 50, 27], [80, 12, 70, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
-  8: [[12, 76, 30, 68], [12, 42, 30, 36], [13, 11, 27, 26], [38, 11, 42, 27], [62, 11, 58, 27], [87, 11, 73, 26], [88, 42, 70, 36], [88, 76, 70, 68]],
+  1: [[50, 15]], 2: [[21, 19, 27], [79, 19, 73]], 3: [[15, 29], [50, 13], [85, 29]],
+  4: [[14, 77], [22, 19, 31], [78, 19, 69], [86, 77]], 5: [[14, 77], [14, 27], [50, 14], [86, 27], [86, 77]],
 };
 // 친구 방: 얼굴 위와 이름표 아래에 말풍선 자리를 남김
-const TALK = { 4: [[14, 72, 36, 71], [21, 25, 40, 32], [79, 25, 60, 32], [86, 72, 64, 71]], 5: [[14, 72, 36, 71], [14, 27, 32, 32], [50, 13, 50, 32], [86, 27, 68, 32], [86, 72, 64, 71]] };
+const TALK = { 2: [[21, 18, 28], [79, 18, 72]], 4: [[14, 72], [21, 20, 31], [79, 20, 69], [86, 72]], 5: [[14, 72], [14, 27], [50, 13], [86, 27], [86, 72]] };
 let seatKey = '', dealt = 0, flyHand = 0, paid = 0;
 const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function shell() {
@@ -1580,7 +1577,7 @@ function shell() {
   $('#app').innerHTML = '<main class="game" id="game"><div class="clock" id="clock"></div><div class="table" id="table"><div class="felt"></div><div class="print" aria-hidden="true">헤즈업</div><div class="mid"><div class="board" id="board"></div><div class="pot" id="pot"></div><div class="say" id="say"></div></div><div id="seats"></div></div>' + CHAT.html + '<div class="me" id="me"></div><div class="bar" id="bar"></div><div id="says" aria-hidden="true"></div></main>';
 }
 // 탈락한 사람의 자리는 다음 판부터 없애고, 남은 사람을 차례 순서 그대로 고르게 앉힘. 판 도중에는 자리가 움직이지 않음
-const DUO = [[50, 14, 50, 33], [50, 84, 50, 69]]; // 내가 탈락한 뒤 마지막 둘을 구경할 때: 위아래로 마주 봄
+const DUO = [[50, 14], [50, 84]]; // 내가 탈락한 뒤 마지막 둘을 구경할 때: 위아래로 마주 봄
 let EL = {}, left = 0, leftHand = 0;
 function seats(T, N) {
   const box = $('#seats'), tb = $('#table'), me = T.players[T.seat], ring = Array.from({ length: T.n - 1 }, (_, i) => T.players[(T.seat + i + 1) % T.n]).filter(p => !p.out), live = ring.length + (me.out ? 0 : 1);
@@ -1591,10 +1588,10 @@ function seats(T, N) {
     for (const k of Object.keys(EL)) if (!ring.some(p => p.seat === +k)) { const e = EL[k]; delete EL[k]; e.b.remove(); e.s.classList.add('gone'); setTimeout(() => e.s.remove(), still ? 0 : 420); }
     const at = {}; if (!me.out) at[T.seat] = [50, 100];
     ring.forEach((p, i) => {
-      const [x, y, bx, by] = L[i]; let e = EL[p.seat]; at[p.seat] = [x, y];
+      const [x, y, bx = x] = L[i], sd = x < 20 ? 1 : x > 80 ? -1 : 0, top = `calc(${y}% ${y < 50 ? '-' : '+'} var(--up, 0px))`; let e = EL[p.seat]; at[p.seat] = [x, y];
       if (!e) { e = EL[p.seat] = { s: document.createElement('div'), b: document.createElement('div') }; e.s.className = 'seat'; e.b.className = 'bet n'; e.s.innerHTML = '<div class="hd"></div><div class="pl"></div><div class="tg"></div>'; box.append(e.s, e.b); }
-      e.s.style.cssText = `left:${x}%;top:${y}%;--dx:${(50 - x) * 3}px;--dy:${(50 - y) * 3}px;--dd:${i * 55}ms`;
-      e.s.dataset.hi = y < 30 ? 1 : ''; e.b.classList.toggle('lo', by === 68 || by === 71); e.b.style.cssText = `left:${bx}%;top:${by}%;--fx:${Math.round((x - bx) * 1.6)}px;--fy:${Math.round((y - by) * 2)}px`;
+      e.s.style.cssText = `left:${x}%;top:${top};--dx:${(50 - x) * 3}px;--dy:${(50 - y) * 3}px;--dd:${i * 55}ms`;
+      e.b.className = 'bet n' + (sd > 0 ? ' sl' : sd ? ' sr' : ''); e.b.style.cssText = sd ? `${sd > 0 ? 'left' : 'right'}:calc(${sd > 0 ? x : 100 - x}% + var(--sw) / 2 + 2px);top:calc(${top} + var(--av) / 2 - 3px);--fx:${-sd * 34}px;--fy:0px` : `left:${bx}%;top:calc(${top} ${y > 80 ? '-' : '+'} var(--av) / 2 ${y > 80 ? '-' : '+'} 29px);--fx:0px;--fy:${y > 80 ? 24 : -24}px`;
     });
     EL.at = at; Object.defineProperty(EL, 'at', { enumerable: false });
   }
@@ -1621,7 +1618,7 @@ function seats(T, N) {
   if (T.phase === 'end' && paid !== T.handNo) { paid = T.handNo; if (same) Object.keys(T.result.won).map(Number).forEach(w => fly($('#pot'), w === T.seat ? $('#me') : EL[w].s)); }
   flyHand = T.handNo;
   ring.forEach(p => {
-    const el = EL[p.seat].s, [k, t] = doing(T, p), cls = 'seat' + (EL[p.seat].s.dataset.hi ? ' hi' : '') + (p.folded ? ' fold' : p.cards ? ' open' : '') + (T.toAct === p.seat ? ' on' : ''), cards = p.folded && same && el.querySelector('.mini');
+    const el = EL[p.seat].s, [k, t] = doing(T, p), cls = 'seat' + (p.folded ? ' fold' : p.cards ? ' open' : '') + (T.toAct === p.seat ? ' on' : ''), cards = p.folded && same && el.querySelector('.mini');
     if (cards) fly(cards, $('#board'));
     if (el.className !== cls) el.className = cls;
     set(el.children[0], seatHead(T, p, N));
