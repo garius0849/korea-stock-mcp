@@ -10,7 +10,7 @@ web_api.py가 불러서 주소를 붙인다. 방은 이 서버의 메모리에�
 - 보고 있는 사람이 없으면 멈추고, 오래 비면 방을 지운다.
 
 주소 (모두 POST, 본문은 JSON 글. 사전 요청(CORS preflight)이 생기지 않게 text/plain으로 받는다)
-  /api/holdem/create  {nick, n, stack, up, skill}      → {code, token}
+  /api/holdem/create  {nick, n, stack, up, skill, pace} → {code, token}
   /api/holdem/join    {code, nick}                     → {code, token}
   /api/holdem/wait    {code, token, v, hand, ln}       → 바뀐 것이 생기면 바로, 없으면 20초 뒤 지금 상태
   /api/holdem/do      {code, token, do, ...}           do = start | act | next | back | leave | again
@@ -29,10 +29,11 @@ BOTS = ["여우", "곰", "부엉이", "토끼", "호랑이", "판다", "개구�
 ROOM_MAX = 30          # 한꺼번에 열 수 있는 방
 WAIT = 20              # 초. 바뀐 것이 없을 때 대답을 미루는 시간
 TURN = 30              # 초. 한 번 고르는 시간
-REST = 25              # 초. 판 사이에 쉬는 가장 긴 시간(모두 누르면 바로 시작)
+REST = 35              # 초. 판 사이에 쉬는 가장 긴 시간(모두 누르면 바로 시작)
 GONE = 45              # 초. 이만큼 소식이 없으면 보고 있지 않은 것으로 본다
 CLOSE = 20 * 60        # 초. 이만큼 아무도 없으면 방을 지운다
 SPEED = 1.0            # 시험할 때만 줄인다
+PACE = (1.6, 1.0, 0.5)  # 느리게, 보통, 빠르게 (방을 만든 사람이 고름)
 
 ROOMS = {}
 _hits = {}
@@ -200,7 +201,7 @@ class Room:
             s, mark = self.seats[i], (g.hand_no, len(g.log))
             if s.bot or g.hand_no <= s.since:
                 watch = any(not self.seats[p.seat].bot and not p.folded for p in g.ps)
-                await asyncio.sleep((random.uniform(.55, 1.15) if watch else .22) * SPEED)
+                await asyncio.sleep((random.uniform(1.1, 1.9) if watch else .6) * SPEED * PACE[self.opt["pace"]])
                 if (g.hand_no, len(g.log)) == mark and g.phase == "act":
                     kind, to = he.bot(g.view(i), self.opt["skill"])
                     g.act(kind, to)
@@ -224,7 +225,7 @@ class Room:
             g.act("check" if g.legal()["canCheck"] else "fold")
             self.bump()
         elif g.phase in ("deal", "show"):
-            await asyncio.sleep((1.3 if g.open else .8) * SPEED)
+            await asyncio.sleep((1.9 if g.open else 1.4) * SPEED * PACE[self.opt["pace"]])
             g.step()
             self.bump()
         elif g.phase == "end":
@@ -332,7 +333,7 @@ async def create(b, ip):
     if len(ROOMS) >= ROOM_MAX:
         raise Bad("지금은 열린 방이 많아요. 조금 뒤 다시 해 주세요.", 503)
     opt = {"n": _pick(b.get("n"), range(2, 10), 9), "stack": _pick(b.get("stack"), (10000, 20000, 30000, 50000), 30000),
-           "up": _pick(b.get("up"), (6, 10, 15), 10), "skill": _pick(b.get("skill"), (0, 1, 2), 1)}
+           "up": _pick(b.get("up"), (6, 10, 15), 10), "skill": _pick(b.get("skill"), (0, 1, 2), 1), "pace": _pick(b.get("pace"), (0, 1, 2), 1)}
     while (code := "".join(secrets.choice(ALPHA) for _ in range(6))) in ROOMS:
         pass
     r = ROOMS[code] = Room(code, opt)
