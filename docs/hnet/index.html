@@ -190,7 +190,9 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .faces button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px var(--gold),0 0 18px rgba(240,196,101,.5)}
 .clock .snd{position:relative}
 .un{position:absolute;right:-4px;top:-5px;min-width:19px;height:19px;border-radius:10px;background:#d4304c;color:#fff;font:800 12px/19px var(--num);text-align:center;padding:0 5px;box-shadow:0 0 0 2px var(--dark)}
-.say2{position:absolute;z-index:5;max-width:min(168px,46vw);background:#fffaf0;color:var(--dark);border-radius:15px;padding:7px 12px 8px;font-size:14.5px;line-height:1.3;font-weight:600;box-shadow:0 5px 14px rgba(0,0,0,.55);pointer-events:none;overflow-wrap:anywhere;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;animation:bub .2s ease-out both}
+.say2{position:absolute;z-index:5;max-width:min(168px,46vw);background:#fffaf0;color:var(--dark);border-radius:15px;padding:7px 12px 8px;font-size:14.5px;line-height:1.3;font-weight:600;box-shadow:0 5px 14px rgba(0,0,0,.55);pointer-events:none;overflow-wrap:anywhere;word-break:keep-all;animation:bub .2s ease-out both}
+.say2 span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-height:520px){.say2{font-size:13px;padding:5px 10px 6px}}
 @keyframes bub{from{opacity:0;scale:.7}to{opacity:1;scale:1}}
 .say2.sl{left:4px}.say2.sr{right:4px}.say2.sc{transform:translateX(-50%);width:max-content}
 .say2.down{margin-top:calc(var(--av)*.5 + 18px)}.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 + 2px);max-width:38vw}.duel .say2.down{max-width:min(250px,66vw)}
@@ -1272,7 +1274,7 @@ const CHAT = {
     const box = $('#table'); if (!box || this.open || !S.set.bub || m.i < 0) return;
     const T = NET.T, me = T && m.i === T.seat, at = me ? [50, 100] : EL.at && EL.at[m.i]; if (!at) return;
     const old = box.querySelector(`.say2[data-i="${m.i}"]`); if (old) old.remove();
-    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'sl' : x > 60 ? 'sr' : 'sc'; b.className = `say2 ${side} ${me ? 'me2' + (T.players[T.seat].out ? ' low' : '') : side !== 'sc' ? 'up' : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'sc') b.style.left = x + '%'; }
+    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'sl' : x > 60 ? 'sr' : 'sc'; b.className = `say2 ${side} ${me ? 'me2' + (T.players[T.seat].out ? ' low' : '') : side !== 'sc' ? 'up' : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.append(document.createElement('span')); b.firstChild.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'sc') b.style.left = x + '%'; }
     box.append(b); setTimeout(() => b.remove(), 3500 + m.t.length * 45);
   },
   show(on) {
