@@ -184,9 +184,8 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .say2.down{margin-top:calc(var(--av)*.5 + 18px)}.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 + 2px);max-width:38vw}.duel .say2.down{left:calc(50% + var(--av)*.5 + 4px)!important;margin-top:0;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 8px)}
 .say2.bc.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
 .say2.me2{max-width:min(196px,52vw);left:50%;bottom:4px;background:var(--gold)}
-.say2.me2.low{bottom:-46px;max-width:min(250px,66vw)}
 #chat{display:none}
-.game.chat{position:fixed;left:0;right:0;top:0}
+.game.chat,.game.typing{position:fixed;left:0;right:0;top:0}
 .game.chat .clock,.game.chat .table,.game.chat .me{display:none}
 .game.chat #chat{display:contents}
 #chat header{order:1;flex:none;display:flex;align-items:center;gap:10px;padding:8px 10px 6px 18px}
@@ -198,7 +197,6 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #clog div p{margin:0;background:var(--panel);border-radius:15px 15px 15px 5px;padding:6px 12px 8px;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
 #clog p span{display:block;font-size:12.5px;color:var(--soft)}
 #clog .mine{align-self:flex-end}#clog .mine p{background:var(--gold);color:var(--goldink);border-radius:15px 15px 5px 15px;font-weight:600}
-#cerr{order:3;flex:none;color:var(--bad);font-size:13.5px;padding:0 18px}
 #cq{order:4;flex:none;display:flex;gap:7px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none}
 #cq button{flex:none;min-height:40px;border-radius:20px;background:var(--panel);font-weight:600;font-size:15px;padding:0 14px;box-shadow:inset 0 0 0 1px var(--line)}
 #cmini{order:5;flex:none;display:flex;align-items:center;gap:12px;padding:7px 16px 3px}
@@ -208,6 +206,31 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #cin input{flex:1;min-width:0;min-height:46px;border-radius:23px;border:1.5px solid #8a6248;background:#120607;color:#fff;font-size:16px;padding:0 16px}#cin input::placeholder{color:#a78c78}
 #cin button{min-height:46px;border-radius:23px;padding:0 18px;font-weight:800;background:linear-gradient(#ffe3a0,var(--gold));color:var(--goldink)}
 .kb #cq{display:none}.kb #chat header{padding:3px 10px 3px 18px}.kb #chat header button{min-height:34px!important}.kb #cmini{padding:4px 16px 0}.kb #cmini .c{--w:23px}.kb .acts button{min-height:42px!important}.kb #cin{padding:2px 12px 5px}.kb #cin input,.kb #cin button{min-height:40px}
+
+.game.chat #talk,.game.chat #tk{display:contents}.game.chat #feed,#who{display:none}
+#talk{display:none}
+.talks #talk{flex:none;display:grid;gap:3px;padding:1px 12px 3px}
+.talks.rzon:not(.chat) #talk{display:none}
+#feed{min-width:0;height:35px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;background:none;padding:0 4px;text-align:left}
+#feed>span{flex:none;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px;line-height:17px;font-weight:500;color:#fff3df;text-shadow:0 1px 2px #000}
+#feed b{color:var(--gold);font-weight:700;margin-right:3px}#feed .my b{color:var(--mint)}#feed .no{color:var(--soft)}#feed .er{color:var(--bad)}
+#tk{display:flex;gap:7px;min-width:0}
+.game:not(.chat) #cq{flex:1;min-width:0;padding:0;margin-right:-12px}
+.game:not(.chat) #cq button{min-height:36px;font-size:14.5px;padding:0 13px}
+.game:not(.chat) #cin{padding:0;flex:0 0 96px}
+.game:not(.chat) #cin input{width:100%;min-height:36px;border-radius:18px;padding:0 13px}
+.game:not(.chat):not(.typing) #cin button{display:none}
+@media(max-height:600px){.talks #feed{height:17px}}
+.game.typing .clock,.game.typing .table,.game.typing .me,.game.typing #chat header,.game.typing #clog,.game.typing #cq{display:none}
+.game.typing #chat,.game.typing #talk,.game.typing #tk{display:contents}
+.game.typing #who{order:1;flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:6px 8px 0}
+#who>div{display:grid;justify-items:center;line-height:1.15;min-width:0;border-radius:12px;padding:3px 1px 2px}#who .on{background:rgba(240,196,101,.16);box-shadow:inset 0 0 0 1.5px var(--gold)}#who .fold{opacity:.42}
+#who .av{--av:28px;box-shadow:0 0 0 1.5px #d6a650}#who .wn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--soft);margin-top:2px}#who .wn i{font-style:normal;font-weight:800;color:var(--ink);margin-right:3px}#who b{font-size:13.5px}#who .wd{height:15px}#who .do{font-size:10.5px;line-height:14px;padding:0 7px}
+.game.typing.low #who .av{display:none}
+.game.typing #cmini{order:2}.game.typing .bar{order:3;padding-bottom:3px;gap:2px}
+.game.typing .acts button{min-height:44px;font-size:16.5px}.game.typing .acts button small{font-size:13px;line-height:1.1}
+.game.typing #feed{order:4;flex:1 1 20px;height:auto;min-height:19px;margin:4px 12px 2px}
+.game.typing #cin{order:5;flex:none;padding:3px 12px 7px}.game.typing #cin input{min-height:42px;border-radius:21px}.game.typing #cin button{min-height:42px}
 
 /* ---- 같이 하기 ---- */
 .ticket{text-align:center;background:var(--weave),radial-gradient(70% 110% at 50% 0,#35a873,var(--felt) 45%,var(--felt2));border-radius:28px;padding:14px 16px 16px;margin:8px 8px 10px;box-shadow:0 0 0 2px #d6a650,0 0 0 10px #6b361a,0 0 0 11px #a7683a,0 16px 26px rgba(0,0,0,.6)}
