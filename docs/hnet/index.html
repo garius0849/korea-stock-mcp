@@ -21,7 +21,7 @@
 --num:ui-rounded,"SF Pro Rounded","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
 --mc:clamp(46px,9.4vh,68px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;background:var(--room);overscroll-behavior:none}
+html{overflow-x:clip}body{overflow-x:clip}html,body{height:100%;margin:0;background:var(--room);overscroll-behavior:none}
 body{background:radial-gradient(120% 55% at 50% 0,rgba(255,186,96,.2),transparent 70%),radial-gradient(140% 90% at 50% 40%,transparent 45%,rgba(0,0,0,.6)),repeating-linear-gradient(90deg,#330c14 0,#430f1b 13px,#2a0910 27px,#330c14 40px) fixed;color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
 button,input{font:inherit;color:inherit}
 button{border:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -118,7 +118,7 @@ h1,h2,h3,p{margin:0}
 .do.p{background:var(--teal2);color:#fff}.do.a{background:var(--gold);color:var(--goldink);font-weight:800}.do.w{background:var(--cream);color:var(--dark);font-weight:800}
 .seat.fold .pl{filter:brightness(.62)}.seat.fold .av{filter:saturate(.4) brightness(.5)}
 .seat.out .pl{filter:brightness(.5)}.seat.out .av{filter:grayscale(1) brightness(.38)}
-.bet{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;line-height:1.1;gap:4px;font-size:14px;font-weight:800;text-shadow:0 1px 2px rgba(0,24,14,.7);z-index:1;white-space:nowrap}
+.bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;line-height:1.1;gap:4px;font-size:14px;font-weight:800;text-shadow:0 1px 2px rgba(0,24,14,.7);z-index:1;white-space:nowrap}
 .bet>*{animation:bet .22s ease-out both}
 @keyframes bet{from{transform:translate(var(--fx),var(--fy));opacity:0}to{transform:none}}
 .slide{position:absolute;z-index:3;pointer-events:none;animation:go .34s ease-in both}
@@ -163,8 +163,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;background:#fff;border:0}
 .badge{display:inline-block;min-width:22px;border-radius:11px;background:#c42a45;color:#fff;font:800 13px/22px var(--num);padding:0 6px;margin-left:6px}
 @media(min-height:640px) and (min-width:360px){.table{--av:56px;--sw:104px}.many{--av:38px;--sw:82px}}
-@media(max-height:600px){.table{--av:40px;--sw:90px;--bw:clamp(34px,11.4vw,46px)}.many{--av:30px;--sw:78px;--bw:clamp(27px,8.6vw,38px)}.acts button{min-height:50px}.pl{margin-top:-6px;padding:2px 6px 3px}.st{font-size:14.5px}.tg{height:15px;margin-top:1px}.do{font-size:11px;line-height:15px}.felt{inset:18px 20px 2px}.mid{gap:3px}.me{padding-top:0}.me .l2{font-size:22px}.hero{height:176px}}
-@media(max-height:520px){.clock{padding-top:2px;padding-bottom:0}.clock button{min-height:34px}.table{--av:30px;--sw:80px;--bw:34px}.many{--av:24px;--sw:72px;--bw:25px}.seat .face .c{--w:25px}.mini .c{--w:16px}.pl{min-width:70px;padding:1px 5px 2px}.nm{font-size:11.5px}.ps{font-size:10.5px;line-height:14px}.st{font-size:13px;line-height:1.15}.pot{height:19px}.pot b{font-size:17px}.say{font-size:12px;min-height:16px}.bet{font-size:12.5px}.felt{border-width:7px;inset:12px 16px 0}.me .l2{font-size:19px}.me .l3{font-size:13px}.bar{padding-bottom:6px;gap:3px}.acts button{min-height:44px;font-size:16px}.pre button{min-height:34px}.sl button,input[type=range]{min-height:36px;height:36px}.sl{grid-template-columns:36px 1fr 36px}}
+@media(max-height:600px){.table{--av:40px;--sw:90px;--bw:clamp(34px,11.4vw,46px)}.many{--av:30px;--sw:78px;--bw:clamp(27px,8.6vw,38px)}.acts button{min-height:50px}.pl{margin-top:-6px;padding:2px 6px 3px}.st{font-size:14.5px}.tg{height:15px;margin-top:1px}.do{font-size:11px;line-height:15px}.felt{inset:18px 20px 2px}.mid{gap:3px}.me{padding-top:0}.me .l2{font-size:22px}.hero{zoom:.84}}
+@media(max-height:520px){.clock{padding-top:2px;padding-bottom:0}.clock button{min-height:34px}.table{--av:30px;--sw:80px;--bw:34px}.many{--av:24px;--sw:72px;--bw:25px}.seat .face{transform:none}.seat .face .c{--w:25px}.mini .c{--w:16px}.pl{min-width:70px;padding:1px 5px 2px}.nm{font-size:11.5px}.ps{font-size:10.5px;line-height:14px}.st{font-size:13px;line-height:1.15}.pot{height:19px}.pot b{font-size:17px}.say{font-size:12px;min-height:16px}.bet{font-size:12.5px}.felt{border-width:7px;inset:12px 16px 0}.me .l2{font-size:19px}.me .l3{font-size:13px}.bar{padding-bottom:6px;gap:3px}.acts button{min-height:44px;font-size:16px}.pre button{min-height:34px}.sl button,input[type=range]{min-height:36px;height:36px}.sl{grid-template-columns:36px 1fr 36px}}
 /* 금액을 고르는 동안 자리가 모자라면 표시를 줄임 */
 @media(max-height:600px){.rzon .table{--av:30px;--bw:36px}.rzon .tg{display:none}.rzon .me{--mc:40px}.rzon .me .l3{display:none}}
 @media(max-height:520px){.rzon .table{--av:0px;--bw:26px}.rzon .seat .hd{display:none}.rzon .pl{margin:0}.rzon .pot{height:16px}.rzon .me{--mc:34px}.rzon .me .l1 span{display:none}.rzon .say{display:none}}
@@ -1296,8 +1296,8 @@ function seatHead(T, p, N) {
 }
 // 상대 자리(%)와 그 앞에 칩을 놓는 곳. 내 왼쪽부터 시계 방향
 const SEATS = {
-  1: [[50, 15, 50, 32]], 2: [[21, 21, 33, 34], [79, 21, 67, 34]], 3: [[15, 29, 35, 33], [50, 13, 50, 30], [85, 29, 65, 33]],
-  4: [[14, 77, 36, 68], [22, 20, 34, 33], [78, 20, 66, 33], [86, 77, 64, 68]], 5: [[14, 77, 36, 68], [14, 26, 34, 34], [50, 14, 50, 31], [86, 26, 66, 34], [86, 77, 64, 68]],
+  1: [[50, 15, 50, 29]], 2: [[21, 21, 33, 29], [79, 21, 67, 29]], 3: [[15, 29, 35, 29], [50, 13, 50, 29], [85, 29, 65, 29]],
+  4: [[14, 77, 36, 68], [22, 20, 34, 29], [78, 20, 66, 29], [86, 77, 64, 68]], 5: [[14, 77, 36, 68], [14, 26, 34, 29], [50, 14, 50, 29], [86, 26, 66, 29], [86, 77, 64, 68]],
   6: [[12, 76, 30, 68], [12, 42, 30, 36], [33, 12, 38, 27], [67, 12, 62, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
   7: [[12, 76, 30, 68], [12, 42, 30, 36], [20, 12, 30, 27], [50, 11, 50, 27], [80, 12, 70, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
   8: [[12, 76, 30, 68], [12, 42, 30, 36], [13, 11, 27, 26], [38, 11, 42, 27], [62, 11, 58, 27], [87, 11, 73, 26], [88, 42, 70, 36], [88, 76, 70, 68]],
@@ -1313,7 +1313,7 @@ function seats(T, N) {
   const L = SEATS[T.n - 1], key = T.n + ':' + T.seat, box = $('#seats');
   if (key !== seatKey) {
     seatKey = key; $('#table').classList.toggle('many', T.n > 6);
-    box.innerHTML = L.map(([x, y, bx, by], i) => `<div class="seat" style="left:${x}%;top:${y}%;--dx:${(50 - x) * 3}px;--dy:${(50 - y) * 3}px;--dd:${i * 55}ms"><div class="hd"></div><div class="pl"></div><div class="tg"></div></div><div class="bet n" style="left:${bx}%;top:${by}%;--fx:${Math.round((x - bx) * 1.6)}px;--fy:${Math.round((y - by) * 2)}px"></div>`).join('') + '<div class="bet n" style="left:50%;top:91%;--fx:0px;--fy:40px"></div>';
+    box.innerHTML = L.map(([x, y, bx, by], i) => `<div class="seat" style="left:${x}%;top:${y}%;--dx:${(50 - x) * 3}px;--dy:${(50 - y) * 3}px;--dd:${i * 55}ms"><div class="hd"></div><div class="pl"></div><div class="tg"></div></div><div class="bet n" style="left:${bx}%;top:${by}%;--fx:${Math.round((x - bx) * 1.6)}px;--fy:${Math.round((y - by) * 2)}px"></div>`).join('') + '<div class="bet n" style="left:50%;top:88%;--fx:0px;--fy:40px"></div>';
   }
   const bet = p => p.bet > 0 && T.phase !== 'end' ? `${pile(p.bet, 3, 19)}<span>${short(p.bet)}</span>` : '';
   const fly = (el, to) => { // 칩이 팟으로, 또는 이긴 사람에게 밀려감
