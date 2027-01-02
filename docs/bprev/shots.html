@@ -1,3 +1,3 @@
 <!doctype html><meta charset=utf-8><style>body{margin:0;background:#888;display:flex;gap:12px;align-items:flex-start}iframe{border:0;display:block;flex:none}</style><script>
 // ?f=act,draw&w=375&h=647  화면 여러 개를 나란히
-const q=new URLSearchParams(location.search),w=q.get('w')||375,h=q.get('h')||647;(q.get('f')||'home').split(',').forEach(x=>{const [s,...o]=x.split(';');document.write(`<iframe src="index.html?s=${s}${o.map(y=>'&'+y).join('')}" style="width:${w}px;height:${h}px"></iframe>`)});</script>
+const q=new URLSearchParams(location.search),w=q.get('w')||375,h=q.get('h')||647;(q.get('f')||'home').split(',').forEach(x=>{const [s,...o]=x.split(';');document.write(`<iframe src="index.html?${s.startsWith('net')?'net='+s.slice(3):'s='+s}${o.map(y=>'&'+y).join('')}" style="width:${w}px;height:${h}px"></iframe>`)});</script>
