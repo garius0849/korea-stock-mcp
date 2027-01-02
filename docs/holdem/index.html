@@ -118,7 +118,7 @@ h1,h2,h3,p{margin:0}
 .nm span{overflow:hidden;text-overflow:ellipsis}
 .ps{font:800 11.5px/17px var(--num);padding:0 5px;border-radius:6px;background:var(--cream);color:var(--dark);letter-spacing:-.01em;flex:none}
 .ps.bt{background:var(--gold)}
-.st{font-size:15.5px;font-weight:800;line-height:1.25}
+.st{font-size:15.5px;font-weight:800;line-height:1.25}.st.ai{color:var(--gold)}
 .tg{position:absolute;left:0;right:0;top:calc(var(--av) - 25px);height:17px;z-index:2;pointer-events:none}.seat.open .tg{top:calc(100% + 1px)}.tg .do{box-shadow:0 1px 4px rgba(0,0,0,.5)}.tg .do:not(.p):not(.a):not(.w){background:rgba(27,12,13,.82)}
 .do{display:inline-block;font-size:12px;line-height:17px;border-radius:9px;padding:0 8px;white-space:nowrap;font-weight:700;color:#e2f6e9}
 .do.p{background:var(--teal2);color:#fff}.do.a{background:var(--gold);color:var(--goldink);font-weight:800}.do.w{background:var(--cream);color:var(--dark);font-weight:800}
@@ -187,7 +187,8 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 @media(max-height:520px){.clock{padding-top:2px;padding-bottom:0}.clock button{min-height:34px}.table{--av:30px;--sw:80px;--bw:34px}.many{--av:24px;--sw:72px;--bw:25px}.seat .face{transform:none}.seat .face .c{--w:25px}.mini .c{--w:16px}.pl{min-width:70px;padding:1px 5px 2px}.nm{font-size:11.5px}.ps{font-size:10.5px;line-height:14px}.st{font-size:13px;line-height:1.15}.pot{height:19px}.pot b{font-size:17px}.say{font-size:12px;min-height:16px}.bet{font-size:12.5px}.felt{border-width:7px;inset:12px 16px 0}.me .l2{font-size:19px}.me .l3{font-size:13px}.bar{padding-bottom:6px;gap:3px}.acts button{min-height:44px;font-size:16px}.pre button{min-height:34px}.sl button,input[type=range]{min-height:36px;height:36px}.sl{grid-template-columns:36px 1fr 36px}}
 /* 낮은 화면: 위쪽 자리의 칩은 이름표 아래 대신 옆에 (바닥 카드와 겹치지 않게) */
 @media(max-height:600px){.table{--up:6px;--mb:17px}.table:not(.many) .bc,.table:not(.many) .bul{left:calc(var(--x) + var(--sw)/2);top:calc(var(--t) + var(--av)/2 - 3px);transform:translateY(-50%)}.table:not(.many) .bur{left:auto;right:calc(100% - var(--x) + var(--sw)/2);top:calc(var(--t) + var(--av)/2 - 3px);transform:none}.table:not(.many) .bul{transform:translateY(-100%)}.table:not(.many) .bc{margin-top:-13px}}
-@media(max-height:520px){.table{--up:8px}}
+@media(min-height:521px){.duel .bdn{margin-top:3px}}
+@media(max-height:520px){.table{--up:8px}.table:not(.many) .bc{margin-top:-19px}}@media(max-width:359px) and (min-height:521px) and (max-height:600px){.table:not(.many) .bc{margin-top:-34px}}
 @media(max-height:600px){.duel{--av:48px;--sw:104px}.duel .st{font-size:16px}}
 @media(max-height:520px){.duel{--av:36px;--sw:92px}.duel .st{font-size:14.5px}.duel .nm{font-size:12px}.duel .pl{min-width:80px}.duel .felt{inset:12px 24px 0}.print{font-size:12px}.rzon .print{display:none}}
 /* 금액을 고르는 동안 자리가 모자라면 표시를 줄임 */
@@ -236,10 +237,10 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 @media(min-height:601px) and (max-height:709px){.talks .table{--av:46px;--sw:96px;--bw:clamp(34px,12.4vw,50px)}.talks .duel{--av:62px;--sw:114px}.talks .pl{margin-top:-6px;padding:2px 7px 3px}.talks .st{font-size:15px}.talks .duel .st{font-size:17px}.talks .felt{inset:18px 18px 2px}.talks .duel .felt{inset:22px 24px 2px}.talks .me{--mc:54px;padding-top:0}.talks .me .l2{font-size:23px}.talks .acts button{min-height:52px}.talks .bar{padding-bottom:8px;gap:3px}}
 @media(max-height:600px){.talks .table{--up:6px;--av:38px;--bw:clamp(30px,10.4vw,40px)}.talks .duel{--av:48px;--bw:44px}.talks:not(.typing) #talk{padding:2px 10px 3px}.game:not(.typing) #cin input,#cq button{min-height:36px}#cpast{width:36px;height:36px}.talks .print{display:none}}
 @media(max-height:520px){.tg{top:calc(var(--av) - 24px)}.talks .table{--up:8px;--av:28px;--bw:27px}.talks .duel{--av:36px;--bw:32px}.talks:not(.typing) #talk{padding:1px 10px 2px}.game:not(.typing) #cin{flex-basis:80px}.game:not(.typing) #cin input,#cq button{min-height:32px}#cpast{width:32px;height:32px}#cq button{font-size:14px;padding:0 10px}}
-@media(max-width:359px){.talks .say{max-width:168px}.game:not(.typing) #cin{flex-basis:80px}.game:not(.typing) #cin input{padding:0 11px}}
+@media(max-width:359px){.talks .say{max-width:150px}.game:not(.typing) #cin{flex-basis:80px}.game:not(.typing) #cin input{padding:0 11px}}
 /* 친구가 들어왔다는 알림 */
 #come{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 20px);display:flex;align-items:center;gap:10px;padding:9px 20px 9px 11px;border-radius:30px;background:linear-gradient(#ffe3a0,var(--gold));color:var(--goldink);font-size:17px;line-height:1.3;box-shadow:0 0 0 3px rgba(26,10,12,.75),0 12px 30px rgba(0,0,0,.7);pointer-events:none;animation:come 5s ease both}
-#come .av{--av:40px;box-shadow:0 0 0 2px #fff3cf}#come .av+.av{margin-left:-20px}#come b{font-weight:800}
+#come .av{--av:40px;box-shadow:0 0 0 2px #fff3cf}#come .av+.av{margin-left:-20px}#come b{font-weight:800}#come small{display:block;font-size:14px}
 @keyframes come{0%{opacity:0;translate:0 -70px}7%,92%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -30px}}
 /* 글을 쓰는 동안 */
 .game.typing{position:fixed;left:0;right:0;top:0}
@@ -1199,9 +1200,9 @@ const NET = {
     const now = d.T ? d.names.map((n, i) => ({ n, f: d.face && d.face[i], me: i === d.T.seat, bot: d.kind[i] === 'b' })) : (d.people || []).map(p => ({ n: p.nick, f: p.face, me: p.me }));
     const ppl = now.filter(p => !p.me && !p.bot), names = ppl.map(p => p.n), fresh = this.who ? ppl.filter(p => !this.who.includes(p.n)) : [];
     if (!this.who || names.join('\n') !== this.who.join('\n')) { this.who = names; this.keep({ code: this.code, token: this.token, who: names }); }
-    if (!fresh.length) return;
+    if (!fresh.length) return; const anew = d.T && d.re && this.hand < d.re; // 혼자 치던 방에 친구가 와서 대회를 새로 시작함
     let e = $('#come'); if (e) e.remove(); e = document.createElement('div'); e.id = 'come'; e.setAttribute('role', 'status');
-    e.innerHTML = fresh.slice(0, 3).map(p => avatar(p.n, p.f != null ? '#p' + p.f : Array.from(p.n)[0])).join('') + `<span><b>${fresh.map(p => esc(p.n)).join(', ')}</b> 님이 들어왔어요</span>`;
+    e.innerHTML = fresh.slice(0, 3).map(p => avatar(p.n, p.f != null ? '#p' + p.f : Array.from(p.n)[0])).join('') + `<span><b>${fresh.map(p => esc(p.n)).join(', ')}</b> 님이 들어왔어요${anew ? '<small>칩을 똑같이 놓고 새로 시작해요</small>' : ''}</span>`;
     document.body.append(e); setTimeout(() => e.remove(), 5000); SND.bell();
   },
   view() { const T = this.T, p = T.players[T.seat]; return { seat: T.seat, cards: p.cards.slice(), stack: p.stack, bet: p.bet, legal: T.legal, button: T.button, n: T.n, bb: T.bb, street: T.street, board: T.board.slice(), cur: T.cur, pot: T.pot, pos: p.pos, players: T.players.map(x => ({ ...x, cards: undefined })), log: T.log.slice() }; },
@@ -1254,7 +1255,7 @@ const NET = {
     if (me.folded || me.out) return ['fold', `<div class="tip">${tip || who}</div><div class="acts one">${rvb || `<button disabled>${me.out ? '구경하는 중' : '다음 판을 기다려요'}</button>`}</div>`];
     return ['wait', `<div class="tip">${tip || who}</div><div class="acts"><button disabled>폴드</button><button disabled>콜</button><button disabled>레이즈</button></div>`];
   },
-  menu() { const d = this.d; return `<h3>방 코드</h3><p class="code n">${esc(this.code)}</p><button class="lnk" data-a="invite">초대 링크 보내기</button><p class="soft" id="inv">컴퓨터가 앉은 자리가 있으면 늦게 온 친구도 들어올 수 있어요.</p><h3>같이 치는 사람</h3><p>${d.names.filter((n, i) => d.kind[i] !== 'b').map(esc).join(', ')}</p>`; },
+  menu() { const d = this.d; return `<h3>방 코드</h3><p class="code n">${esc(this.code)}</p><button class="lnk" data-a="invite">초대 링크 보내기</button><p class="soft" id="inv">컴퓨터가 앉은 자리가 있으면 늦게 온 친구도 들어올 수 있어요. 컴퓨터하고만 치던 방이면 칩을 똑같이 놓고 새로 시작해요.</p><h3>같이 치는 사람</h3><p>${d.names.filter((n, i) => d.kind[i] !== 'b').map(esc).join(', ')}</p>`; },
 };
 // ---- 방 만들기·들어가기 화면
 function friends(msg = '') {
@@ -1432,7 +1433,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusout', e => { if (e.target.id === 'ct') setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'ct') CHAT.type(false); }, 120); });
 }
 // ===== 화면 =====
-const BUILD = '2027-01-02-8';
+const BUILD = '2027-01-02-9';
 const ONSITE = /github\.io$/.test(location.hostname);
 function checkVersion() { // 사이트에 새 판이 올라왔으면 새 파일로 다시 열기
   if (!ONSITE) return;
@@ -1615,31 +1616,32 @@ function seats(T, N) {
   left = live; leftHand = T.handNo;
   tb.classList.toggle('two', live > 2 && rest.length === 2 && T.phase !== 'end'); // 이 판에 둘만 남음
 
-  const bet = p => p.bet > 0 && T.phase !== 'end' ? `${pile(p.bet, innerWidth < 360 ? 1 : innerHeight <= 600 ? 2 : 3, 19)}<span>${short(p.bet)}</span>` : '';
+  const bet = p => p.bet > 0 && T.phase !== 'end' ? `${ring.length > 1 && (T.open || p.bet >= 1e4) ? (innerWidth < 360 || (T.open && ring.length > 2) ? '' : pile(CHIPS.find(c => c[0] <= p.bet)[0], 1, 19)) : pile(p.bet, innerWidth < 360 ? 1 : innerHeight <= 600 ? 2 : 3, 19)}<span>${short(p.bet)}</span>` : '';
   const fly = (el, to, what = el.querySelector('.pile') || el) => { // 칩이 팟으로, 이긴 사람에게, 접은 카드가 딜러 쪽으로 밀려감
     const a = el.getBoundingClientRect(), b = to.getBoundingClientRect(), o = tb.getBoundingClientRect(), g = document.createElement('div'); if (!a.width) return;
     g.className = 'slide'; g.innerHTML = what.outerHTML; g.style.cssText = `left:${a.left - o.left}px;top:${a.top - o.top}px;--gx:${b.left + b.width / 2 - a.left - a.width / 2}px;--gy:${b.top + b.height / 2 - a.top - a.height / 2}px`;
     tb.appendChild(g); setTimeout(() => g.remove(), 360);
   };
   const same = T.handNo === flyHand && !still, mine = $('#mybet');
-  if (same) [...ring.map(p => [p, EL[p.seat].b]), [me, mine]].forEach(([p, el]) => { if (!bet(p) && el.firstChild) fly(el, $('#pot')); });
+  if (same) [...ring.map(p => [p, EL[p.seat].b]), [me, mine]].forEach(([p, el]) => { if (!bet(p) && el.firstChild && !el.querySelector('.do')) fly(el, $('#pot')); });
   if (T.phase === 'end' && paid !== T.handNo) { paid = T.handNo; if (same) Object.keys(T.result.won).map(Number).forEach(w => fly($('#pot'), w === T.seat ? $('#me') : EL[w].s)); }
   flyHand = T.handNo;
   ring.forEach(p => {
     const el = EL[p.seat].s, [k, t] = doing(T, p), cls = 'seat' + (p.folded ? ' fold' : p.cards ? ' open' : '') + (T.toAct === p.seat ? ' on' : ''), cards = p.folded && same && el.querySelector('.mini');
+    const up = p.cards && !p.folded, low = EL.at[p.seat][1] > 50, tag = t ? `<span class="do ${k} n">${t}</span>` : ''; // 카드를 펴면 얼굴 자리가 차므로 올인은 이름표의 칩 자리에, 딴 금액은 낸 칩이 있던 자리에 적음 (아래쪽 자리는 결과 글과 겹쳐서 이름표 아래)
     if (cards) fly(cards, $('#board'));
     if (el.className !== cls) el.className = cls;
     set(el.children[0], seatHead(T, p, N));
-    set(el.children[1], `<div class="nm">${p.pos ? `<b class="ps ${p.pos === 'BTN' ? 'bt' : ''}">${p.pos}</b>` : ''}<span>${esc(N.names[p.seat])}</span></div><div class="st n">${short(p.stack)}</div>`);
-    set(el.children[2], t ? `<span class="do ${k} n">${t}</span>` : '');
-    set(EL[p.seat].b, bet(p));
+    set(el.children[1], `<div class="nm">${p.pos ? `<b class="ps ${p.pos === 'BTN' ? 'bt' : ''}">${p.pos}</b>` : ''}<span>${esc(N.names[p.seat])}</span></div>${up && p.allin ? '<div class="st ai">올인</div>' : `<div class="st n">${short(p.stack)}</div>`}`);
+    set(el.children[2], up && !(low && T.phase === 'end') ? '' : tag);
+    set(EL[p.seat].b, bet(p) || (up && !low && T.phase === 'end' ? tag : ''));
   });
   set(mine, bet(me));
 }
 function myHand(T) { const p = T.players[T.seat]; if (!p.cards || !p.cards.length) return ''; return T.board.length ? HE.handName(HE.score(p.cards.concat(T.board))) : HE.pairName(p.cards); }
 function resultText(T, N) {
-  const r = T.result, parts = [];
-  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + short(r.won[s]) + (r.byFold ? '' : ' (' + r.hands[s].name + ')')); }
+  const r = T.result, parts = [], brief = Object.keys(r.won).length > 1 && T.players.filter(p => !p.out).length > 3; // 여럿이 나눠 가지면 짧게
+  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + short(r.won[s]) + (r.byFold || brief ? '' : ' (' + r.hands[s].name + ')')); }
   return esc(parts.join(', ')) + ' 가져가요';
 }
 function render(T, N = S.game) {
@@ -1651,8 +1653,9 @@ function render(T, N = S.game) {
   if (fresh) { dealt = T.handNo; $('#seats').classList.add('deal'); setTimeout(() => { const e = $('#seats'), m = $('#me'); if (e) e.classList.remove('deal'); if (m) m.classList.remove('deal'); }, 800); }
   seats(T, N);
   const won = T.phase === 'end' && !T.result.byFold ? Object.keys(T.result.won)[0] : null, hit = won != null ? T.result.hands[won].best : null;
+  const packed = T.phase !== 'end' && (T.open || T.pot >= 1e5) && T.players.filter(p => !p.out).length > 3; // 여럿이 카드를 펴거나 팟이 크면 아래쪽 자리와 겹치지 않게 짧게
   const potv = T.phase === 'end' ? T.result.pots.reduce((s, p) => s + p.amount, 0) : T.pot;
-  set($('#pot'), `${pile(potv, innerWidth < 360 ? 2 : 3, 21)}<span>${T.phase === 'end' ? '' : HE.STREETS[T.street] + ' '}팟</span><b class="n">${short(potv)}</b>`);
+  set($('#pot'), `${pile(potv, packed ? 1 : innerWidth < 360 ? 2 : 3, 21)}<span>${T.phase === 'end' || packed ? '' : HE.STREETS[T.street] + ' '}팟</span><b class="n">${short(potv)}</b>`);
   set($('#board'), [0, 1, 2, 3, 4].map(i => T.board[i] == null ? '<span class="c slot"></span>' : card(T.board[i], (i >= seenBoard ? 'new ' : '') + (hit ? (hit.includes(T.board[i]) ? 'hit' : 'dim') : ''))).join(''));
   set($('#say'), T.phase === 'end' ? resultText(T, N) : T.players.filter(p => p.allin).length > 1 && T.open ? '올인 승부' : '');
   seenBoard = T.board.length;

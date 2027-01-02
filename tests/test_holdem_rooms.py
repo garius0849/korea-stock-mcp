@@ -31,6 +31,7 @@ async def act(c, t, d, **a):
 async def until(c, t, ok, n=3000):
     v = -1
     for _ in range(n):
+        hr._hits.pop(("wait", t), None)  # 시험은 진짜보다 훨씬 빨라서 횟수 제한에 걸리지 않게
         d = await see(c, t, v)
         v = d["v"]
         if ok(d):
@@ -107,6 +108,58 @@ async def main():
     await see(a["code"], a["token"])
     await asyncio.sleep(.1)
     assert r.v > v or r.g.phase == "act"
+    r.close()
+
+    # 혼자 컴퓨터와 치던 방에 친구가 오면 같은 칩으로 새로 시작. 진행은 이어지고, 옛 판의 선택은 받지 않음
+    for n in (2, 6):
+        a = await hr.create({"nick": "방장", "n": n, "stack": 50000, "up": 6}, f"6{n}")
+        c, A = a["code"], a["token"]
+        r = hr.ROOMS[c]
+        await hr.do({"code": c, "token": A, "do": "start"}, "6")
+        while r.g.hand_no < 8 and r.state == "play":  # 블라인드가 한 번 오를 때까지 혼자 침
+            hr._hits.clear()
+            await asyncio.sleep(0)
+            d = await see(c, A)
+            if d["T"]["legal"]:
+                await act(c, A, d, type="check" if d["T"]["legal"]["canCheck"] else "fold")
+            elif d["T"]["phase"] == "end":
+                await hr.do({"code": c, "token": A, "do": "next"}, "6")
+        d = await until(c, A, lambda d: d["T"]["legal"])
+        no = r.g.hand_no
+        assert d["T"]["lv"] == 2 and d["re"] == 0 and len({p["stack"] + p["bet"] for p in d["T"]["players"]}) > 1
+        B = (await hr.join({"code": c, "nick": "친구"}, "6"))["token"]
+        x, y = await see(c, A), await see(c, B)
+        assert x["T"]["handNo"] == y["T"]["handNo"] == x["re"] == no + 1 and not y["late"] and x["kind"].count("p") == 2
+        assert x["T"]["lv"] == 1 and x["T"]["next"]["left"] == 6 and not any(p["out"] for p in x["T"]["players"])
+        assert all(p.start + (200 if p.seat == r.g.bb else 0) == 50000 for p in r.g.ps)  # 빅 블라인드는 앤티를 먼저 냄
+        assert len(y["T"]["players"][y["T"]["seat"]]["cards"]) == 2
+        await bad(act(c, A, d, type="fold"), 409)
+        # 둘이 치기 시작한 대회는 누가 나갔다 오거나 더 들어와도 지우지 않음
+        g = r.g
+        await until(c, B, lambda d: d["T"]["legal"] or d["T"]["handNo"] > no + 1)
+        await hr.do({"code": c, "token": B, "do": "leave"}, "6")
+        await hr.join({"code": c, "nick": "친구"}, "6")
+        assert r.g is g and r.renew == no + 1
+        r.close()
+
+    # 친구가 오기 전에 혼자 끝낸 방도 친구가 오면 새로 시작
+    a = await hr.create({"n": 2}, "7")
+    c, A = a["code"], a["token"]
+    r = hr.ROOMS[c]
+    await hr.do({"code": c, "token": A, "do": "start"}, "7")
+    p = r.g.ps
+    while r.state == "play":
+        hr._hits.clear()
+        await asyncio.sleep(0)
+        d = await see(c, A)
+        if L := d["T"]["legal"]:
+            await act(c, A, d, **({"type": "raise", "to": L["maxTo"]} if L["canRaise"] else {"type": "check" if L["canCheck"] else "call"}))
+        elif d["T"]["phase"] == "end" and d["st"] == "play":
+            await hr.do({"code": c, "token": A, "do": "next"}, "7")
+    B = (await hr.join({"code": c, "nick": "친구"}, "7"))["token"]
+    assert r.state == "play" and r.g.ps is not p and sum(q.stack + q.total for q in r.g.ps) + r.g.dead == 60000
+    d = await until(c, B, lambda d: d["T"]["legal"])
+    await act(c, B, d, type="check" if d["T"]["legal"]["canCheck"] else "call")
     r.close()
 
     # 코드 마구 넣기와 방 마구 만들기 막기

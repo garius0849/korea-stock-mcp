@@ -131,13 +131,14 @@ class Game:
     def __init__(self, n, stack, up=10, ante=True, rand=secrets.randbelow):
         self.n, self.up, self.ante, self.rand = n, up, ante, rand
         self.hand_no, self.button, self.sb, self.bb, self.total = 0, -1, -1, -1, n * stack
+        self.base = 0  # 이 대회를 시작하기 전의 판 번호 (방에서 새로 시작해도 판 번호가 겹치지 않게)
         self.ps = [P(i, stack) for i in range(n)]
         self.phase, self.log, self.board, self.result = "", [], [], None
         self.dead, self.to_act, self.street, self.open = 0, -1, 0, False
 
     # ---- 도우미
     def level_no(self):
-        return min(len(LEVELS) - 1, (max(1, self.hand_no) - 1) // self.up if self.up else 0)
+        return min(len(LEVELS) - 1, (max(1, self.hand_no - self.base) - 1) // self.up if self.up else 0)
 
     def _after(self, i, ok):
         for k in range(1, self.n + 1):
@@ -166,7 +167,7 @@ class Game:
         alive = [p for p in ps if not p.out]
         if len(alive) < 2:
             raise Rule("두 명이 있어야 해요")
-        first = self.hand_no == 0
+        first = self.hand_no == self.base
         self.hand_no += 1
         inn = lambda p: not p.out  # noqa: E731
         if len(alive) == 2:  # 둘이면 딜러가 스몰 블라인드
@@ -381,7 +382,7 @@ class Game:
         return {
             "seat": seat, "n": self.n, "handNo": self.hand_no, "lv": self.lv + 1, "sb": self.sb_amt, "bb": self.bb_amt,
             "ante": self.bb_amt if self.ante else 0,
-            "next": {"sb": nx[0], "bb": nx[1], "left": (self.lv + 1) * self.up - self.hand_no + 1} if nx else None,
+            "next": {"sb": nx[0], "bb": nx[1], "left": (self.lv + 1) * self.up - (self.hand_no - self.base) + 1} if nx else None,
             "button": self.button, "board": list(self.board), "street": self.street, "pot": self.pot(), "phase": self.phase,
             "toAct": self.to_act, "cur": self.cur, "open": self.open, "result": self.result,
             "legal": L if L and L["seat"] == seat else None, "log": self.log[log_from:],
