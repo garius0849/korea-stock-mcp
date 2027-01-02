@@ -1105,7 +1105,7 @@ const NET = {
     set(el, !d ? `<main class="home"><h1>방에 들어가는 중</h1><p class="fine">${this.bad ? '서버에 닿지 못했어요. 다시 잇는 중이에요.' : '잠깐만 기다려 주세요.'}</p><button class="big sub" data-a="leave">그만두기</button></main>` : `<main class="home room">
       <div class="ticket"><p class="fine">방 코드</p><p class="code n">${esc(d.code)}</p><button class="big" data-a="invite">초대 링크 보내기</button><p class="fine" id="inv">링크를 받은 친구는 별명만 적으면 들어와요.</p></div>
       <div class="opts"><span>들어온 사람 ${d.people.length}명, 자리 ${s.n}개</span><ul class="ppl">${d.people.map(p => `<li class="${p.on ? '' : 'off'}">${avatar(p.nick, Array.from(p.nick)[0])}<b>${esc(p.nick)}</b><span>${[p.me && '나', p.host && '방장', !p.on && '자리 비움'].filter(Boolean).join(', ')}</span></li>`).join('')}${Array.from({ length: Math.max(0, s.n - d.people.length) }, () => '<li class="off"><span class="av" style="--a:#5d3a4b">🤖</span><b>컴퓨터</b><span>빈자리</span></li>').join('')}</ul></div>
-      <p class="fine">시작 칩 ${num(s.stack)}, 블라인드 ${s.up}판마다 오름, 컴퓨터 실력 ${['쉬움', '보통', '어려움'][s.skill]}. 한 번 고를 시간은 30초예요.</p>
+      <p class="fine">시작 칩 ${num(s.stack)}, 블라인드 ${s.up}판마다 오름, 컴퓨터 실력 ${['쉬움', '보통', '어려움'][s.skill]}${s.pace == null ? '' : ', 빠르기 ' + ['느리게', '보통', '빠르게'][s.pace]}. 한 번 고를 시간은 30초예요.</p>
       ${this.msg || d.note ? `<p class="err">${esc(this.msg || d.note)}</p>` : ''}${this.bad ? '<p class="err">연결이 끊겼어요. 다시 잇는 중이에요.</p>' : ''}
       ${me ? '<button class="big" data-a="nstart">시작하기</button>' : '<p class="wait">방장이 시작하면 바로 시작해요.</p>'}
       <button class="big sub" data-a="leave">방에서 나가기</button></main>`);
@@ -1147,7 +1147,7 @@ async function enterRoom(b, path, body) {
 }
 const NACT = {
   friends: () => friends(),
-  nnew(b) { const s = S.set; enterRoom(b, 'create', { n: s.n, stack: s.stack, up: s.up, skill: s.lv }); },
+  nnew(b) { const s = S.set; enterRoom(b, 'create', { n: s.n, stack: s.stack, up: s.up, skill: s.lv, pace: s.spd }); },
   njoin(b) { const c = $('#fc').value.trim().toUpperCase(); if (c.length !== 6) { $('#fe').textContent = '방 코드 6글자를 적어 주세요.'; return; } enterRoom(b, 'join', { code: c }); },
   async invite() {
     const t = { title: '홀덤 연습', text: '홀덤 같이 치자! 방 코드 ' + NET.code, url: NET.link() }, say = x => { const e = $('#inv'); if (e) e.textContent = x; };
@@ -1179,7 +1179,7 @@ const BOTS = [['여우', '🦊', 1.05, 1.25], ['곰', '🐻', 0.8, 0.8], ['부�
 // ---- 저장 (이 기기에만) ----
 const KEY = 'holdem.v1';
 const S = (() => {
-  const d = { set: { n: 6, stack: 30000, up: 10, lv: 1, fast: false, hint: false, sound: true }, stat: { games: 0, wins: 0, top3: 0 }, game: null };
+  const d = { set: { n: 6, stack: 30000, up: 10, lv: 1, spd: 1, hint: false, sound: true }, stat: { games: 0, wins: 0, top3: 0 }, game: null };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(d.set, o.set); Object.assign(d.stat, o.stat); d.game = o.game || null; } catch (e) { /* 저장이 막힌 곳에서는 그냥 진행 */ }
   if (![2, 4, 6].includes(d.set.n)) d.set.n = 6; // 예전에 8명, 9명을 골라 둔 기기
   return d;
@@ -1224,11 +1224,11 @@ function botStep() {
   else if (h.phase === 'act' && h.toAct !== 0) { const v = HE.viewFor(g); HE.act(g, AI.decide(v, G.lv, G.style[v.seat])); }
 }
 function delay(T) {
-  const f = S.set.fast ? 0.4 : 1;
-  if (T.phase === 'deal') return (T.open ? 1100 : 650) * f;
-  if (T.phase === 'show') return 900 * f;
-  const last = T.log[T.log.length - 1];
-  return (last && last.type === 'fold' ? 330 : 620) * f;
+  const f = [1.6, 1, 0.5][S.set.spd] || 1, last = T.log[T.log.length - 1]; // 누가 무엇을 했는지 읽을 수 있게 느긋한 쪽이 보통
+  if (T.phase === 'deal') return (T.open ? 1900 : 1300) * f;
+  if (T.phase === 'show') return 1500 * f;
+  if (last && last.type === 'street') return 1300 * f;
+  return (!last || last.type === 'ante' || last.type === 'bb' ? 1600 : last.type === 'fold' ? 850 : 1400) * f;
 }
 function loop() {
   clearTimeout(timer);
@@ -1266,7 +1266,7 @@ function home() {
     ${g ? `<button class="big" data-a="resume">이어서 하기</button><p class="fine">${g.g.handNo}번째 판, ${g.g.players.filter(p => p.stack > 0 || p.total).length}명 남음. 새로 시작하면 이 대회는 지워져요.</p>` : ''}
     <button class="big ${g ? 'sub' : ''}" data-a="new">${g ? '새 대회 시작' : '대회 시작'}</button>
     ${NET.ok() ? `<button class="big sub" data-a="friends">친구와 같이 하기</button>${NET.saved() ? '<button class="big sub" data-a="reroom">하던 방으로 돌아가기</button>' : ''}` : ''}
-    <div class="opts">${row('인원', 'n', [[2, '2명'], [4, '4명'], [6, '6명']])}${row('시작 칩', 'stack', [[10000, '1만'], [20000, '2만'], [30000, '3만'], [50000, '5만']])}${row('블라인드', 'up', [[15, '15판마다'], [10, '10판마다'], [6, '6판마다']])}${row('컴퓨터', 'lv', [[0, '쉬움'], [1, '보통'], [2, '어려움']])}</div>
+    <div class="opts">${row('인원', 'n', [[2, '2명'], [4, '4명'], [6, '6명']])}${row('시작 칩', 'stack', [[10000, '1만'], [20000, '2만'], [30000, '3만'], [50000, '5만']])}${row('블라인드', 'up', [[15, '15판마다'], [10, '10판마다'], [6, '6판마다']])}${row('컴퓨터', 'lv', [[0, '쉬움'], [1, '보통'], [2, '어려움']])}${row('빠르기', 'spd', [[0, '느리게'], [1, '보통'], [2, '빠르게']])}</div>
     <div class="row2"><button class="big sub" data-a="help">홀덤 배우기</button><button class="big sub" data-a="chart">올인 표</button></div>
     <p class="fine">${S.stat.games ? `지금까지 대회 ${S.stat.games}번, 우승 ${S.stat.wins}번, 3등 안 ${S.stat.top3}번. ` : '칩과 블라인드는 보통 대회에 맞췄어요. '}진짜 돈은 쓰지 않아요.</p>
   </main>`;
@@ -1491,7 +1491,7 @@ function menu() {
   const T = curT(), N = NET.on ? NET : S.game, s = S.set;
   const seg = (k, l) => `<div class="seg">${l.map(([v, t]) => `<button data-a="set" data-k="${k}" data-v="${v}" aria-pressed="${s[k] === v}">${t}</button>`).join('')}</div>`;
   quitArm = 0;
-  sheet('메뉴', `${NET.on ? NET.menu() : `<h3>상대가 치는 빠르기</h3>${seg('fast', [[false, '보통'], [true, '빠르게']])}
+  sheet('메뉴', `${NET.on ? NET.menu() : `<h3>상대가 치는 빠르기</h3>${seg('spd', [[0, '느리게'], [1, '보통'], [2, '빠르게']])}
     <h3>내 차례에 확률 보기</h3>${seg('hint', [[false, '끄기'], [true, '켜기']])}<p class="soft" style="margin-top:6px">실제 시합에는 없으니, 익숙해지면 꺼 두세요.</p>`}
     <h3>소리</h3>${seg('sound', [[false, '끄기'], [true, '켜기']])}<p class="soft" style="margin-top:6px">카드와 칩 소리가 나고, 올인하거나 큰 판을 이기면 응원 소리도 나요. 아이폰이 무음이면 안 들려요.</p>
     <h3>이번 판 기록</h3><div class="log">${logHtml(T, N)}</div>
