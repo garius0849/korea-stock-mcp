@@ -351,7 +351,7 @@ const hit=(a,b,m=1)=>a.x<b.X-m&&b.x<a.X-m&&a.y<b.Y-m&&b.y<a.Y-m;const S='.seat:n
 const st=A(S+'.st',1),ps=A(S+'.ps'),pl=A(S+'.pl'),tag=A(S+'.do'),mini=A(S+'.mini'),face=A(S+'.face'),bet=A('.bet>*'),board=A('#board>*'),pot=A('#pot>*'),say=A('#say',1).filter(r=>r.n!=='#say:'),say2=A('.say2.on'),hole=A('#me .hole'),l=A('#me .l1>*',1).concat(A('#me .l2',1),A('#me .l3',1)),db=A(S+'.dbtn'),btn=A('#bar button'),tk=A('#talk').filter(r=>!g.classList.contains('typing')),ck=A('#clock');
 const T=(a,b,same)=>{for(const x of a)for(const y of b)if((same||x!==y)&&!(x.p&&x.p===y.p&&same==='o')&&!(x.b&&x.b===y.b)&&hit(x,y))o.push(x.n+' x '+y.n)};
 T(db,[].concat(st,ps,bet,board,pot));T(tag,[].concat(st,ps,bet,board,pot,say));T(bet,[].concat(pl,board,pot,say,mini,face,bet,db));T(pl,[].concat(board,pot));T(face,[].concat(board,pot));T(say,pl);
-T(say2,[].concat(pl,tag,mini,face,bet,board,pot,say,hole,l,db,btn,tk,ck));for(let i=0;i<say2.length;i++)for(let j=i+1;j<say2.length;j++)if(hit(say2[i],say2[j]))o.push('say2 x say2');
+T(A(S+'.av'),[].concat(board,pot));T(say2,[].concat(pl,tag,mini,face,bet,board,pot,say,hole,l,db,btn,tk,ck));for(let i=0;i<say2.length;i++)for(let j=i+1;j<say2.length;j++)if(hit(say2[i],say2[j]))o.push('say2 x say2');
 const gr=g.getBoundingClientRect();for(const x of [].concat(pl,say2,tag))if(x.x<gr.left-1||x.X>gr.right+1||x.y<gr.top)o.push('out '+x.n);
 return [...new Set(o)]};
 window.__stress=function(n,all){const C=__CHAT,T=__NET.T,L=['ㅋㅋㅋ','나이스!','👍','😂','잘 쳤어','이번 판은 진짜 아까웠다 ㅋㅋ','잠깐만 전화 좀 받고 올게','야 너 블러프지? 내가 다 안다 진짜 콜 하면 후회할 걸 ㅋㅋㅋ 잘 생각해 봐라 친구야','한 판 더?','올인 가자 무서워?'];let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;const r={n:0,wait:0,cut:0,sm:0,far:0,bad:{},ms:0};
