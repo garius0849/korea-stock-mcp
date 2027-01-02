@@ -180,10 +180,10 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .duel .say2.down span{-webkit-line-clamp:3}
 @media(max-height:520px){.say2{font-size:13px;padding:5px 10px 6px}.duel .say2.down span{-webkit-line-clamp:2}}
 @keyframes bub{from{opacity:0;scale:.7}to{opacity:1;scale:1}}
-.say2.bl{left:4px}.say2.br{right:4px}.say2{width:max-content}.say2.bc{transform:translateX(-50%)}
-.say2.down{margin-top:calc(var(--av)*.5 + 18px)}.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 + 2px);max-width:38vw}.duel .say2.down{left:calc(50% + var(--av)*.5 + 4px)!important;margin-top:0;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 8px)}
-.say2.bc.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
-.say2.me2{max-width:min(196px,52vw);left:50%;bottom:4px;background:var(--gold)}
+.say2{width:max-content}.say2.bl{left:4px}.say2.br{right:4px}
+.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 - 28px);max-width:38vw}.say2.up.lo{margin-top:calc(var(--av)*-.5 + 4px)}.say2.up.lo span{-webkit-line-clamp:1}
+.say2.down{left:calc(50% + var(--av)*.5 + 13px);margin-top:-14px;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 17px)}.duel .say2.down{margin-top:0}
+.say2.side{right:4px;transform:translateY(-50%);max-width:34vw}
 #chat{display:none}
 .game.chat,.game.typing{position:fixed;left:0;right:0;top:0}
 .game.chat .clock,.game.chat .table,.game.chat .me{display:none}
@@ -211,13 +211,14 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #talk{display:none}
 .talks #talk{flex:none;display:grid;gap:3px;padding:1px 12px 3px}
 .talks.rzon:not(.chat) #talk{display:none}
+.talks .table{margin-top:8px}.talks .bet.lo,.rzon .bet.lo{margin-top:15px}
 #feed{min-width:0;height:35px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;background:none;padding:0 4px;text-align:left}
 #feed>span{flex:none;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px;line-height:17px;font-weight:500;color:#fff3df;text-shadow:0 1px 2px #000}
 #feed b{color:var(--gold);font-weight:700;margin-right:3px}#feed .my b{color:var(--mint)}#feed .no{color:var(--soft)}#feed .er{color:var(--bad)}
 #tk{display:flex;gap:7px;min-width:0}
 .game:not(.chat) #cq{flex:1;min-width:0;padding:0;margin-right:-12px}
 .game:not(.chat) #cq button{min-height:36px;font-size:14.5px;padding:0 13px}
-.game:not(.chat) #cin{padding:0;flex:0 0 96px}
+.game:not(.chat) #cin{order:0;padding:0;flex:0 0 96px}
 .game:not(.chat) #cin input{width:100%;min-height:36px;border-radius:18px;padding:0 13px}
 .game:not(.chat):not(.typing) #cin button{display:none}
 @media(max-height:600px){.talks #feed{height:17px}}

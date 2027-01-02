@@ -195,10 +195,10 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .duel .say2.down span{-webkit-line-clamp:3}
 @media(max-height:520px){.say2{font-size:13px;padding:5px 10px 6px}.duel .say2.down span{-webkit-line-clamp:2}}
 @keyframes bub{from{opacity:0;scale:.7}to{opacity:1;scale:1}}
-.say2.bl{left:4px}.say2.br{right:4px}.say2{width:max-content}.say2.bc{transform:translateX(-50%)}
-.say2.down{margin-top:calc(var(--av)*.5 + 18px)}.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 + 2px);max-width:38vw}.duel .say2.down{left:calc(50% + var(--av)*.5 + 4px)!important;margin-top:0;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 8px)}
-.say2.bc.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
-.say2.me2{max-width:min(196px,52vw);left:50%;bottom:4px;background:var(--gold)}
+.say2{width:max-content}.say2.bl{left:4px}.say2.br{right:4px}
+.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 - 28px);max-width:38vw}.say2.up.lo{margin-top:calc(var(--av)*-.5 + 4px)}.say2.up.lo span{-webkit-line-clamp:1}
+.say2.down{left:calc(50% + var(--av)*.5 + 13px);margin-top:-14px;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 17px)}.duel .say2.down{margin-top:0}
+.say2.side{right:4px;transform:translateY(-50%);max-width:34vw}
 #chat{display:none}
 .game.chat,.game.typing{position:fixed;left:0;right:0;top:0}
 .game.chat .clock,.game.chat .table,.game.chat .me{display:none}
@@ -226,13 +226,14 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #talk{display:none}
 .talks #talk{flex:none;display:grid;gap:3px;padding:1px 12px 3px}
 .talks.rzon:not(.chat) #talk{display:none}
+.talks .table{margin-top:8px}.talks .bet.lo,.rzon .bet.lo{margin-top:15px}
 #feed{min-width:0;height:35px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;background:none;padding:0 4px;text-align:left}
 #feed>span{flex:none;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px;line-height:17px;font-weight:500;color:#fff3df;text-shadow:0 1px 2px #000}
 #feed b{color:var(--gold);font-weight:700;margin-right:3px}#feed .my b{color:var(--mint)}#feed .no{color:var(--soft)}#feed .er{color:var(--bad)}
 #tk{display:flex;gap:7px;min-width:0}
 .game:not(.chat) #cq{flex:1;min-width:0;padding:0;margin-right:-12px}
 .game:not(.chat) #cq button{min-height:36px;font-size:14.5px;padding:0 13px}
-.game:not(.chat) #cin{padding:0;flex:0 0 96px}
+.game:not(.chat) #cin{order:0;padding:0;flex:0 0 96px}
 .game:not(.chat) #cin input{width:100%;min-height:36px;border-radius:18px;padding:0 13px}
 .game:not(.chat):not(.typing) #cin button{display:none}
 @media(max-height:600px){.talks #feed{height:17px}}
@@ -1297,9 +1298,9 @@ const CHAT = {
   icon() { if (this.seen()) this.unread = 0; return `<button class="snd" data-a="chat" aria-label="채팅${this.unread ? ', 안 읽은 글 ' + this.unread + '개' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11h-8.500L7 20v-4H4z"/><path d="M8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01" stroke-linecap="round" stroke-width="2.600"/></svg>${this.unread ? `<i class="un n">${Math.min(99, this.unread)}</i>` : ''}</button>`; },
   bubble(m) { // 말한 사람 자리 옆에 잠깐
     const box = $('#table'); if (!box || this.open || this.typing || !S.set.bub || m.i < 0) return;
-    const T = NET.T, me = T && m.i === T.seat, at = me ? [50, 100] : EL.at && EL.at[m.i]; if (!at || (me && T.players[T.seat].out)) return;
+    const at = !m.me && EL.at && EL.at[m.i]; if (!at) return; // 내 말은 아래 최근 말 줄에서 바로 보이므로 띄우지 않음
     const old = box.querySelector(`.say2[data-i="${m.i}"]`); if (old) old.remove();
-    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'bl' : x > 60 ? 'br' : 'bc'; b.className = `say2 ${side} ${me ? 'me2' : side !== 'bc' ? 'up' : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.append(document.createElement('span')); b.firstChild.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'bc') b.style.left = x + '%'; }
+    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'bl' : x > 60 ? 'br' : 'bc'; b.className = `say2 ${side} ${side !== 'bc' ? (y > 60 ? 'up lo' : 'up') : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.append(document.createElement('span')); b.firstChild.textContent = m.t; b.style.top = y + '%';
     box.append(b); setTimeout(() => b.remove(), 3500 + m.t.length * 45);
   },
   // 화면 셋: 보통(테이블 아래 말하기 줄), typing(자판이 올라온 동안: 상대, 내 카드, 버튼, 남은 시간을 작게 모음), open(지난 말 모두 보기)
@@ -1512,7 +1513,7 @@ function seats(T, N) {
       const [x, y, bx, by] = L[i]; let e = EL[p.seat]; at[p.seat] = [x, y];
       if (!e) { e = EL[p.seat] = { s: document.createElement('div'), b: document.createElement('div') }; e.s.className = 'seat'; e.b.className = 'bet n'; e.s.innerHTML = '<div class="hd"></div><div class="pl"></div><div class="tg"></div>'; box.append(e.s, e.b); }
       e.s.style.cssText = `left:${x}%;top:${y}%;--dx:${(50 - x) * 3}px;--dy:${(50 - y) * 3}px;--dd:${i * 55}ms`;
-      e.b.style.cssText = `left:${bx}%;top:${by}%;--fx:${Math.round((x - bx) * 1.6)}px;--fy:${Math.round((y - by) * 2)}px`;
+      e.b.classList.toggle('lo', by === 68); e.b.style.cssText = `left:${bx}%;top:${by}%;--fx:${Math.round((x - bx) * 1.6)}px;--fy:${Math.round((y - by) * 2)}px`;
     });
     EL.at = at; Object.defineProperty(EL, 'at', { enumerable: false });
   }
