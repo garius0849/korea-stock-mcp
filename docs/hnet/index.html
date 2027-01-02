@@ -1631,7 +1631,7 @@ function seats(T, N) {
   left = live; leftHand = T.handNo;
   tb.classList.toggle('two', live > 2 && rest.length === 2 && T.phase !== 'end'); // 이 판에 둘만 남음
 
-  const bet = p => p.bet > 0 && T.phase !== 'end' ? `${pile(p.bet, innerWidth < 360 ? 1 : innerHeight <= 600 ? 2 : 3, 19)}<span>${short(p.bet)}</span>` : '';
+  const bet = p => p.bet > 0 && T.phase !== 'end' ? `${ring.length > 1 && (T.open || p.bet >= 1e4) ? (innerWidth < 360 || (T.open && ring.length > 2) ? '' : pile(p.bet, 1, 19)) : pile(p.bet, innerWidth < 360 ? 1 : innerHeight <= 600 ? 2 : 3, 19)}<span>${short(p.bet)}</span>` : '';
   const fly = (el, to, what = el.querySelector('.pile') || el) => { // 칩이 팟으로, 이긴 사람에게, 접은 카드가 딜러 쪽으로 밀려감
     const a = el.getBoundingClientRect(), b = to.getBoundingClientRect(), o = tb.getBoundingClientRect(), g = document.createElement('div'); if (!a.width) return;
     g.className = 'slide'; g.innerHTML = what.outerHTML; g.style.cssText = `left:${a.left - o.left}px;top:${a.top - o.top}px;--gx:${b.left + b.width / 2 - a.left - a.width / 2}px;--gy:${b.top + b.height / 2 - a.top - a.height / 2}px`;
@@ -1668,8 +1668,9 @@ function render(T, N = S.game) {
   if (fresh) { dealt = T.handNo; $('#seats').classList.add('deal'); setTimeout(() => { const e = $('#seats'), m = $('#me'); if (e) e.classList.remove('deal'); if (m) m.classList.remove('deal'); }, 800); }
   seats(T, N);
   const won = T.phase === 'end' && !T.result.byFold ? Object.keys(T.result.won)[0] : null, hit = won != null ? T.result.hands[won].best : null;
+  const packed = T.open && T.players.filter(p => !p.out).length > 3; // 여럿이 카드를 펴면 아래쪽 카드와 겹치지 않게 팟을 짧게
   const potv = T.phase === 'end' ? T.result.pots.reduce((s, p) => s + p.amount, 0) : T.pot;
-  set($('#pot'), `${pile(potv, innerWidth < 360 ? 2 : 3, 21)}<span>${T.phase === 'end' ? '' : HE.STREETS[T.street] + ' '}팟</span><b class="n">${short(potv)}</b>`);
+  set($('#pot'), `${pile(potv, packed ? 1 : innerWidth < 360 ? 2 : 3, 21)}<span>${T.phase === 'end' || packed ? '' : HE.STREETS[T.street] + ' '}팟</span><b class="n">${short(potv)}</b>`);
   set($('#board'), [0, 1, 2, 3, 4].map(i => T.board[i] == null ? '<span class="c slot"></span>' : card(T.board[i], (i >= seenBoard ? 'new ' : '') + (hit ? (hit.includes(T.board[i]) ? 'hit' : 'dim') : ''))).join(''));
   set($('#say'), T.phase === 'end' ? resultText(T, N) : T.players.filter(p => p.allin).length > 1 && T.open ? '올인 승부' : '');
   seenBoard = T.board.length;
