@@ -182,16 +182,16 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 @media(max-height:520px){.rzon .table{--av:0px;--bw:26px}.rzon .seat .hd{display:none}.rzon .pl{margin:0}.rzon .pot{height:16px}.rzon .me{--mc:34px}.rzon .me .l1 span{display:none}.rzon .say{display:none}}
 
 /* ---- 채팅 ---- */
-.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center}
+.fld+.fld{margin-top:12px}.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center}
 .faces button{background:none;padding:5px;border-radius:50%;opacity:.72}.faces .av{--av:54px}
 .faces button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px var(--gold),0 0 18px rgba(240,196,101,.5)}
 .clock .snd{position:relative}
 .un{position:absolute;right:-4px;top:-5px;min-width:19px;height:19px;border-radius:10px;background:#d4304c;color:#fff;font:800 12px/19px var(--num);text-align:center;padding:0 5px;box-shadow:0 0 0 2px var(--dark)}
 .say2{position:absolute;z-index:5;max-width:min(168px,46vw);background:#fffaf0;color:var(--dark);border-radius:15px;padding:7px 12px 8px;font-size:14.5px;line-height:1.3;font-weight:600;box-shadow:0 5px 14px rgba(0,0,0,.55);pointer-events:none;overflow-wrap:anywhere;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;animation:bub .2s ease-out both}
 @keyframes bub{from{opacity:0;scale:.7}to{opacity:1;scale:1}}
-.say2.l{left:4px}.say2.r{right:4px}.say2.c{transform:translateX(-50%)}
+.say2.sl{left:4px}.say2.sr{right:4px}.say2.sc{transform:translateX(-50%);width:max-content}
 .say2.down{margin-top:calc(var(--av)*.5 + 18px)}.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 - 14px)}
-.say2.c.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
+.say2.sc.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
 .say2.me2{left:50%;bottom:4px;background:var(--gold)}
 #chat{display:none}
 .game.chat{position:fixed;left:0;right:0;top:0}
@@ -1262,7 +1262,7 @@ const CHAT = {
     const box = $('#table'); if (!box || this.open || !S.set.bub || m.i < 0) return;
     const T = NET.T, me = T && m.i === T.seat, at = me ? [50, 100] : EL.at && EL.at[m.i]; if (!at) return;
     const old = box.querySelector(`.say2[data-i="${m.i}"]`); if (old) old.remove();
-    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'l' : x > 60 ? 'r' : 'c'; b.className = `say2 ${side} ${me ? 'me2' : y > 60 ? (side === 'c' ? 'side' : 'up') : 'down'}`; b.dataset.i = m.i; b.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'c') b.style.left = x + '%'; }
+    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'sl' : x > 60 ? 'sr' : 'sc'; b.className = `say2 ${side} ${me ? 'me2' : y > 60 ? (side === 'sc' ? 'side' : 'up') : 'down'}`; b.dataset.i = m.i; b.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'sc') b.style.left = x + '%'; }
     box.append(b); setTimeout(() => b.remove(), 3500 + m.t.length * 45);
   },
   show(on) {
