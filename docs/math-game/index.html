@@ -110,6 +110,8 @@ main.pad-on{padding-bottom:calc(env(safe-area-inset-bottom) + 300px)}
 .ch .k{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--dark);font-family:"Jua",sans-serif;font-size:16px}
 .ch:active{background:var(--card2)}
 .ch.ok{background:var(--okbg);border-color:var(--ok)}.ch.no{background:var(--nobg);border-color:var(--no)}
+.copyfail{margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--card2);font-size:14px}
+.copybox{display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--dark);color:var(--ink);font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
 .fmt{margin:6px 2px 0;font-size:14px;color:var(--soft)}
 .ansbox .raw{font-family:ui-monospace,Menlo,monospace;letter-spacing:.5px}
 .ansbox{display:flex;align-items:center;gap:10px;min-height:62px;padding:10px 14px;border-radius:16px;background:var(--dark);border:2px solid var(--line);font-size:22px;margin-top:4px}
@@ -174,7 +176,7 @@ main{padding-top:calc(env(safe-area-inset-top) + 12px)}
 <script>
 {
 // ===== 웹 사이트용 =====
-const BUILD = '2027-01-02-1';
+const BUILD = '2027-01-02-2';
 const ONSITE = /github\.io$/.test(location.hostname);
 // 홈 화면 아이콘으로 열었는지 (그때는 사이트로 나가는 버튼을 숨겨요)
 const APP = typeof navigator !== 'undefined' && (navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches));
@@ -1927,6 +1929,96 @@ function texToTyped(t) {
     .replace(/\\sqrt\{(\d+)\}/g, '√$1').replace(/\\sqrt(\d)/g, '√$1').replace(/\s+/g, '');
 }
 
+// ===== 수식을 읽기 쉬운 글로 (문제 복사용): \dfrac{\pi}{2} → π/2, a^{2} → a², \sqrt{3} → √3 =====
+const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '+': '⁺', '-': '⁻', '−': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', x: 'ˣ', k: 'ᵏ', a: 'ᵃ' };
+const SUB = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', '+': '₊', '-': '₋', a: 'ₐ', e: 'ₑ', o: 'ₒ', x: 'ₓ', n: 'ₙ', k: 'ₖ', i: 'ᵢ', r: 'ᵣ' };
+const SYM = { alpha: 'α', beta: 'β', theta: 'θ', pi: 'π', sigma: 'σ', mu: 'μ', infty: '∞', pm: '±', mp: '∓', times: '×', div: '÷', cdot: '·', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', to: '→', rightarrow: '→', Rightarrow: '⇒', cap: '∩', cup: '∪', angle: '∠', triangle: '△', sim: '~', square: '□', circ: '∘', therefore: '∴', cdots: '⋯', ldots: '…', dots: '…', quad: ' ', qquad: ' ', in: '∈', lvert: '|', rvert: '|', vert: '|' };
+const FN = ['sin', 'cos', 'tan', 'log', 'ln', 'exp', 'max', 'min'];
+function supStr(s) { s = s.trim(); if (s === '∘' || s === '°') return '°'; return s && s.length <= 4 && [...s].every(c => SUP[c]) ? [...s].map(c => SUP[c]).join('') : '^(' + s + ')'; }
+function subStr(s) { s = s.trim(); return s && [...s].every(c => SUB[c]) ? [...s].map(c => SUB[c]).join('') : '_(' + s + ')'; }
+const atomic = s => !/[+\-−×÷·/,= ]/.test(s.replace(/^[-−]/, '')) || /^\(.*\)$/.test(s) && !/\)\s*\(/.test(s);
+const par = s => atomic(s) ? s : '(' + s + ')';
+// 분모는 더 엄격하게: 수 하나, 글자 하나, √수, 괄호 하나만 그대로 (4x → (4x))
+const parDen = s => /^-?[0-9.]+$|^[a-zA-Zπθα-ω]$|^√[0-9]+$|^\([^()]*\)[⁰¹²³⁴⁵⁶⁷⁸⁹]*$/.test(s) ? s : '(' + s + ')';
+function texPlain(tex) {
+  let i = 0; const s = String(tex);
+  function skipSp() { while (s[i] === ' ') i++; }
+  function group() { // s[i] === '{'
+    let d = 0, j = i;
+    for (; j < s.length; j++) { if (s[j] === '\\') { j++; continue; } if (s[j] === '{') d++; else if (s[j] === '}' && --d === 0) break; }
+    const inner = s.slice(i + 1, j); i = j + 1; return inner;
+  }
+  function arg() { // 명령 뒤의 인자 하나를 글로
+    skipSp();
+    if (s[i] === '{') return texPlain(group());
+    if (s[i] === '\\') { const m = s.slice(i).match(/^\\([a-zA-Z]+|.)/); i += m[0].length; return cmd(m[1]); }
+    return s[i++] || '';
+  }
+  function scripts() { // 적분·합·극한 뒤의 _ ^ 읽기
+    let lo = null, hi = null;
+    for (let t = 0; t < 2; t++) { skipSp(); if (s[i] === '_') { i++; lo = arg(); } else if (s[i] === '^') { i++; hi = arg(); } }
+    return { lo, hi };
+  }
+  function env(name) {
+    const endTag = '\\end{' + name + '}', e = s.indexOf(endTag, i);
+    let body = s.slice(i, e < 0 ? s.length : e); i = e < 0 ? s.length : e + endTag.length;
+    if (name === 'array') body = body.replace(/^\{[^}]*\}/, '');
+    const rows = body.split(/\\\\/).map(r => r.replace(/\\hline/g, '').trim()).filter(Boolean).map(r => r.split('&').map(c => texPlain(c).trim()));
+    if (name === 'cases') return '{ ' + rows.map(r => r.filter(Boolean).join('  ')).join(' ; ') + ' }';
+    return '\n' + rows.map(r => r.join(' | ')).join('\n') + '\n';
+  }
+  function cmd(name) {
+    if (SYM[name] !== undefined) return SYM[name];
+    if (name === ' ' || name === ',' || name === ';' || name === ':' || name === '!') return ' ';
+    if (name === '{' || name === '}' || name === '|' || name === '%' || name === '$') return name;
+    if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
+      const a = arg(), b = arg(), f = par(a) + '/' + parDen(b);
+      // 바로 뒤에 글자·괄호·√ 가 붙으면 분수 전체를 괄호로: \frac{3}{2}x^2 → (3/2)x²
+      return /^([a-zA-Z(]|\\(sqrt|pi|theta|alpha|beta|sin|cos|tan|log|ln|left[(\[]))/.test(s.slice(i)) ? '(' + f + ')' : f;
+    }
+    if (name === 'sqrt') {
+      skipSp(); let n = null; if (s[i] === '[') { const j = s.indexOf(']', i); n = s.slice(i + 1, j); i = j + 1; }
+      const a = arg(), r = /^[0-9.]+$|^[a-zA-Zπθ]$/.test(a) ? a : '(' + a + ')';
+      return n ? (n === '3' ? '∛' : n + '제곱근') + r : '√' + r;
+    }
+    if (name === 'text' || name === 'mathrm' || name === 'mathbf' || name === 'operatorname' || name === 'textrm') { skipSp(); return s[i] === '{' ? group() : arg(); }
+    if (name === 'overline' || name === 'bar') { const a = arg(); return a.length === 1 ? a + '\u0304' : '선분 ' + a; }
+    if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' || name === 'bigg' || name === 'Bigg' || name === 'bigl' || name === 'bigr' || name === 'Bigl' || name === 'Bigr') {
+      skipSp(); if (s[i] === '\\') { const m = s.slice(i).match(/^\\([a-zA-Z]+|.)/); i += m[0].length; return cmd(m[1]); }
+      const c = s[i++]; return c === '.' ? '' : c;
+    }
+    if (name === 'displaystyle' || name === 'textstyle' || name === 'hline' || name === 'limits') return '';
+    if (name === 'begin') { skipSp(); const n = group(); return env(n); }
+    if (name === 'lim') { const { lo } = scripts(); return 'lim' + (lo ? '(' + lo + ')' : '') + ' '; }
+    if (name === 'int') { const { lo, hi } = scripts(); return '∫' + (lo !== null || hi !== null ? '[' + (lo || '') + '→' + (hi || '') + ']' : '') + ' '; }
+    if (name === 'sum') { const { lo, hi } = scripts(); return 'Σ' + (lo !== null || hi !== null ? '(' + (lo || '') + '→' + (hi || '') + ')' : '') + ' '; }
+    if (FN.includes(name)) { skipSp(); if (s[i] === '_') { i++; return ' ' + name + subStr(arg()) + ' '; } return ' ' + name + ' '; }
+    if (name === '\\') return ' ; ';
+    return name; // 모르는 명령은 이름 그대로
+  }
+  let out = '';
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '\\') { const m = s.slice(i).match(/^\\([a-zA-Z]+|.)/); i += m[0].length; out += cmd(m[1]); }
+    else if (c === '{') out += texPlain(group());
+    else if (c === '}') i++;
+    else if (c === '^') { i++; out += supStr(arg()); }
+    else if (c === '_') { i++; out += subStr(arg()); }
+    else if (c === '&') { i++; out += ' '; }
+    else if (c === '~') { i++; out += ' '; }
+    else { out += c; i++; }
+  }
+  return out;
+}
+// $…$ 가 섞인 글 전체를 읽기 쉬운 글로
+function plainText(str) {
+  const parts = String(str).split(/(\$\$[^$]*\$\$|\$[^$]*\$)/);
+  return parts.map(p => {
+    if (/^\$\$?[\s\S]*\$\$?$/.test(p) && p.length > 1) return texPlain(p.replace(/^\$\$?|\$\$?$/g, ''));
+    return p;
+  }).join('').replace(/[ \t]*([≤≥≠∩∪→±×÷∘~])[ \t]*/g, '$1').replace(/[ \t]+/g, ' ').replace(/ ([,.)\]?!])/g, '$1').replace(/([(\[]) /g, '$1').replace(/ *\n */g, '\n').trim();
+}
+
 // ===== 좌표·근·√ 답을 직접 적는 문제로 바꿔 내기 (같은 씨앗이면 늘 같은 모양) =====
 function typedQ(q, x, qtext, extraSt) {
   const o = Object.assign({}, q, { t: 'num', x, q: qtext || q.q });
@@ -2118,6 +2210,39 @@ function parseIn(s) {
   const a = toF(m[1]); if (!m[2]) return a;
   const b = toF(m[2]); if (!b || b.n === 0) return null;
   return Fdiv(a, b);
+}
+// ===== 문제 복사 (정답은 빼고, 수식은 읽기 쉬운 글로: π/2, a², √3) =====
+let COPY = null; // { id, ok }
+function copyMsg(q) {
+  let t = '[고등수학 퀘스트 문제] ' + ((SBY[q.s] || {}).n || '') + '\n' + plainText(q.q);
+  if (q.t === 'mc') t += '\n\n보기\n' + q.ch.map((c, i) => '①②③④⑤'[i] + ' ' + plainText(c)).join('\n');
+  else t += '\n\n(답 쓰는 법: ' + ansFmt(q) + ')';
+  return t;
+}
+function copyBtn(q) { return '<button type="button" class="chipb" data-a="copyq">' + (COPY && COPY.id === q.id && COPY.ok ? '복사했어요 ✓' : '문제 복사') + '</button>'; }
+function copyNote(q) {
+  if (!COPY || COPY.id !== q.id) return '';
+  if (COPY.ok) return '<p class="note" role="status" style="margin-top:6px">문제를 복사했어요. 채팅 입력칸을 길게 눌러 붙여넣기 하세요.</p>';
+  return '<div class="copyfail"><b>복사가 막혀 있어요.</b> 아래 글을 길게 눌러 전체 선택한 뒤 복사하세요.<textarea class="copybox" readonly rows="7">' + esc(copyMsg(q)) + '</textarea></div>';
+}
+function copyQ() {
+  const q = curQ(); if (!q) return;
+  const text = copyMsg(q), id = q.id;
+  const done = ok => {
+    COPY = { id, ok }; const y = window.scrollY || 0; render(); try { window.scrollTo(0, y); } catch (e) {}
+    if (ok) setTimeout(() => { if (COPY && COPY.id === id && COPY.ok) { COPY = null; const y2 = window.scrollY || 0; if (view === 'play') { render(); try { window.scrollTo(0, y2); } catch (e) {} } } }, 4000);
+  };
+  const old = () => {
+    try {
+      const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.top = '0'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy'); document.body.removeChild(t); return !!ok;
+    } catch (e) { return false; }
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(old()));
+    else done(old());
+  } catch (e) { done(old()); }
 }
 function showAns() { // 작은 화면: 답 칸이 아래 자판에 가려지면 보이게 올려요
   try {
@@ -2349,7 +2474,7 @@ function vPlay() {
       + (done ? '' : '<p class="fmt">답 쓰는 법: ' + esc(ansFmt(q)) + '</p>');
   }
   if (!done) {
-    h += '<div class="tools" style="margin-top:12px">' + (R.hint ? '' : '<button type="button" class="chipb" data-a="hint">힌트 보기 (점수 반)</button>') + '<button type="button" class="chipb" data-a="giveup">모르겠어요 · 풀이 보기</button><button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">공식·증명</button>' + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div>';
+    h += '<div class="tools" style="margin-top:12px">' + (R.hint ? '' : '<button type="button" class="chipb" data-a="hint">힌트 보기 (점수 반)</button>') + '<button type="button" class="chipb" data-a="giveup">모르겠어요 · 풀이 보기</button><button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">공식·증명</button>' + copyBtn(q) + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div>' + copyNote(q);
   } else {
     h += '<div class="fb ' + (last.ok ? 'ok' : 'no') + '" style="margin-top:12px"><h3>' + (last.ok ? '정답! +' + last.pts + ' XP' : last.given === null ? '같이 풀어 봐요' : '아쉬워요') + '</h3>'
       + (last.ok ? '' : '<p>정답: ' + (q.t === 'mc' ? md(q.ch[q.k]) : md(ansShow(q))) + '</p>')
@@ -2357,7 +2482,7 @@ function vPlay() {
     const st = q.st, k = R.step;
     h += '<div class="sol"><b class="jua" style="font-size:18px">풀이</b>' + (k ? '<ol>' + st.slice(0, k).map((x, i) => '<li' + (i === k - 1 ? ' class="new"' : '') + '>' + md(x) + '</li>').join('') + '</ol>' : '<p class="note">한 단계씩 넘기며 볼 수 있어요.</p>')
       + '<div class="tools" style="margin:6px 0 0">' + (k < st.length ? '<button type="button" class="chipb" data-a="step">' + (k ? '다음 단계 (' + (k + 1) + '/' + st.length + ')' : '풀이 한 단계씩 보기') + '</button>' + (st.length > 1 ? '<button type="button" class="chipb" data-a="stepall">전체 보기</button>' : '') : '<span class="note">풀이 끝 ✓</span>')
-      + '<button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">공식·증명</button>' + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div></div>';
+      + '<button type="button" class="chipb" data-a="notes" data-v="' + q.s + '">공식·증명</button>' + copyBtn(q) + (SAMPLE ? '<button type="button" class="chipb" data-a="askopen">Claude에게 질문</button>' : '') + '</div>' + copyNote(q) + '</div>';
   }
   if (q.t === 'num' && !done) {
     $app.className = 'pad-on';
@@ -2455,6 +2580,7 @@ function act(a, v) {
       break;
     }
     case 'saveonly': save(); break;
+    case 'copyq': copyQ(); break;
     case 'pick': submit(+v); break;
     case 'key': {
       if (!R || R.ph !== 'q') break;
