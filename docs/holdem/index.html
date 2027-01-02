@@ -1060,14 +1060,27 @@ const CROWD = {
   },
 };
 const SND = {
-  c: null, key: '', crowd: {}, woke: 0, big: 0, now: null,
-  wake() { // 아이폰은 화면을 누른 뒤에만 소리를 낼 수 있음
+  c: null, key: '', crowd: {}, woke: 0, kick: 0, busy: false, seen: null, big: 0, now: null,
+  // 아이폰은 화면을 누른 뒤에만 소리를 낼 수 있음. 처음 켠 때와 다른 앱에 다녀온 뒤에는 켜졌다고 하면서 소리가 안 나는 일이 있어서,
+  // 누를 때 스스로 한 번 껐다 켬(kick: 남은 횟수). 시계가 멈춰 있으면 소리 장치를 새로 만듦
+  wake() {
     if (!S.set.sound) return;
     try {
-      const fresh = !this.c; this.c = this.c || new (window.AudioContext || window.webkitAudioContext)(); if (this.c.state !== 'running') { this.woke = Date.now(); this.c.resume(); }
-      if (fresh) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* 지원하지 않는 기기 */ } ['murmur', 'cheer', 'aww', 'champ'].forEach((k, i) => setTimeout(() => this.get(k), 900 + i * 500)); }
+      const now = Date.now(), old = this.c, stuck = old && old.state === 'running' && !this.busy && this.seen && now - this.seen[0] > 400 && old.currentTime === this.seen[1];
+      if (!old || stuck) {
+        if (stuck) { this.now = null; try { old.close(); } catch (e) { /* 이미 닫힘 */ } }
+        try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* 지원하지 않는 기기 */ } // 소리 장치를 만들기 전에 정해야 함
+        this.c = new (window.AudioContext || window.webkitAudioContext)(); this.kick = 2; this.busy = false;
+        if (!old) ['murmur', 'cheer', 'aww', 'champ'].forEach((k, i) => setTimeout(() => this.get(k), 900 + i * 500));
+      }
+      const c = this.c; this.seen = [now, c.currentTime];
+      if (c.state !== 'running') { this.woke = now; this.up(c); this.blank(c); }
+      else if (this.kick > 0 && !this.busy) { this.kick--; this.busy = true; this.woke = now; const on = () => { this.busy = false; this.seen = null; if (S.set.sound && !document.hidden) this.up(c); }; c.suspend().then(on, on); this.blank(c); }
     } catch (e) { /* 소리 없이 진행 */ }
   },
+  up(c) { const r = c.resume(); if (r && r.catch) r.catch(() => {}); },
+  blank(c) { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(0); }, // 빈 소리를 하나 내야 켜지는 아이폰이 있음
+  away(hidden) { const c = this.c; if (!c || !S.set.sound) return; this.seen = null; if (hidden) { this.hush(); const r = c.suspend(); if (r && r.catch) r.catch(() => {}); } else { this.kick = 2; this.up(c); } }, // 다른 앱에 갈 때 끄고, 돌아오면 켬
   set() { if (S.set.sound) { this.wake(); if (this.c) this.chip(3); } else { this.hush(); if (this.c) this.c.suspend(); } },
   get(k) { if (!this.crowd[k]) { const d = CROWD.make(k), b = this.c.createBuffer(1, d.length, CROWD.RATE); b.getChannelData(0).set(d); this.crowd[k] = b; } return this.crowd[k]; },
   hush() { if (this.now) { try { this.now.stop(); } catch (e) { /* 이미 끝남 */ } this.now = null; } },
@@ -1106,6 +1119,7 @@ const SND = {
   },
 };
 if (typeof addEventListener === 'function') for (const k of ['click', 'touchend']) addEventListener(k, () => SND.wake());
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => SND.away(document.hidden));
 // ===== 친구와 같이 하기 =====
 // 카드를 섞고 판정하는 일은 서버(holdem_rooms.py)가 하고, 여기로는 내 카드와 공개된 카드만 온다
 const NET = {
@@ -1346,7 +1360,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusout', e => { if (e.target.id === 'ct') setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'ct') CHAT.type(false); }, 120); });
 }
 // ===== 화면 =====
-const BUILD = '2027-01-02-6';
+const BUILD = '2027-01-02-7';
 const ONSITE = /github\.io$/.test(location.hostname);
 function checkVersion() { // 사이트에 새 판이 올라왔으면 새 파일로 다시 열기
   if (!ONSITE) return;
