@@ -119,7 +119,7 @@ h1,h2,h3,p{margin:0}
 .ps{font:800 11.5px/17px var(--num);padding:0 5px;border-radius:6px;background:var(--cream);color:var(--dark);letter-spacing:-.01em;flex:none}
 .ps.bt{background:var(--gold)}
 .st{font-size:15.5px;font-weight:800;line-height:1.25}.st.ai{color:var(--gold)}
-.tg{position:absolute;left:0;right:0;top:calc(var(--av) - 25px);height:17px;z-index:2;pointer-events:none}.tg .do{box-shadow:0 1px 4px rgba(0,0,0,.5)}.tg .do:not(.p):not(.a):not(.w){background:rgba(27,12,13,.82)}
+.tg{position:absolute;left:0;right:0;top:calc(var(--av) - 25px);height:17px;z-index:2;pointer-events:none}.seat.open .tg{top:calc(100% + 1px)}.tg .do{box-shadow:0 1px 4px rgba(0,0,0,.5)}.tg .do:not(.p):not(.a):not(.w){background:rgba(27,12,13,.82)}
 .do{display:inline-block;font-size:12px;line-height:17px;border-radius:9px;padding:0 8px;white-space:nowrap;font-weight:700;color:#e2f6e9}
 .do.p{background:var(--teal2);color:#fff}.do.a{background:var(--gold);color:var(--goldink);font-weight:800}.do.w{background:var(--cream);color:var(--dark);font-weight:800}
 .seat.fold{transform:translate(-50%,-50%) scale(.84)}.seat.fold .pl{filter:brightness(.66)}.seat.fold .av{filter:saturate(.35) brightness(.42)}
@@ -1627,20 +1627,20 @@ function seats(T, N) {
   flyHand = T.handNo;
   ring.forEach(p => {
     const el = EL[p.seat].s, [k, t] = doing(T, p), cls = 'seat' + (p.folded ? ' fold' : p.cards ? ' open' : '') + (T.toAct === p.seat ? ' on' : ''), cards = p.folded && same && el.querySelector('.mini');
-    const up = p.cards && !p.folded, tag = t ? `<span class="do ${k} n">${t}</span>` : ''; // 카드를 펴면 얼굴 자리가 차므로 올인은 이름표의 칩 자리에, 딴 금액은 낸 칩이 있던 자리에 적음
+    const up = p.cards && !p.folded, low = EL.at[p.seat][1] > 50, tag = t ? `<span class="do ${k} n">${t}</span>` : ''; // 카드를 펴면 얼굴 자리가 차므로 올인은 이름표의 칩 자리에, 딴 금액은 낸 칩이 있던 자리에 적음 (아래쪽 자리는 결과 글과 겹쳐서 이름표 아래)
     if (cards) fly(cards, $('#board'));
     if (el.className !== cls) el.className = cls;
     set(el.children[0], seatHead(T, p, N));
     set(el.children[1], `<div class="nm">${p.pos ? `<b class="ps ${p.pos === 'BTN' ? 'bt' : ''}">${p.pos}</b>` : ''}<span>${esc(N.names[p.seat])}</span></div>${up && p.allin ? '<div class="st ai">올인</div>' : `<div class="st n">${short(p.stack)}</div>`}`);
-    set(el.children[2], up ? '' : tag);
-    set(EL[p.seat].b, bet(p) || (up && T.phase === 'end' ? tag : ''));
+    set(el.children[2], up && !(low && T.phase === 'end') ? '' : tag);
+    set(EL[p.seat].b, bet(p) || (up && !low && T.phase === 'end' ? tag : ''));
   });
   set(mine, bet(me));
 }
 function myHand(T) { const p = T.players[T.seat]; if (!p.cards || !p.cards.length) return ''; return T.board.length ? HE.handName(HE.score(p.cards.concat(T.board))) : HE.pairName(p.cards); }
 function resultText(T, N) {
-  const r = T.result, parts = [];
-  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + short(r.won[s]) + (r.byFold ? '' : ' (' + r.hands[s].name + ')')); }
+  const r = T.result, parts = [], brief = Object.keys(r.won).length > 1 && T.players.filter(p => !p.out).length > 3; // 여럿이 나눠 가지면 짧게
+  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + short(r.won[s]) + (r.byFold || brief ? '' : ' (' + r.hands[s].name + ')')); }
   return esc(parts.join(', ')) + ' 가져가요';
 }
 function render(T, N = S.game) {
