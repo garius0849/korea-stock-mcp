@@ -186,7 +186,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #stage .ic span{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,10,30,.3);color:rgba(227,238,255,.5);transition:background .25s,color .25s}
 #stage .ic .on{background:var(--gold);color:var(--goldink);box-shadow:0 0 16px rgba(240,196,101,.55)}#stage .ic .was{color:#fff3cf}
 #stage b{font-size:19px;font-weight:800;line-height:1.25;text-shadow:0 1px 2px rgba(0,10,30,.8)}
-.mid{gap:4px}.mid .say{max-width:150px;font-size:14px}.seat.fold .dw{opacity:.5}
+.mid{gap:4px}.duel .mid{top:57%}.duel .print{top:80%}.watch .mid{top:50%}.mid .say{max-width:150px;font-size:14px}.seat.fold .dw{opacity:.5}
 .me{display:grid;gap:5px;padding:3px 12px 2px;justify-items:center}
 .me .inf{width:100%;max-width:420px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px;padding:0 4px}
 .me .l1{grid-column:1;gap:6px;min-height:24px}.me .l1 .hn{color:var(--ink);font-size:17px;font-weight:800;white-space:nowrap}
@@ -214,7 +214,6 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .cut .nm2{font-weight:800;font-size:15.5px}.cut .nm2 small{font-weight:600;color:var(--gold);margin-left:6px;font-size:13px}.cut .c{--w:24px;margin-right:3px}.cut .off{opacity:.3}
 .cut .pc{font:800 19px var(--num)}.cut .t{grid-column:1/-1;height:9px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden}.cut .t i{display:block;height:100%;background:#5aa3ea;border-radius:5px}.cut .top .t i{background:var(--gold)}
 .evs div{grid-template-columns:96px 1fr}.rv .hd4{display:flex;gap:4px;margin:10px 0 6px}.rv .hd4 .c{--w:34px}
-.sum .face .c{--w:40px}
 @media(min-height:640px) and (min-width:360px){.table{--av:54px;--sw:100px}}
 @media(min-height:760px){.bar{height:166px}.table{--av:62px;--sw:110px}#stage .ic span{width:36px;height:36px}#stage b{font-size:22px}}
 @media(max-height:600px){.table{--av:42px;--sw:92px}.bar{height:132px;gap:5px;padding-bottom:7px}.ups button{min-height:42px;font-size:15px}.bar .acts button{min-height:46px;font-size:17px}.ups button small{font-size:12px}#stage .ic span{width:24px;height:24px}#stage b{font-size:16px}.me .hole{padding-top:7px}.me .l2{font-size:19px}.dw{height:15px;margin-top:2px}.dw i{height:15px;line-height:15px;width:17px;font-size:11px}.duel{--av:48px}}
@@ -232,7 +231,6 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .sheet .big{margin-top:14px}
 .sheet .seg{background:var(--panel);border-radius:16px;padding:4px}
 .sum{display:flex;gap:16px;align-items:center;padding:4px 0 14px}
-.sum .face .c{--w:48px}
 .sum .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .v{font-weight:800;font-size:14.5px}
 .v.good{color:var(--good)}.v.ok{color:var(--ok)}.v.bad{color:var(--bad)}
@@ -691,7 +689,7 @@ const RV = (() => {
     if (act) { const k = view.players[act.seat].draws[act.street - 1]; return iga(names[act.seat]) + (k ? ' ' + k + '장을 바꾼 뒤에 걸었으니, 그때 메이드가 됐을 수 있어요.' : ' 안 바꾸고 걸었으니 메이드일 때가 많아요.'); }
     const o = AI.oppsOf(view).filter(p => p.draws.length); if (!o.length) return '';
     const z = o.filter(p => p.draws[p.draws.length - 1] === 0), one = o.filter(p => p.draws[p.draws.length - 1] === 1), nm = a => a.map(p => names[p.seat]).join(', ');
-    if (z.length) return iga(nm(z)) + ' 마지막에 안 바꿨으니 이미 메이드일 때가 많아요.';
+    if (z.length) return iga(nm(z)) + ' ' + WHEN[z[0].draws.length] + '에 안 바꿨으니 이미 메이드일 때가 많아요.';
     return one.length === o.length ? (o.length === 1 ? eun(nm(o)) + ' 한 장씩 바꾸는 중이라' : '모두 한 장씩 바꾸는 중이라') + ' 아직 메이드가 아닐 때가 많아요.' : '두 장 넘게 바꾼 상대는 아직 메이드까지 멀어요.';
   }
   function betOne(d, names) {
@@ -703,7 +701,7 @@ const RV = (() => {
     const last = view.log.filter(e => e.type === 'raise' && e.street === view.street).pop();
     const situ = '내 패는 ' + hn + ', 판돈 ' + num(view.pot) + ', 상대 ' + n + '명. ' + (last ? iga(names[last.seat]) + ' ' + KN[last.k] + ' ' + num(last.by) + (last.isBet ? '을 걸었어요.' : '을 더 올렸어요.') : '아직 아무도 걸지 않았어요.');
     const rd = read(view, names); if (rd) why.push(rd);
-    if (need != null && !up(B)) why.push(r.eq < need - .015 ? '이길 확률이 콜에 필요한 확률보다 낮아서 ' + (B.type === 'fold' ? '접는 게 좋아요.' : '빠듯하지만, 카드를 더 바꿔서 좋아지면 더 딸 수 있어요.') : B.type === 'call' ? '이길 확률이 콜에 필요한 확률보다 높으니 콜이 남아요.' : '확률만 보면 콜할 만해도, 앞으로 더 내야 할 칩까지 치면 접는 게 나아요.');
+    if (need != null && !up(B)) why.push(r.eq < need - .015 ? '이길 확률이 콜에 필요한 확률보다 낮아서 ' + (B.type === 'fold' ? '접는 게 좋아요.' : '빠듯하지만, 카드를 더 바꿔서 좋아지면 더 딸 수 있어요.') : B.type === 'call' ? '이길 확률이 콜에 필요한 확률보다 높으니 콜하는 게 이득이에요.' : '확률만 보면 콜할 만해도, 앞으로 더 내야 할 칩까지 치면 접는 게 나아요.');
     if (up(B)) why.push(r.eq >= fair * 1.12 ? '상대보다 앞서 있어요. ' + (view.street < 3 ? '지금 걸어야 약한 패가 값싸게 카드를 바꾸지 못해요.' : '약한 패가 콜할 때 칩을 더 받아요.') : '이길 확률은 높지 않지만, 상대가 접어 줄 때가 많아서 걸어 볼 만해요.');
     if (B.type === 'check') why.push(r.eq < fair ? '뒤지고 있으니 돈을 안 내고 ' + (view.street < 3 ? '다음 카드를 바꾸는 게 좋아요.' : '카드를 펴 보는 게 좋아요.') : '어중간한 패예요. 걸면 약한 패는 접고 센 패만 남기 쉬워요.');
     if (g === 'bad' && up(M) && !up(B)) why.push('걸면 이길 수 있는 패는 접고, 지는 패만 따라오기 쉬워요.');
@@ -901,7 +899,6 @@ function card(c, cls = '') {
   const s = c & 3;
   return `<span class="c ${s === 1 || s === 2 ? 'r' : ''} ${cls}" role="img" aria-label="${['스페이드', '하트', '다이아', '클로버'][s]} ${BE.RN[c >> 2]}"><b data-s="${BE.SU[s]}&#xFE0E;">${BE.RN[c >> 2]}</b><i>${BE.SU[s]}&#xFE0E;</i></span>`;
 }
-const face = (cs, cls) => `<span class="face">${cs.map(c => card(c, cls)).join('')}</span>`;
 
 // 칩 더미: 액수를 색이 다른 칩으로 바꿔 쌓음
 const CHIPS = [[25000, '#2b2b33', '#121217'], [5000, '#c4243a', '#841224'], [1000, '#e2a91c', '#9a6c08'], [500, '#7d49ad', '#4d2774'], [100, '#1f8a5c', '#0e5537'], [10, '#d9d3c6', '#8f887a']];
@@ -1166,7 +1163,7 @@ function review(G, T) {
     if (i === sl) x += `<div class="play"><p>필요한 확률 = 콜 ÷ (판돈 + 콜). 콜 금액을 움직여 보세요.</p><p class="f" id="pf${i}"></p><input type="range" data-play="${i}" min="0" max="100" value="${Math.round(Math.sqrt(Math.min(1, r.call / (2 * r.pot))) * 100)}" aria-label="콜 금액"><p id="pv${i}"></p></div>`;
     return x + '</section>';
   }).join('');
-  sheet('복기', `<div class="sum">${face(rv[0].cards)}<div><p>${rv.length}번 골랐어요.</p><div class="pills"><span class="v good">좋은 선택 ${c.good}</span>${c.ok ? `<span class="v ok">비슷 ${c.ok}</span>` : ''}${c.bad ? `<span class="v bad">아쉬움 ${c.bad}</span>` : ''}</div></div></div>${body}
+  sheet('복기', `<div class="sum"><div><p>${rv.length}번 골랐어요.</p><div class="pills"><span class="v good">좋은 선택 ${c.good}</span>${c.ok ? `<span class="v ok">비슷 ${c.ok}</span>` : ''}${c.bad ? `<span class="v bad">아쉬움 ${c.bad}</span>` : ''}</div></div></div>${body}
     <p class="soft">내가 그때 볼 수 있던 것만으로 따졌어요. 이겼는지 졌는지, 상대가 실제로 무엇을 들었는지는 보지 않았어요. 상대가 바꾼 장수와 건 금액으로 가질 만한 패를 짐작해 수백 번 쳐 본 어림값이라, 상대가 달리 치면 달라져요.</p>
     ${NET.on || G.done ? '' : '<button class="big" data-a="next">다음 판</button>'}`);
   if (sl >= 0) play(rv[sl], sl, null);
