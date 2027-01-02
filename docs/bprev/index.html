@@ -186,7 +186,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #stage .ic span{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,10,30,.3);color:rgba(227,238,255,.5);transition:background .25s,color .25s}
 #stage .ic .on{background:var(--gold);color:var(--goldink);box-shadow:0 0 16px rgba(240,196,101,.55)}#stage .ic .was{color:#fff3cf}
 #stage b{font-size:19px;font-weight:800;line-height:1.25;text-shadow:0 1px 2px rgba(0,10,30,.8)}
-.mid{gap:4px}.duel .mid{top:57%}.duel .print{top:80%}.watch .mid{top:50%}.mid .say{max-width:150px;font-size:14px}.seat.fold .dw{opacity:.5}
+.mid{gap:4px}.topc .mid{top:57%}.duel .print{top:80%}.watch .mid{top:50%}.mid .say{max-width:150px;font-size:14px}.seat.fold .dw{opacity:.5}
 .me{display:grid;gap:5px;padding:3px 12px 2px;justify-items:center}
 .me .inf{width:100%;max-width:420px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px;padding:0 4px}
 .me .l1{grid-column:1;gap:6px;min-height:24px}.me .l1 .hn{color:var(--ink);font-size:17px;font-weight:800;white-space:nowrap}
@@ -216,7 +216,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .evs div{grid-template-columns:96px 1fr}.rv .hd4{display:flex;gap:4px;margin:10px 0 6px}.rv .hd4 .c{--w:34px}
 @media(min-height:640px) and (min-width:360px){.table{--av:54px;--sw:100px}}
 @media(min-height:760px){.bar{height:166px}.table{--av:62px;--sw:110px}#stage .ic span{width:36px;height:36px}#stage b{font-size:22px}}
-@media(max-height:600px){.table{--av:42px;--sw:92px}.bar{height:132px;gap:5px;padding-bottom:7px}.ups button{min-height:42px;font-size:15px}.bar .acts button{min-height:46px;font-size:17px}.ups button small{font-size:12px}#stage .ic span{width:24px;height:24px}#stage b{font-size:16px}.me .hole{padding-top:7px}.me .l2{font-size:19px}.dw{height:15px;margin-top:2px}.dw i{height:15px;line-height:15px;width:17px;font-size:11px}.duel{--av:48px}}
+@media(max-height:600px){.table{--av:42px;--sw:92px}.bar{height:132px;gap:5px;padding-bottom:7px}.ups button{min-height:42px;font-size:15px}.bar .acts button{min-height:46px;font-size:17px}.ups button small{font-size:12px}#stage .ic span{width:24px;height:24px}.duel .print{display:none}#stage b{font-size:16px}.me .hole{padding-top:7px}.me .l2{font-size:19px}.dw{height:15px;margin-top:2px}.dw i{height:15px;line-height:15px;width:17px;font-size:11px}.duel{--av:48px}}
 @media(max-height:520px){:root{--mc:46px}.table{--av:32px;--sw:80px}.bar{height:112px;gap:4px;padding-bottom:5px}.ups button{min-height:36px;font-size:14px}.ups button small{display:none}.bar .acts button{min-height:38px;font-size:15.5px}.tip{font-size:12.5px;min-height:16px}#stage .ic{display:none}.me{gap:2px}.me .l1 .hn{font-size:15px}.seat .tg{top:calc(var(--av) - 17px)}}
 
 /* ---- 읽는 화면(복기·도움말) ---- */
@@ -1010,7 +1010,7 @@ function seatHead(T, p, N) {
   return `${T.button === p.seat ? '<span class="dbtn" aria-label="딜러">D</span>' : ''}${p.cards && !p.folded ? `<span class="face">${p.cards.map(c => card(c, hit && hit.includes(c) ? 'hit' : '')).join('')}</span>` : `${avatar(N.names[p.seat], N.av[p.seat])}${p.has ? `<span class="mini">${card()}${card()}${card()}${card()}</span>` : ''}`}`;
 }
 // 상대 자리(%)와 그 앞에 칩을 놓는 곳. 내 왼쪽부터 시계 방향
-const SEATS = { 1: [[50, 17, 50, 39]], 2: [[21, 24, 37, 40], [79, 24, 63, 40]], 3: [[15, 46, 31, 64], [50, 15, 50, 35], [85, 46, 69, 64]], 4: [[14, 70, 34, 78], [22, 20, 37, 38], [78, 20, 63, 38], [86, 70, 66, 78]] };
+const SEATS = { 1: [[50, 17, 72, 33]], 2: [[21, 24, 22, 51], [79, 24, 78, 51]], 3: [[15, 50, 25, 79], [50, 15, 72, 31], [85, 50, 75, 79]], 4: [[14, 70, 34, 80], [22, 20, 22, 44.5], [78, 20, 78, 44.5], [86, 70, 66, 80]] };
 const DUO = [[50, 15, 50, 36], [50, 82, 50, 65]]; // 내가 떨어진 뒤 마지막 둘을 구경할 때: 위아래로 마주 봄
 let seatKey = '', dealt = 0, flyHand = 0, paid = 0, EL = {}, left = 0, leftHand = 0;
 const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1025,7 +1025,7 @@ function seats(T, N) {
   const L = live === 2 && me.out ? DUO : SEATS[ring.length], key = T.n + ':' + T.seat + ':' + ring.map(p => p.seat).join() + (me.out ? 'x' : ''), rest = T.players.filter(p => !p.out && !p.folded);
   if (!box.firstChild || seatKey.split(':', 2).join(':') !== T.n + ':' + T.seat) { box.innerHTML = '<div class="bet n" id="mybet" style="left:50%;top:91%;--fx:0px;--fy:26px"></div>'; EL = {}; seatKey = ''; }
   if (key !== seatKey) {
-    seatKey = key; tb.classList.toggle('duel', live === 2); tb.classList.toggle('watch', live === 2 && me.out);
+    seatKey = key; tb.classList.toggle('duel', live === 2); tb.classList.toggle('watch', live === 2 && me.out); tb.classList.toggle('topc', ring.length % 2 === 1);
     for (const k of Object.keys(EL)) if (!ring.some(p => p.seat === +k)) { const e = EL[k]; delete EL[k]; e.b.remove(); e.s.classList.add('gone'); setTimeout(() => e.s.remove(), still ? 0 : 420); }
     const at = {}; if (!me.out) at[T.seat] = [50, 100];
     ring.forEach((p, i) => {
