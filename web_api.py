@@ -26,6 +26,7 @@ Render 시작 명령: python web_api.py
   GET /api/stock/{code}/profile     회사 개요(DART 기업개황)·업종·상장 유지 기준·관리종목 지정 위험 (종목 리뷰 화면)
   /api/member/*, /api/quotes, /api/alerts/run   회원·관심 종목·알림 (members.py). 환경변수 DATABASE_URL이 있어야 켜진다
   /api/holdem/*                     홀덤 연습 앱의 친구와 같이 하는 방 (holdem_rooms.py). 메모리에만 있고 저장하지 않는다
+  /api/baduki/*                     청담동 바둑이 앱의 친구와 같이 하는 방 (baduki_rooms.py). 메모리에만 있고 저장하지 않는다
 """
 import contextlib
 import io
@@ -51,6 +52,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+import baduki_rooms
 import company_server as ca
 import fundamentals as fu
 import holdem_rooms
@@ -860,6 +862,7 @@ app = Starlette(
         Route("/api/search", search), Route("/api/stock/{code}/profile", profile),
         *members.routes(_limited, lambda c: ks._find(c), lambda c: ca.get_cb_status(c), lambda p, **k: ks._dart(p, **k), _quotes),
         *holdem_rooms.routes(members.client_ip),
+        *baduki_rooms.routes(members.client_ip),
     ],
     middleware=[Middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.environ.get("ALLOW_ORIGIN", "*").split(",")],
                            allow_methods=["GET", "POST"], allow_headers=["*"])],
