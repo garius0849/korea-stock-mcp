@@ -7,6 +7,7 @@ web_api.py가 불러서 주소를 붙인다. 방은 이 서버의 메모리에�
 - 카드 섞기, 나누기, 판정은 모두 여기서 한다. 한 사람에게는 자기 카드와 공개된 카드만 보낸다(Game.view).
 - 공개된 방 목록은 없다. 방 코드(6자리)나 초대 링크를 아는 사람만 들어온다.
 - 빈자리는 컴퓨터가 채운다. 나간 사람 자리는 컴퓨터가 이어받고, 늦게 온 사람은 컴퓨터 자리를 이어받는다.
+- 한 사람이 컴퓨터하고만 치던 방에 친구가 오면 모두 같은 칩으로 새로 시작한다. 둘 이상이 친 대회는 지우지 않는다.
 - 시간 안에 고르지 않으면 체크하거나 폴드한다. 두 번 이어지면 '자리 비움'이 되고, 돌아오면 풀린다.
 - 보고 있는 사람이 없으면 멈추고, 오래 비면 방을 지운다.
 
@@ -94,6 +95,7 @@ class Room:
         self.changed, self.poke = asyncio.Event(), asyncio.Event()
         self.until, self.task, self.last, self.auto = 0.0, None, time.monotonic(), False
         self.chat, self.cn = deque(maxlen=CHAT), 0
+        self.many, self.renew = False, 0  # many: 이 대회를 둘 이상이 친 적이 있는지, renew: 친구가 와서 새로 시작한 판 번호
 
     # ---- 알림
     def bump(self):
@@ -120,6 +122,10 @@ class Room:
                 raise Bad("방이 꽉 찼어요.", 409)
             s = Seat(nick, token, face)
             self.seats.append(s)
+        elif self.g and not self.many and any(x.bot for x in self.seats):  # 혼자 컴퓨터와 치던(또는 끝낸) 방: 같은 칩으로 새로
+            s = Seat(nick, token, face)
+            self.seats[next(i for i, x in enumerate(self.seats) if x.bot)] = s
+            self.restart()
         elif self.state == "play":
             free = [i for i, s in enumerate(self.seats) if s.bot and self.g.ps[i].stack + self.g.ps[i].total > 0]
             if not free:
@@ -170,10 +176,24 @@ class Room:
         for s in self.seats:
             s.miss, s.away, s.since, s.ready = 0, False, 0, False
         self.g = he.Game(len(self.seats), self.opt["stack"], self.opt["up"])
-        self.state, self.note = "play", ""
+        self.state, self.note, self.many, self.renew = "play", "", len(self.people()) > 1, 0
         self.g.start()
         self.task = asyncio.create_task(self.run())
         self.bump()
+
+    def restart(self):
+        """늦게 온 친구와 처음부터: 자리는 그대로, 칩과 블라인드는 처음으로. 판 번호는 이어서 세어 화면이 새 판인 것을 안다."""
+        old, over = self.g, self.state == "over"
+        g = self.g = he.Game(len(self.seats), self.opt["stack"], self.opt["up"])
+        g.hand_no = g.base = old.hand_no
+        for s in self.seats:
+            s.miss, s.away, s.since, s.ready = 0, False, 0, False
+        self.state, self.note, self.many, self.until = "play", "", True, 0
+        g.start()
+        self.renew = g.hand_no
+        if over:
+            self.task = asyncio.create_task(self.run())
+        self.poke.set()
 
     def playing(self):
         """아직 칩이 있는 사람 자리."""
@@ -214,7 +234,7 @@ class Room:
             if s.bot or g.hand_no <= s.since:
                 watch = any(not self.seats[p.seat].bot and not p.folded for p in g.ps)
                 await asyncio.sleep((random.uniform(1.1, 1.9) if watch else .6) * SPEED * PACE[self.opt["pace"]])
-                if (g.hand_no, len(g.log)) == mark and g.phase == "act":
+                if self.g is g and (g.hand_no, len(g.log)) == mark and g.phase == "act":
                     kind, to = he.bot(g.view(i), self.opt["skill"])
                     g.act(kind, to)
                     self.bump()
@@ -226,7 +246,7 @@ class Room:
                     self.until = time.monotonic() + TURN * SPEED
                     self.bump()
                 await self.nap(self.until - time.monotonic() + 1.5 * SPEED)
-            if (g.hand_no, len(g.log)) != mark or self.seats[i] is not s or s.bot:  # 그사이 골랐거나 나갔음
+            if self.g is not g or (g.hand_no, len(g.log)) != mark or self.seats[i] is not s or s.bot:  # 그사이 골랐거나 나갔거나 새로 시작함
                 self.until = 0
                 return
             if not s.away and time.monotonic() < self.until:
@@ -238,8 +258,9 @@ class Room:
             self.bump()
         elif g.phase in ("deal", "show"):
             await asyncio.sleep((1.9 if g.open else 1.4) * SPEED * PACE[self.opt["pace"]])
-            g.step()
-            self.bump()
+            if self.g is g:
+                g.step()
+                self.bump()
         elif g.phase == "end":
             ppl = self.playing()
             if not ppl or sum(p.stack > 0 for p in g.ps) < 2:
@@ -320,7 +341,7 @@ class Room:
         lf = ln if hand == g.hand_no and 0 <= ln <= len(g.log) else 0
         t = g.view(-1 if late else i, lf)
         t["seat"] = i
-        out.update(T=t, lf=lf, names=[x.nick for x in self.seats], face=[x.face for x in self.seats], late=late,
+        out.update(T=t, lf=lf, re=self.renew, names=[x.nick for x in self.seats], face=[x.face for x in self.seats], late=late,
                    kind=["b" if x.bot else "a" if x.away else "p" for x in self.seats],
                    dl=round(max(0.0, self.until - time.monotonic()), 1) if self.until else None,
                    ready=s.ready, away=s.away, waitn=sum(1 for k in self.playing() if not self.seats[k].ready and self.seats[k].here()) if g.phase == "end" else 0)
