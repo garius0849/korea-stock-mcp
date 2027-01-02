@@ -133,7 +133,7 @@ h1,h2,h3,p{margin:0}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,-50%) scale(.8)}8%,88%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
 .inf.gone{text-align:center;width:100%}
 .bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;line-height:1.1;gap:4px;font-size:14px;font-weight:800;text-shadow:0 1px 2px rgba(0,24,14,.7);z-index:1;white-space:nowrap}
-.bet.sl,.bet.sr{transform:translateY(-50%)}.bet>*{animation:bet .22s ease-out both}
+.bet.bsl,.bet.bsr{transform:translateY(-50%)}.bet>*{animation:bet .22s ease-out both}
 @keyframes bet{from{transform:translate(var(--fx),var(--fy));opacity:0}to{transform:none}}
 .slide{position:absolute;z-index:3;pointer-events:none;animation:go .34s ease-in both}
 @keyframes go{to{transform:translate(var(--gx),var(--gy));opacity:.15}}
@@ -180,7 +180,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;background:#fff;border:0}
 .badge{display:inline-block;min-width:22px;border-radius:11px;background:#c42a45;color:#fff;font:800 13px/22px var(--num);padding:0 6px;margin-left:6px}
 @media(min-height:640px) and (min-width:360px){.table{--av:56px;--sw:104px}.many{--av:38px;--sw:82px}}
-@media(max-height:600px){.table{--av:40px;--sw:90px;--bw:clamp(34px,11.4vw,46px)}.many{--av:30px;--sw:78px;--bw:clamp(27px,8.6vw,38px)}.acts button{min-height:50px}.pl{margin-top:-6px;padding:2px 6px 3px}.st{font-size:14.5px}.tg{height:15px;top:calc(var(--av) - 22px)}.do{font-size:11px;line-height:15px}.felt{inset:18px 20px 2px}.mid{gap:3px}.me{padding-top:0}.me .l2{font-size:22px}.hero{zoom:.84}}
+@media(max-height:600px){.table{--av:40px;--sw:90px;--bw:clamp(34px,11.4vw,46px)}.many{--av:30px;--sw:78px;--bw:clamp(27px,8.6vw,38px)}.acts button{min-height:50px}.pl{margin-top:-6px;padding:2px 6px 3px}.st{font-size:14.5px}.tg{height:15px;top:calc(var(--av) - 23px)}.do{font-size:11px;line-height:15px}.felt{inset:18px 20px 2px}.mid{gap:3px}.me{padding-top:0}.me .l2{font-size:22px}.hero{zoom:.84}}
 @media(max-height:520px){.clock{padding-top:2px;padding-bottom:0}.clock button{min-height:34px}.table{--av:30px;--sw:80px;--bw:34px}.many{--av:24px;--sw:72px;--bw:25px}.seat .face{transform:none}.seat .face .c{--w:25px}.mini .c{--w:16px}.pl{min-width:70px;padding:1px 5px 2px}.nm{font-size:11.5px}.ps{font-size:10.5px;line-height:14px}.st{font-size:13px;line-height:1.15}.pot{height:19px}.pot b{font-size:17px}.say{font-size:12px;min-height:16px}.bet{font-size:12.5px}.felt{border-width:7px;inset:12px 16px 0}.me .l2{font-size:19px}.me .l3{font-size:13px}.bar{padding-bottom:6px;gap:3px}.acts button{min-height:44px;font-size:16px}.pre button{min-height:34px}.sl button,input[type=range]{min-height:36px;height:36px}.sl{grid-template-columns:36px 1fr 36px}}
 @media(max-height:600px){.duel{--av:48px;--sw:104px}.duel .st{font-size:16px}}
 @media(max-height:520px){.duel{--av:36px;--sw:92px}.duel .st{font-size:14.5px}.duel .nm{font-size:12px}.duel .pl{min-width:80px}.duel .felt{inset:12px 24px 0}.print{font-size:12px}.rzon .print{display:none}}
@@ -1591,7 +1591,7 @@ function seats(T, N) {
       const [x, y, bx = x] = L[i], sd = x < 20 ? 1 : x > 80 ? -1 : 0, top = `calc(${y}% ${y < 50 ? '-' : '+'} var(--up, 0px))`; let e = EL[p.seat]; at[p.seat] = [x, y];
       if (!e) { e = EL[p.seat] = { s: document.createElement('div'), b: document.createElement('div') }; e.s.className = 'seat'; e.b.className = 'bet n'; e.s.innerHTML = '<div class="hd"></div><div class="pl"></div><div class="tg"></div>'; box.append(e.s, e.b); }
       e.s.style.cssText = `left:${x}%;top:${top};--dx:${(50 - x) * 3}px;--dy:${(50 - y) * 3}px;--dd:${i * 55}ms`;
-      e.b.className = 'bet n' + (sd > 0 ? ' sl' : sd ? ' sr' : ''); e.b.style.cssText = sd ? `${sd > 0 ? 'left' : 'right'}:calc(${sd > 0 ? x : 100 - x}% + var(--sw) / 2 + 2px);top:calc(${top} + var(--av) / 2 - 3px);--fx:${-sd * 34}px;--fy:0px` : `left:${bx}%;top:calc(${top} ${y > 80 ? '-' : '+'} var(--av) / 2 ${y > 80 ? '-' : '+'} 29px);--fx:0px;--fy:${y > 80 ? 24 : -24}px`;
+      e.b.className = 'bet n' + (sd > 0 ? ' bsl' : sd ? ' bsr' : ''); e.b.style.cssText = sd ? `${sd > 0 ? 'left' : 'right'}:calc(${sd > 0 ? x : 100 - x}% + var(--sw) / 2 + 2px);top:calc(${top} + var(--av) / 2 - 3px);--fx:${-sd * 34}px;--fy:0px` : `left:${bx}%;top:calc(${top} ${y > 80 ? '-' : '+'} var(--av) / 2 ${y > 80 ? '-' : '+'} 29px);--fx:0px;--fy:${y > 80 ? 24 : -24}px`;
     });
     EL.at = at; Object.defineProperty(EL, 'at', { enumerable: false });
   }
