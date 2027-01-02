@@ -175,7 +175,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 /* ---- 바둑이 ---- */
 .mini{left:calc(100% - 15px);top:-2px}.rt .mini{left:auto;right:calc(100% - 15px)}.rt .dbtn{left:auto;right:-11px}
 .mini .c{--w:18px}.mini .c:nth-child(1){transform:rotate(-15deg)}.mini .c:nth-child(2){transform:rotate(-5deg) translateY(-2px)}.mini .c:nth-child(3){transform:rotate(5deg) translateY(-2px)}.mini .c:nth-child(4){transform:rotate(15deg)}.mini .c+.c{margin-left:-11px}
-.seat .face{gap:0;transform:translateY(-4px)}.seat .face .c{--w:calc(var(--av)*.52)}.seat .face .c+.c{margin-left:-1px}
+.seat .face{gap:0;transform:translate(8px,-4px)}.seat.rt .face{transform:translate(-8px,-4px)}.duel .seat .face{transform:translateY(-4px)}.seat .face .c{--w:calc(var(--av)*.52)}.seat .face .c+.c{margin-left:-1px}
 .seat .face .c b{font-size:calc(var(--w)*.64)}.seat .face .c i{font-size:calc(var(--w)*.56)}
 .seat .tg{position:absolute;top:calc(var(--av) - 22px);left:0;right:0;margin:0;z-index:4}.seat .do{box-shadow:0 2px 5px rgba(0,0,0,.45)}
 .dw{display:flex;gap:3px;justify-content:center;margin-top:3px;height:17px;position:relative;z-index:2}
@@ -186,7 +186,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #stage .ic span{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,10,30,.3);color:rgba(227,238,255,.5);transition:background .25s,color .25s}
 #stage .ic .on{background:var(--gold);color:var(--goldink);box-shadow:0 0 16px rgba(240,196,101,.55)}#stage .ic .was{color:#fff3cf}
 #stage b{font-size:19px;font-weight:800;line-height:1.25;text-shadow:0 1px 2px rgba(0,10,30,.8)}
-.mid{gap:4px}.mid .say{max-width:min(250px,64vw)}.seat.fold .dw{opacity:.5}
+.mid{gap:4px}.mid .say{max-width:150px;font-size:14px}.seat.fold .dw{opacity:.5}
 .me{display:grid;gap:5px;padding:3px 12px 2px;justify-items:center}
 .me .inf{width:100%;max-width:420px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px;padding:0 4px}
 .me .l1{grid-column:1;gap:6px;min-height:24px}.me .l1 .hn{color:var(--ink);font-size:17px;font-weight:800;white-space:nowrap}
@@ -1069,10 +1069,11 @@ function seats(T, N) {
   });
   set(mine, bet(me));
 }
-function resultText(T, N) {
-  const r = T.result, parts = [];
-  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + short(r.won[s]) + (r.byFold ? '' : ' (' + r.hands[s].name + ')')); }
-  return esc(parts.join(', ')) + ' 가져가요';
+function resultText(T, N) { // 얼마를 가져갔는지는 자리와 판돈에 나오므로 누가 무엇으로 이겼는지만
+  const r = T.result, w = Object.keys(r.won).map(Number), nm = s => s === T.seat ? '나' : N.names[s];
+  if (r.byFold) return w[0] === T.seat ? '내가 가져가요' : esc(RV.iga(nm(w[0]))) + ' 가져가요';
+  if (w.length > 1 && r.pots.length === 1) return esc(w.map(nm).join(', ')) + ', ' + r.hands[w[0]].name + '로 나눠요';
+  return w.map(s => esc(nm(s)) + ', ' + r.hands[s].name).join('<br>');
 }
 function stage(T) {
   const d = T.phase === 'draw' || T.phase === 'next' && T.street === 0 ? 1 : 0, s = T.street, name = T.phase === 'end' ? (T.result.byFold ? '모두 다이' : '승부') : T.phase === 'show' ? '카드를 펴요' : T.phase === 'draw' ? BE.STREETS[s] + ', 바꾸기' : s ? BE.STREETS[s] + ', 베팅' : '첫 베팅';
