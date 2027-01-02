@@ -88,6 +88,8 @@ h1,h2,h3,p{margin:0}
 .clock .lv b{font-size:19px;font-weight:800}
 .clock .lv span{font-size:12.5px;color:var(--soft)}
 .clock button{min-width:44px;min-height:40px;border-radius:14px;background:var(--panel);font-weight:700;font-size:14px;padding:0 13px}
+.clock .snd{padding:0;display:flex;align-items:center;justify-content:center;color:var(--gold)}
+@media(max-width:359px){.clock .hlp{display:none}}
 .table{--av:50px;--sw:96px;--bw:clamp(36px,13.4vw,56px);position:relative;flex:1 1 auto;min-height:0;margin:0 6px}
 .felt{position:absolute;inset:24px 14px 2px;border-radius:160px;padding:15px;background:var(--wood);box-shadow:inset 0 2px 1px rgba(255,225,180,.55),inset 0 -3px 6px rgba(0,0,0,.55),0 0 0 2px #1c0b06,0 16px 30px rgba(0,0,0,.65)}
 .felt::before{content:"";display:block;height:100%;border-radius:145px;background:var(--weave),radial-gradient(78% 52% at 50% 36%,#3cb37c,#1a8459 34%,var(--felt) 52%,var(--felt2));box-shadow:0 0 0 2px #d6a650,0 0 0 5px rgba(0,0,0,.35),inset 0 10px 26px rgba(0,0,0,.6)}
@@ -948,6 +950,78 @@ const RV = (() => {
   }
   return { hand, num, pc, bbs, iga, eun, POSN, VERD };
 })();
+// ===== 소리 =====
+// 녹음 파일 없이 모두 계산해서 만듦. 카드·칩·두드리는 소리는 그때그때, 관중 소리는 처음에 한 번 만들어 둠
+const CROWD = {
+  RATE: 22050,
+  // 목소리 여럿(톱니파)을 입 모양에 맞는 울림(포먼트)으로 걸러 더함
+  voices(out, { n, f, glide, form, wob, gate, from = 0, to = 1, vol = 1, R = Math.random }) {
+    const r = this.RATE, N = out.length, G = form.length, bus = Array.from({ length: G }, () => new Float32Array(N));
+    for (let v = 0; v < n; v++) {
+      const b = bus[v % G], f0 = f[0] * (f[1] / f[0]) ** R(), at = Math.floor((from + R() * .12) * N), end = Math.floor((to - R() * .25) * N), vib = 4 + R() * 3, vd = .012 + R() * wob, ph0 = R() * 6.28, sy = 2.5 + R() * 3, a = .5 + R() * .5; let p = R();
+      for (let i = at; i < end; i++) { const x = (i - at) / (end - at), t = i / r, h = glide(x) * (1 + vd * Math.sin(6.28 * vib * t + ph0)); p += f0 * h / r; if (p > 1) p -= 1; const e = Math.min(1, x * 9) * Math.min(1, (1 - x) * 3); b[i] += (1 - 2 * p + (R() - .5) * .7) * a * e * (gate ? Math.max(0, Math.sin(6.28 * sy * t + ph0)) ** .7 : 1); }
+    }
+    bus.forEach((b, k) => { for (const [fc, q, g] of form[k]) { const w = 6.283 * fc / r, al = Math.sin(w) / (2 * q), a0 = 1 + al, c = Math.cos(w); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < N; i++) { const x = b[i], y = (al * (x - x2) + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; out[i] += y * g * vol; } } });
+  },
+  claps(out, { rate, from = 0, vol, R = Math.random }) { // 박수: 손뼉 하나하나를 흩뿌림
+    const r = this.RATE, N = out.length, k = Math.floor(rate * N / r);
+    for (let j = 0; j < k; j++) { const u = R(), at = Math.floor((from + (1 - from) * u) * N), len = Math.floor(r * .03), x = at / N, a = vol * (.35 + R() * .65) * Math.min(1, (x - from) * 8 + .1) * Math.min(1, (1 - x) * 2.2), w = 6.283 * (900 + R() * 1700) / r, q = .93 + R() * .03; let y1 = 0, y2 = 0; for (let i = 0; i < len && at + i < N; i++) { const s = (R() * 2 - 1) * Math.exp(-i / (r * .004)), y = s + 2 * q * Math.cos(w) * y1 - q * q * y2; y2 = y1; y1 = y; out[at + i] += y * a; } }
+  },
+  whistle(out, at, f, len, vol) { const r = this.RATE; let p = 0; for (let i = 0, n = Math.floor(len * r), o = Math.floor(at * r); i < n && o + i < out.length; i++) { const x = i / n, h = f * (1 + .28 * Math.sin(Math.PI * x)); p += 6.283 * h / r; out[o + i] += Math.sin(p) * vol * Math.sin(Math.PI * x) ** .6; } },
+  done(out, peak) { let m = 0; for (const v of out) m = Math.max(m, Math.abs(v)); for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] / m * 1.5) * peak; return out; },
+  make(kind, R = Math.random) {
+    const A = [[820, 5, 1], [1250, 6, .7], [2700, 7, .35]], O = [[480, 5, 1], [860, 6, .6], [2500, 7, .2]], E = [[620, 5, 1], [1750, 7, .6], [2600, 7, .35]];
+    const sec = { cheer: 2.6, champ: 4.6, murmur: 2.4, aww: 1.5 }[kind], out = new Float32Array(Math.floor(sec * this.RATE));
+    if (kind === 'cheer' || kind === 'champ') {
+      const big = kind === 'champ';
+      this.voices(out, { n: big ? 42 : 30, f: [190, 470], glide: x => 1 + .28 * Math.sin(Math.min(1, x * 1.7) * 2.2), form: [A, O, E], wob: .03, vol: 1, R });
+      if (big) this.voices(out, { n: 24, f: [210, 520], glide: x => 1 + .3 * Math.sin(x * 3), form: [O, A], wob: .03, from: .42, vol: .9, R });
+      this.claps(out, { rate: big ? 190 : 130, from: .1, vol: big ? .9 : .7, R });
+      this.whistle(out, .5, 2100, .42, .5); this.whistle(out, 1.15, 2500, .5, .4); if (big) { this.whistle(out, 2.3, 2250, .45, .5); this.whistle(out, 3.1, 2650, .5, .4); }
+      return this.done(out, .9);
+    }
+    if (kind === 'murmur') { this.voices(out, { n: 18, f: [105, 240], glide: () => 1, form: [O, E, A], wob: .05, gate: true, vol: .55, R }); this.voices(out, { n: 14, f: [150, 330], glide: x => .9 + .3 * Math.min(1, x * 1.6), form: [O], wob: .02, to: .8, vol: .8, R }); return this.done(out, .5); }
+    this.voices(out, { n: 24, f: [170, 380], glide: x => 1.12 - .38 * x, form: [[[620, 5, 1], [960, 6, .7], [2500, 7, .2]], O], wob: .015, vol: 1, R }); return this.done(out, .6);
+  },
+};
+const SND = {
+  c: null, key: '', crowd: {}, woke: 0, big: 0, now: null,
+  wake() { // 아이폰은 화면을 누른 뒤에만 소리를 낼 수 있음
+    if (!S.set.sound) return;
+    try {
+      const fresh = !this.c; this.c = this.c || new (window.AudioContext || window.webkitAudioContext)(); if (this.c.state !== 'running') { this.woke = Date.now(); this.c.resume(); }
+      if (fresh) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* 지원하지 않는 기기 */ } ['murmur', 'cheer', 'aww', 'champ'].forEach((k, i) => setTimeout(() => this.get(k), 900 + i * 500)); }
+    } catch (e) { /* 소리 없이 진행 */ }
+  },
+  set() { if (S.set.sound) { this.wake(); if (this.c) this.chip(3); } else { this.hush(); if (this.c) this.c.suspend(); } },
+  get(k) { if (!this.crowd[k]) { const d = CROWD.make(k), b = this.c.createBuffer(1, d.length, CROWD.RATE); b.getChannelData(0).set(d); this.crowd[k] = b; } return this.crowd[k]; },
+  hush() { if (this.now) { try { this.now.stop(); } catch (e) { /* 이미 끝남 */ } this.now = null; } },
+  people(k, v) { this.hush(); const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = this.get(k); g.gain.value = v; s.connect(g).connect(this.c.destination); s.start(this.c.currentTime + .12); this.now = s; },
+  hiss(t, len, f, v, q = 1) { const c = this.c, n = Math.floor(c.sampleRate * len), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; F.type = 'bandpass'; F.frequency.value = f; F.Q.value = q; g.gain.value = v; s.connect(F).connect(g).connect(c.destination); s.start(t); },
+  ping(t, f, len, v) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len); },
+  card(k = 1) { for (let i = 0; i < k; i++) this.hiss(this.c.currentTime + i * .07, .07, 2600 + Math.random() * 700, .5, .7); },
+  chip(k = 2) { for (let i = 0; i < k; i++) { const t = this.c.currentTime + i * (.05 + Math.random() * .03); this.hiss(t, .02, 5200, .35, 2); this.ping(t, 3300 + Math.random() * 900, .06, .07); this.ping(t, 5600 + Math.random() * 900, .04, .04); } },
+  knock() { for (const d of [0, .11]) { const t = this.c.currentTime + d; this.ping(t, 150, .08, .5); this.hiss(t, .03, 700, .4); } },
+  // 관중은 큰 순간에만. 결과가 화면에 나온 뒤에만 반응하므로 누가 이길지 미리 알려 주지 않음
+  mood(T) {
+    const me = T.players[T.seat], allin = T.log.some(e => e.allin && (e.type === 'raise' || e.type === 'call'));
+    if (T.phase !== 'end') return allin && !T.log.slice(0, -1).some(e => e.allin && (e.type === 'raise' || e.type === 'call')) ? 'murmur' : '';
+    const r = T.result, pot = r.pots.reduce((s, p) => s + p.amount, 0), won = r.won[T.seat] || 0, mine = T.log.some(e => e.seat === T.seat && (e.type === 'raise' || e.type === 'call'));
+    if (me.place === 1) return 'champ';
+    if (won > pot / 2 && (pot >= 20 * T.bb || (allin && !r.byFold))) return 'cheer';
+    return !won && mine && !me.folded && !r.byFold && (pot >= 20 * T.bb || me.stack === 0) ? 'aww' : '';
+  },
+  play(T) { // 새로 생긴 일에만
+    const key = T.handNo + ':' + T.log.length + ':' + T.phase, was = this.key; this.key = key;
+    if (!S.set.sound || !this.c || key === was || document.hidden || (this.c.state !== 'running' && Date.now() - this.woke > 800)) return;
+    const e = T.log[T.log.length - 1], m = this.mood(T);
+    try {
+      if (T.handNo !== +was.split(':')[0]) this.card(Math.min(6, T.n)); else if (T.phase === 'end') this.chip(7); else if (e.type === 'street') this.card(T.street === 1 ? 3 : 1); else if (e.type === 'check') this.knock(); else if (e.type === 'fold') this.card(); else if (e.type === 'raise') this.chip(e.allin ? 8 : 4); else if (e.type === 'call') this.chip(3);
+      if (m) this.people(m, { murmur: .5, cheer: .8, champ: .9, aww: .55 }[m]);
+    } catch (x) { /* 소리 없이 진행 */ }
+  },
+};
+if (typeof addEventListener === 'function') for (const k of ['click', 'touchend']) addEventListener(k, () => SND.wake());
 // ===== 친구와 같이 하기 =====
 // 카드를 섞고 판정하는 일은 서버(holdem_rooms.py)가 하고, 여기로는 내 카드와 공개된 카드만 온다
 const NET = {
@@ -1105,7 +1179,7 @@ const BOTS = [['여우', '🦊', 1.05, 1.25], ['곰', '🐻', 0.8, 0.8], ['부�
 // ---- 저장 (이 기기에만) ----
 const KEY = 'holdem.v1';
 const S = (() => {
-  const d = { set: { n: 6, stack: 30000, up: 10, lv: 1, fast: false, hint: false, sound: false }, stat: { games: 0, wins: 0, top3: 0 }, game: null };
+  const d = { set: { n: 6, stack: 30000, up: 10, lv: 1, fast: false, hint: false, sound: true }, stat: { games: 0, wins: 0, top3: 0 }, game: null };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(d.set, o.set); Object.assign(d.stat, o.stat); d.game = o.game || null; } catch (e) { /* 저장이 막힌 곳에서는 그냥 진행 */ }
   if (![2, 4, 6].includes(d.set.n)) d.set.n = 6; // 예전에 8명, 9명을 골라 둔 기기
   return d;
@@ -1130,24 +1204,6 @@ function pile(x, cols = 3, w = 20) {
     o += `<path d="M${L} ${y}v${h}a${w / 2} ${ry} 0 0 0 ${w} 0v${-h}z" fill="${b}"/><path d="M${cx - w * .17} ${y + ry * .95}v${h}h${w * .34}v${-h}zM${L} ${y + 1}v${h}l${w * .1} ${ry * .62}v${-h}zM${R} ${y + 1}v${h}l${-w * .1} ${ry * .62}v${-h}z" fill="#fff6e6"/><ellipse cx="${cx}" cy="${y}" rx="${w / 2}" ry="${ry}" fill="${a}"/>`; if (j === k - 1) o += `<ellipse cx="${cx}" cy="${y}" rx="${w * .41}" ry="${ry * .8}" fill="none" stroke="#fff6e6" stroke-width="${w * .1}" stroke-dasharray="${w * .17} ${w * .2}"/><ellipse cx="${cx}" cy="${y}" rx="${w * .27}" ry="${ry * .5}" fill="#fff6e6" opacity=".9"/>`; } });
   return `<svg class="pile" width="${st.length * g}" height="${H}" viewBox="0 0 ${st.length * g} ${H}" aria-hidden="true">${o}</svg>`;
 }
-// 소리: 파일 없이 그때그때 만들어 냄. 처음에는 꺼져 있고 메뉴에서 켬
-const SND = {
-  c: null, key: '',
-  wake() { if (!S.set.sound) return; try { this.c = this.c || new (window.AudioContext || window.webkitAudioContext)(); if (this.c.state === 'suspended') this.c.resume(); } catch (e) { /* 소리 없이 진행 */ } },
-  hiss(t, len, f, v, q = 1) { const c = this.c, n = Math.floor(c.sampleRate * len), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; F.type = 'bandpass'; F.frequency.value = f; F.Q.value = q; g.gain.value = v; s.connect(F).connect(g).connect(c.destination); s.start(t); },
-  ping(t, f, len, v) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len); },
-  card(k = 1) { for (let i = 0; i < k; i++) this.hiss(this.c.currentTime + i * .07, .07, 2600 + Math.random() * 700, .5, .7); },
-  chip(k = 2) { for (let i = 0; i < k; i++) { const t = this.c.currentTime + i * (.05 + Math.random() * .03); this.hiss(t, .02, 5200, .35, 2); this.ping(t, 3300 + Math.random() * 900, .06, .07); this.ping(t, 5600 + Math.random() * 900, .04, .04); } },
-  knock() { for (const d of [0, .11]) { const t = this.c.currentTime + d; this.ping(t, 150, .08, .5); this.hiss(t, .03, 700, .4); } },
-  play(T) { // 새로 생긴 일에만
-    const key = T.handNo + ':' + T.log.length + ':' + T.phase, was = this.key; this.key = key;
-    if (!S.set.sound || !this.c || key === was || this.c.state !== 'running' || document.hidden) return;
-    const e = T.log[T.log.length - 1];
-    try { if (T.handNo !== +was.split(':')[0]) this.card(Math.min(6, T.n)); else if (T.phase === 'end') this.chip(7); else if (e.type === 'street') this.card(T.street === 1 ? 3 : 1); else if (e.type === 'check') this.knock(); else if (e.type === 'fold') this.card(); else if (e.type === 'raise') this.chip(e.allin ? 8 : 4); else if (e.type === 'call') this.chip(3); } catch (x) { /* 소리 없이 진행 */ }
-  },
-};
-addEventListener('pointerdown', () => SND.wake()); // 아이폰은 화면을 누른 뒤에만 소리를 낼 수 있음
-
 // ===== 혼자 하는 대회 =====
 let view = 'home', timer = 0, rz = null, seenBoard = 0, seenHand = 0, barMode = '', barAt = 0, hintKey = '', hintTxt = '';
 const ME = () => 0;
@@ -1286,7 +1342,7 @@ function resultText(T, N) {
 function render(T, N = S.game) {
   shell();
   const me = T.players[T.seat], left = T.players.filter(p => !p.out && (p.stack > 0 || p.cards || p.has || T.phase !== 'end')).length;
-  set($('#clock'), `<div class="lv"><b class="n">${num(T.sb)}/${num(T.bb)}</b><span>${T.ante ? '앤티 ' + num(T.ante) + ', ' : ''}${T.next ? (T.next.left <= 1 ? '다음 판부터 ' + num(T.next.sb) + '/' + num(T.next.bb) : T.next.left + '판 뒤 오름') : '레벨 ' + T.lv}, ${left}명 남음</span></div><button data-a="help">도움말</button><button data-a="menu">메뉴</button>`);
+  set($('#clock'), `<div class="lv"><b class="n">${num(T.sb)}/${num(T.bb)}</b><span>${T.ante ? '앤티 ' + num(T.ante) + ', ' : ''}${T.next ? (T.next.left <= 1 ? '다음 판부터 ' + num(T.next.sb) + '/' + num(T.next.bb) : T.next.left + '판 뒤 오름') : '레벨 ' + T.lv}, ${left}명 남음</span></div><button class="snd" data-a="sound" aria-label="${S.set.sound ? '소리 끄기' : '소리 켜기'}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/>${S.set.sound ? '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg></button><button class="hlp" data-a="help">도움말</button><button data-a="menu">메뉴</button>`);
   if (T.handNo !== seenHand) { seenHand = T.handNo; seenBoard = 0; }
   const fresh = T.phase === 'act' && T.street === 0 && dealt !== T.handNo; // 새 판이면 카드를 나눠 주는 움직임을 한 번
   if (fresh) { dealt = T.handNo; $('#seats').classList.add('deal'); setTimeout(() => { const e = $('#seats'), m = $('#me'); if (e) e.classList.remove('deal'); if (m) m.classList.remove('deal'); }, 800); }
@@ -1437,9 +1493,9 @@ function menu() {
   quitArm = 0;
   sheet('메뉴', `${NET.on ? NET.menu() : `<h3>상대가 치는 빠르기</h3>${seg('fast', [[false, '보통'], [true, '빠르게']])}
     <h3>내 차례에 확률 보기</h3>${seg('hint', [[false, '끄기'], [true, '켜기']])}<p class="soft" style="margin-top:6px">실제 시합에는 없으니, 익숙해지면 꺼 두세요.</p>`}
-    <h3>소리</h3>${seg('sound', [[false, '끄기'], [true, '켜기']])}<p class="soft" style="margin-top:6px">카드와 칩 소리예요. 아이폰이 무음이면 안 들릴 수 있어요.</p>
+    <h3>소리</h3>${seg('sound', [[false, '끄기'], [true, '켜기']])}<p class="soft" style="margin-top:6px">카드와 칩 소리가 나고, 올인하거나 큰 판을 이기면 응원 소리도 나요. 아이폰이 무음이면 안 들려요.</p>
     <h3>이번 판 기록</h3><div class="log">${logHtml(T, N)}</div>
-    <button class="big" data-a="chart2">올인 표</button><button class="big" data-a="${NET.on ? 'leave' : 'tohome'}">${NET.on ? '방에서 나가기' : '첫 화면으로'}</button>${NET.on ? '' : '<p class="soft" style="margin-top:8px">첫 화면으로 가도 하던 대회는 저장돼요.</p>'}`);
+    <button class="big sub" data-a="menuhelp">도움말</button><button class="big sub" data-a="chart2">올인 표</button><button class="big sub" data-a="${NET.on ? 'leave' : 'tohome'}">${NET.on ? '방에서 나가기' : '첫 화면으로'}</button>${NET.on ? '' : '<p class="soft" style="margin-top:8px">첫 화면으로 가도 하던 대회는 저장돼요.</p>'}`);
 }
 function over() {
   const G = S.game, y = G.tally, tot = y.good + y.ok + y.bad, lk = Object.entries(y.leak).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -1451,14 +1507,14 @@ function over() {
 
 // ===== 누르기 =====
 const ACT = {
-  set(b) { const k = b.dataset.k, v = b.dataset.v; S.set[k] = v === 'true' ? true : v === 'false' ? false : +v; save(); if (view === 'home') home(); else { hintKey = ''; SND.wake(); menu(); if (!NET.on) loop(); } },
+  set(b) { const k = b.dataset.k, v = b.dataset.v; S.set[k] = v === 'true' ? true : v === 'false' ? false : +v; save(); if (view === 'home') home(); else { hintKey = ''; if (k === 'sound') SND.set(); menu(); if (!NET.on) loop(); } },
   new() { $('#sheet').hidden = true; backTo = null; newSolo(); }, resume() { view = 'game'; loop(); },
-  help, chart() { ch.t = -1; chart(); }, chart2() { backTo = menu; ch.t = -1; chart(); }, helpchart() { backTo = help; ch.t = -1; chart(); }, menu,
+  help, chart() { ch.t = -1; chart(); }, menuhelp() { backTo = menu; help(); }, chart2() { backTo = menu; ch.t = -1; chart(); }, helpchart() { backTo = help; ch.t = -1; chart(); }, menu,
   close: closeSheet, cell(b) { ch.t = +b.dataset.t; drawChart(); },
   fold() { send({ type: 'fold' }); }, call() { const L = curT().legal; if (L) send({ type: L.canCheck ? 'check' : 'call' }); },
   rzon() { const T = curT(); if (!T.legal) return; rz = { to: presets(T)[1][1] }; bar(T, NET.on ? NET : S.game); }, rzoff() { rz = null; bar(curT(), NET.on ? NET : S.game); },
   to(b) { setRz(+b.dataset.v); }, step(b) { setRz(rz.to + +b.dataset.v * curT().bb); }, rzgo() { if (rz) send({ type: 'raise', to: rz.to }); },
-  skip, next() { $('#sheet').hidden = true; nextHand(); }, review() { const G = NET.on ? NET : S.game; review(G, curT()); },
+  sound() { S.set.sound = !S.set.sound; save(); SND.set(); const N = NET.on ? NET : S.game; render(curT(), N); }, skip, next() { $('#sheet').hidden = true; nextHand(); }, review() { const G = NET.on ? NET : S.game; review(G, curT()); },
   rvchart(b) { const G = NET.on ? NET : S.game, c = G.rv[+b.dataset.i].chart, y = $('#sheet').scrollTop; ch = { b: c.b, s: c.s, t: c.t }; backTo = () => { review(G, curT()); $('#sheet').scrollTop = y; }; chart(); },
   ...NACT, over, tohome() { $('#sheet').hidden = true; backTo = null; clearTimeout(timer); view = 'home'; $('#app').innerHTML = ''; home(); },
 };
