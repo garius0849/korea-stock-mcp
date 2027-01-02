@@ -195,13 +195,12 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .duel .say2.down span{-webkit-line-clamp:3}
 @media(max-height:520px){.say2{font-size:13px;padding:5px 10px 6px}.duel .say2.down span{-webkit-line-clamp:2}}
 @keyframes bub{from{opacity:0;scale:.7}to{opacity:1;scale:1}}
-.say2.bl{left:4px}.say2.br{right:4px}.say2{width:max-content}.say2.bc{transform:translateX(-50%)}
-.say2.down{margin-top:calc(var(--av)*.5 + 18px)}.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 + 2px);max-width:38vw}.duel .say2.down{left:calc(50% + var(--av)*.5 + 4px)!important;margin-top:0;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 8px)}
-.say2.bc.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
-.say2.me2{max-width:min(196px,52vw);left:50%;bottom:4px;background:var(--gold)}
-.say2.me2.low{bottom:-46px;max-width:min(250px,66vw)}
+.say2{width:max-content}.say2.bl{left:4px}.say2.br{right:4px}
+.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 - 28px);max-width:38vw}.say2.up.lo{margin-top:calc(var(--av)*-.5 + 4px)}.say2.up.lo span{-webkit-line-clamp:1}
+.say2.down{left:calc(50% + var(--av)*.5 + 13px);margin-top:-14px;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 17px)}.duel .say2.down{margin-top:0}
+.say2.side{right:4px;transform:translateY(-50%);max-width:34vw}
 #chat{display:none}
-.game.chat{position:fixed;left:0;right:0;top:0}
+.game.chat,.game.typing{position:fixed;left:0;right:0;top:0}
 .game.chat .clock,.game.chat .table,.game.chat .me{display:none}
 .game.chat #chat{display:contents}
 #chat header{order:1;flex:none;display:flex;align-items:center;gap:10px;padding:8px 10px 6px 18px}
@@ -213,7 +212,6 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #clog div p{margin:0;background:var(--panel);border-radius:15px 15px 15px 5px;padding:6px 12px 8px;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
 #clog p span{display:block;font-size:12.5px;color:var(--soft)}
 #clog .mine{align-self:flex-end}#clog .mine p{background:var(--gold);color:var(--goldink);border-radius:15px 15px 5px 15px;font-weight:600}
-#cerr{order:3;flex:none;color:var(--bad);font-size:13.5px;padding:0 18px}
 #cq{order:4;flex:none;display:flex;gap:7px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none}
 #cq button{flex:none;min-height:40px;border-radius:20px;background:var(--panel);font-weight:600;font-size:15px;padding:0 14px;box-shadow:inset 0 0 0 1px var(--line)}
 #cmini{order:5;flex:none;display:flex;align-items:center;gap:12px;padding:7px 16px 3px}
@@ -223,6 +221,32 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #cin input{flex:1;min-width:0;min-height:46px;border-radius:23px;border:1.5px solid #8a6248;background:#120607;color:#fff;font-size:16px;padding:0 16px}#cin input::placeholder{color:#a78c78}
 #cin button{min-height:46px;border-radius:23px;padding:0 18px;font-weight:800;background:linear-gradient(#ffe3a0,var(--gold));color:var(--goldink)}
 .kb #cq{display:none}.kb #chat header{padding:3px 10px 3px 18px}.kb #chat header button{min-height:34px!important}.kb #cmini{padding:4px 16px 0}.kb #cmini .c{--w:23px}.kb .acts button{min-height:42px!important}.kb #cin{padding:2px 12px 5px}.kb #cin input,.kb #cin button{min-height:40px}
+
+.game.chat #talk,.game.chat #tk{display:contents}.game.chat #feed,#who{display:none}
+#talk{display:none}
+.talks #talk{flex:none;display:grid;gap:3px;padding:1px 12px 3px}
+.talks.rzon:not(.chat) #talk{display:none}
+.talks .table{margin-top:8px}.talks .bet.lo{margin-top:15px}
+#feed{min-width:0;height:35px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:1px;background:none;padding:0 4px;text-align:left}
+#feed>span{flex:none;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px;line-height:17px;font-weight:500;color:#fff3df;text-shadow:0 1px 2px #000}
+#feed b{color:var(--gold);font-weight:700;margin-right:3px}#feed .my b{color:var(--mint)}#feed .no{color:var(--soft)}#feed .er{color:var(--bad)}
+#tk{display:flex;gap:7px;min-width:0}
+.game:not(.chat) #cq{flex:1;min-width:0;padding:0;margin-right:-12px}
+.game:not(.chat) #cq button{min-height:36px;font-size:14.5px;padding:0 13px}
+.game:not(.chat) #cin{order:0;padding:0;flex:0 0 96px}
+.game:not(.chat) #cin input{width:100%;min-height:36px;border-radius:18px;padding:0 13px}
+.game:not(.chat):not(.typing) #cin button{display:none}
+@media(max-height:600px){.talks #feed{height:17px}}
+.game.typing .clock,.game.typing .table,.game.typing .me,.game.typing #chat header,.game.typing #clog,.game.typing #cq{display:none}
+.game.typing #chat,.game.typing #talk,.game.typing #tk{display:contents}
+.game.typing #who{order:1;flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:6px 8px 0}
+#who>div{display:grid;justify-items:center;line-height:1.15;min-width:0;border-radius:12px;padding:3px 1px 2px}#who .on{background:rgba(240,196,101,.16);box-shadow:inset 0 0 0 1.5px var(--gold)}#who .fold{opacity:.42}
+#who .av{--av:28px;box-shadow:0 0 0 1.5px #d6a650}#who .wn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--soft);margin-top:2px}#who .wn i{font-style:normal;font-weight:800;color:var(--ink);margin-right:3px}#who b{font-size:13.5px}#who .wd{height:15px}#who .do{font-size:10.5px;line-height:14px;padding:0 7px}
+.game.typing.low #who .av{display:none}
+.game.typing #cmini{order:2}.game.typing .bar{order:3;padding-bottom:3px;gap:2px}
+.game.typing .acts button{min-height:44px;font-size:16.5px}.game.typing .acts button small{font-size:13px;line-height:1.1}
+.game.typing #feed{order:4;flex:1 1 20px;height:auto;min-height:19px;margin:4px 12px 2px}
+.game.typing #cin{order:5;flex:none;padding:3px 12px 7px}.game.typing #cin input{min-height:42px;border-radius:21px}.game.typing #cin button{min-height:42px}
 
 /* ---- 같이 하기 ---- */
 .ticket{text-align:center;background:var(--weave),radial-gradient(70% 110% at 50% 0,#35a873,var(--felt) 45%,var(--felt2));border-radius:28px;padding:14px 16px 16px;margin:8px 8px 10px;box-shadow:0 0 0 2px #d6a650,0 0 0 10px #6b361a,0 0 0 11px #a7683a,0 16px 26px rgba(0,0,0,.6)}
@@ -1259,57 +1283,69 @@ const FACE = (() => {
 // 서버는 방 사람에게만 보내고 따로 남기지 않음. 글은 늘 esc()로 글자로만 그림
 const QUICK = ['나이스!', '잘 쳤어', '아깝다!', 'ㅋㅋㅋ', '잠깐만', '한 판 더?'];
 const CHAT = {
-  list: [], last: -1, unread: 0, open: false, err: '', ok: false,
-  reset() { Object.assign(this, { list: [], last: -1, unread: 0, open: false, err: '', ok: false }); },
+  list: [], last: -1, unread: 0, open: false, typing: false, err: '', ok: false,
+  reset() { Object.assign(this, { list: [], last: -1, unread: 0, open: false, typing: false, err: '', ok: false }); },
   take(ms) { // 서버가 보낸 새 글
     if (!ms) return; this.ok = true; const first = this.last < 0, fresh = ms.filter(m => m.k > this.last);
     this.last = Math.max(this.last, 0, ...fresh.map(m => m.k)); this.list = this.list.concat(fresh).slice(-60);
     const other = fresh.filter(m => !m.me); if (first) return; // 다시 열었을 때 지난 글을 한꺼번에 띄우지 않음
-    if (!this.open) this.unread += other.length;
+    if (!this.seen()) this.unread += other.length;
     setTimeout(() => fresh.forEach(m => this.bubble(m)), 0); if (other.length) SND.pop();
   },
-  icon() { return `<button class="snd" data-a="chat" aria-label="채팅${this.unread ? ', 안 읽은 글 ' + this.unread + '개' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11h-8.500L7 20v-4H4z"/><path d="M8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01" stroke-linecap="round" stroke-width="2.600"/></svg>${this.unread ? `<i class="un n">${Math.min(99, this.unread)}</i>` : ''}</button>`; },
+  seen() { const g = $('#game'); return !!g && (this.open || this.typing || (!g.classList.contains('rzon') && $('#sheet').hidden)); }, // 최근 말이 눈에 보이는지
+  icon() { if (this.seen()) this.unread = 0; return `<button class="snd" data-a="chat" aria-label="채팅${this.unread ? ', 안 읽은 글 ' + this.unread + '개' : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11h-8.500L7 20v-4H4z"/><path d="M8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01" stroke-linecap="round" stroke-width="2.600"/></svg>${this.unread ? `<i class="un n">${Math.min(99, this.unread)}</i>` : ''}</button>`; },
   bubble(m) { // 말한 사람 자리 옆에 잠깐
-    const box = $('#table'); if (!box || this.open || !S.set.bub || m.i < 0) return;
-    const T = NET.T, me = T && m.i === T.seat, at = me ? [50, 100] : EL.at && EL.at[m.i]; if (!at) return;
+    const box = $('#table'); if (!box || this.open || this.typing || !S.set.bub || m.i < 0) return;
+    const at = !m.me && EL.at && EL.at[m.i]; if (!at) return; // 내 말은 아래 최근 말 줄에서 바로 보이므로 띄우지 않음
     const old = box.querySelector(`.say2[data-i="${m.i}"]`); if (old) old.remove();
-    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'bl' : x > 60 ? 'br' : 'bc'; b.className = `say2 ${side} ${me ? 'me2' + (T.players[T.seat].out ? ' low' : '') : side !== 'bc' ? 'up' : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.append(document.createElement('span')); b.firstChild.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'bc') b.style.left = x + '%'; }
+    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'bl' : x > 60 ? 'br' : 'bc'; b.className = `say2 ${side} ${side !== 'bc' ? (y > 60 ? 'up lo' : 'up') : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.append(document.createElement('span')); b.firstChild.textContent = m.t; b.style.top = y + '%';
     box.append(b); setTimeout(() => b.remove(), 3500 + m.t.length * 45);
   },
-  show(on) {
-    this.open = on; this.err = ''; barAt = Date.now(); if (on) { this.unread = 0; document.querySelectorAll('.say2').forEach(e => e.remove()); }
-    const g = $('#game'); if (!g) return; g.classList.toggle('chat', on); this.fit(); if (!on && document.activeElement) document.activeElement.blur();
-    if (NET.on && NET.T) NET.draw(); const l = $('#clog'); if (l) l.scrollTop = l.scrollHeight;
-  },
+  // 화면 셋: 보통(테이블 아래 말하기 줄), typing(자판이 올라온 동안: 상대, 내 카드, 버튼, 남은 시간을 작게 모음), open(지난 말 모두 보기)
+  html: `<section id="chat" aria-label="채팅"><header><b>지난 말</b><button class="lnk" data-a="bub" id="cbub"></button><button data-a="chat">닫기</button></header><div id="who"></div><div id="clog" role="log"></div><div id="cmini"></div></section><section id="talk" aria-label="말하기"><button id="feed" data-a="chat" aria-label="지난 말 모두 보기"></button><div id="tk"><div id="cin"><input id="ct" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="한마디" aria-label="채팅 글"><button data-a="csend">보내기</button></div><div id="cq">${QUICK.map(q => `<button data-a="cq">${q}</button>`).join('')}</div></div></section>`,
+  mode() { const g = $('#game'); if (!g) return; g.classList.toggle('chat', this.open); g.classList.toggle('typing', this.typing && !this.open); if (this.open || this.typing) document.querySelectorAll('.say2').forEach(e => e.remove()); this.fit(); if (NET.on && NET.T) NET.draw(); },
+  show(on) { this.open = on; this.err = ''; barAt = Date.now(); if (!on) this.blur(); this.mode(); const l = $('#clog'); if (l) l.scrollTop = l.scrollHeight; },
+  type(on) { if (this.typing === on) return; this.typing = on; barAt = this.t0 = Date.now(); this.mode(); if (on) setTimeout(() => this.fit(), 750); },
+  blur() { const i = $('#ct'); this.typing = false; if (i && document.activeElement === i) i.blur(); },
   fit() { // 자판이 올라오면 남은 높이에 맞춰, 카드와 버튼과 남은 시간이 자판 위에 남게 함
     const g = $('#game'), v = window.visualViewport; if (!g) return;
-    if (!this.open || !v) { g.style.height = g.style.top = ''; g.classList.remove('kb'); return; }
-    g.style.height = v.height + 'px'; g.style.top = v.offsetTop + 'px'; g.classList.toggle('kb', v.height < 420); const l = $('#clog'); if (l) l.scrollTop = l.scrollHeight;
+    if (!(this.open || this.typing) || !v) { g.style.height = g.style.top = ''; g.classList.remove('kb'); return; }
+    let h = v.height; const up = window.innerHeight - h > 120;
+    if (this.typing && up) this.kbh = window.innerHeight - h; else if (this.typing && Date.now() - this.t0 < 700) h -= this.kbh || Math.round(h * .46); // 자판이 다 올라오기 전에도 글 칸이 자판 자리 밑에 깔리지 않게
+    g.style.height = h + 'px'; g.style.top = v.offsetTop + 'px'; g.classList.toggle('kb', h < 420); g.classList.toggle('low', h < 262); const l = $('#clog'); if (l) l.scrollTop = l.scrollHeight;
   },
   draw(T) {
-    const el = $('#chat'); if (!el || !this.open) return;
-    if (!el.firstChild) el.innerHTML = `<header><b>채팅</b><button class="lnk" data-a="bub" id="cbub"></button><button data-a="chat">닫기</button></header><div id="clog" role="log" aria-live="polite"></div><div id="cerr" role="alert"></div><div id="cq">${QUICK.map(q => `<button data-a="cq">${q}</button>`).join('')}</div><div id="cin"><input id="ct" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="친구에게 한마디" aria-label="채팅 글"><button class="up" data-a="csend">보내기</button></div><div id="cmini"></div>`;
-    set($('#cbub'), S.set.bub ? '말풍선 끄기' : '말풍선 켜기'); set($('#cerr'), esc(this.err));
+    if (!$('#talk') || !this.ok) return; const nm = m => m.me ? '나' : esc(m.n);
+    set($('#feed'), (this.list.length || this.err ? this.list.slice(-6).map(m => `<span class="${m.me ? 'my' : ''}"><b>${nm(m)}</b> ${esc(m.t)}</span>`).join('') : '<span class="no">나눈 말이 여기에 보여요</span>') + (this.err ? `<span class="er" role="alert">${esc(this.err)}</span>` : ''));
+    if (!this.open && !this.typing) return;
+    const p = T.players[T.seat], cs = p.cards || []; // 채팅 중에도 내 카드, 바닥 카드, 팟을 봄
+    set($('#cmini'), `${cs.length ? `<span class="cm ${p.folded ? 'off' : ''}">${cs.map(c => card(c)).join('')}</span>` : ''}<span class="cm">${T.board.map(c => card(c)).join('')}</span><span class="cp">${T.phase === 'end' ? '' : HE.STREETS[T.street] + ' '}팟 <b class="n">${num(T.phase === 'end' ? T.result.pots.reduce((s, x) => s + x.amount, 0) : T.pot)}</b></span>`);
+    if (this.typing && !this.open) { // 상대를 내 왼쪽부터 한 줄로
+      set($('#who'), Array.from({ length: T.n - 1 }, (_, i) => T.players[(T.seat + i + 1) % T.n]).filter(q => !q.out).map(q => { const [k, t] = doing(T, q); return `<div class="${q.folded ? 'fold' : ''} ${T.toAct === q.seat ? 'on' : ''}">${avatar(NET.names[q.seat], NET.av[q.seat])}<span class="wn">${q.pos ? `<i>${q.pos}</i>` : ''}${esc(NET.names[q.seat])}</span><b class="n">${num(q.stack)}</b><span class="wd">${t ? `<span class="do ${k} n">${t}</span>` : ''}</span></div>`; }).join('')); return;
+    }
+    set($('#cbub'), S.set.bub ? '말풍선 끄기' : '말풍선 켜기');
     const l = $('#clog'), low = l.scrollHeight - l.scrollTop - l.clientHeight < 60, h = l._h;
     set(l, this.list.length ? this.list.map(m => `<div class="${m.me ? 'mine' : ''}">${m.me ? '' : avatar(m.n, m.f != null ? '#p' + m.f : Array.from(m.n)[0])}<p>${m.me ? '' : `<span>${esc(m.n)}</span>`}${esc(m.t)}</p></div>`).join('') : '<p class="soft">아직 나눈 말이 없어요. 방 사람에게만 보이고, 방이 사라지면 같이 사라져요.</p>');
     if (h !== l._h && low) l.scrollTop = l.scrollHeight;
-    const p = T.players[T.seat], cs = p.cards || []; // 채팅 중에도 내 카드, 바닥 카드, 팟을 봄
-    set($('#cmini'), `${cs.length ? `<span class="cm ${p.folded ? 'off' : ''}">${cs.map(c => card(c)).join('')}</span>` : ''}<span class="cm">${T.board.map(c => card(c)).join('')}</span><span class="cp">${T.phase === 'end' ? '' : HE.STREETS[T.street] + ' '}팟 <b class="n">${num(T.phase === 'end' ? T.result.pots.reduce((s, x) => s + x.amount, 0) : T.pot)}</b></span>`);
   },
   async send(t) {
     t = t.trim(); if (!t || this.busy) return false; this.busy = true; this.err = '';
     try { await NET.call('do', { code: NET.code, token: NET.token, do: 'chat', text: t }, 12000); } catch (e) { this.err = e.message; } this.busy = false;
-    if (NET.on && NET.T) this.draw(NET.T); return !this.err;
+    if (NET.on && NET.T) this.draw(NET.T); if (this.err) setTimeout(() => { this.err = ''; if (NET.on && NET.T) this.draw(NET.T); }, 3500); return !this.err;
   },
 };
 const CACT = {
   chat() { CHAT.show(!CHAT.open); }, bub() { S.set.bub = !S.set.bub; save(); NET.draw(); },
   cq(b) { CHAT.send(b.textContent); },
-  async csend() { const i = $('#ct'), v = i.value; if (!v.trim()) return; i.value = ''; if (!await CHAT.send(v) && !i.value) i.value = v; },
+  async csend() { const i = $('#ct'), v = i.value; if (!v.trim()) return; i.value = ''; const p = CHAT.send(v); if (CHAT.typing && !CHAT.open) CHAT.blur(), CHAT.mode(); if (!await p && !i.value) i.value = v; }, // 테이블에서 쓴 말은 보내면 바로 테이블로 돌아감
 };
 if (typeof window !== 'undefined' && window.visualViewport) for (const k of ['resize', 'scroll']) window.visualViewport.addEventListener(k, () => CHAT.fit());
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', e => { if (e.target.id === 'ct') CHAT.type(true); });
+  document.addEventListener('focusout', e => { if (e.target.id === 'ct') setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'ct') CHAT.type(false); }, 120); });
+}
 // ===== 화면 =====
-const BUILD = '2027-01-02-4';
+const BUILD = '2027-01-02-5';
 const ONSITE = /github\.io$/.test(location.hostname);
 function checkVersion() { // 사이트에 새 판이 올라왔으면 새 파일로 다시 열기
   if (!ONSITE) return;
@@ -1457,8 +1493,8 @@ let seatKey = '', dealt = 0, flyHand = 0, paid = 0;
 const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function shell() {
   if ($('#table')) return;
-  seatKey = '';
-  $('#app').innerHTML = '<main class="game" id="game"><div class="clock" id="clock"></div><div class="table" id="table"><div class="felt"></div><div class="print" aria-hidden="true">헤즈업</div><div class="mid"><div class="board" id="board"></div><div class="pot" id="pot"></div><div class="say" id="say"></div></div><div id="seats"></div></div><section id="chat" aria-label="채팅"></section><div class="me" id="me"></div><div class="bar" id="bar"></div></main>';
+  seatKey = ''; CHAT.typing = false;
+  $('#app').innerHTML = '<main class="game" id="game"><div class="clock" id="clock"></div><div class="table" id="table"><div class="felt"></div><div class="print" aria-hidden="true">헤즈업</div><div class="mid"><div class="board" id="board"></div><div class="pot" id="pot"></div><div class="say" id="say"></div></div><div id="seats"></div></div>' + CHAT.html + '<div class="me" id="me"></div><div class="bar" id="bar"></div></main>';
 }
 // 탈락한 사람의 자리는 다음 판부터 없애고, 남은 사람을 차례 순서 그대로 고르게 앉힘. 판 도중에는 자리가 움직이지 않음
 const DUO = [[50, 14, 50, 33], [50, 84, 50, 69]]; // 내가 탈락한 뒤 마지막 둘을 구경할 때: 위아래로 마주 봄
@@ -1475,7 +1511,7 @@ function seats(T, N) {
       const [x, y, bx, by] = L[i]; let e = EL[p.seat]; at[p.seat] = [x, y];
       if (!e) { e = EL[p.seat] = { s: document.createElement('div'), b: document.createElement('div') }; e.s.className = 'seat'; e.b.className = 'bet n'; e.s.innerHTML = '<div class="hd"></div><div class="pl"></div><div class="tg"></div>'; box.append(e.s, e.b); }
       e.s.style.cssText = `left:${x}%;top:${y}%;--dx:${(50 - x) * 3}px;--dy:${(50 - y) * 3}px;--dd:${i * 55}ms`;
-      e.b.style.cssText = `left:${bx}%;top:${by}%;--fx:${Math.round((x - bx) * 1.6)}px;--fy:${Math.round((y - by) * 2)}px`;
+      e.b.classList.toggle('lo', by === 68); e.b.style.cssText = `left:${bx}%;top:${by}%;--fx:${Math.round((x - bx) * 1.6)}px;--fy:${Math.round((y - by) * 2)}px`;
     });
     EL.at = at; Object.defineProperty(EL, 'at', { enumerable: false });
   }
@@ -1519,7 +1555,7 @@ function resultText(T, N) {
   return esc(parts.join(', ')) + ' 가져가요';
 }
 function render(T, N = S.game) {
-  shell();
+  shell(); $('#game').classList.toggle('talks', NET.on && CHAT.ok);
   const me = T.players[T.seat];
   set($('#clock'), `<div class="lv"><b class="n">${num(T.sb)}/${num(T.bb)}</b><span>${T.ante ? '앤티 ' + num(T.ante) + ', ' : ''}${T.next ? (T.next.left <= 1 ? '다음 판부터 ' + num(T.next.sb) + '/' + num(T.next.bb) : T.next.left + '판 뒤 오름') : '레벨 ' + T.lv}</span></div><button class="snd" data-a="sound" aria-label="${S.set.sound ? '소리 끄기' : '소리 켜기'}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/>${S.set.sound ? '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg></button>${NET.on && CHAT.ok ? CHAT.icon() : '<button class="hlp" data-a="help">도움말</button>'}<button data-a="menu">메뉴</button>`);
   if (T.handNo !== seenHand) { seenHand = T.handNo; seenBoard = 0; }
@@ -1692,8 +1728,8 @@ const ACT = {
   help, chart() { ch.t = -1; chart(); }, menuhelp() { backTo = menu; help(); }, chart2() { backTo = menu; ch.t = -1; chart(); }, helpchart() { backTo = help; ch.t = -1; chart(); }, menu,
   close: closeSheet, cell(b) { ch.t = +b.dataset.t; drawChart(); },
   fold() { send({ type: 'fold' }); }, call() { const L = curT().legal; if (L) send({ type: L.canCheck ? 'check' : 'call' }); },
-  rzon() { const T = curT(); if (!T.legal) return; if (CHAT.open) CHAT.show(false); // 금액을 고를 때는 테이블로
-    rz = { to: presets(T)[1][1] }; bar(T, NET.on ? NET : S.game); }, rzoff() { rz = null; bar(curT(), NET.on ? NET : S.game); },
+  rzon() { const T = curT(); if (!T.legal) return; 
+    rz = { to: presets(T)[1][1] }; bar(T, NET.on ? NET : S.game); }, rzoff() { rz = null; if (NET.on) NET.draw(); else bar(curT(), S.game); },
   to(b) { setRz(+b.dataset.v); }, step(b) { setRz(rz.to + +b.dataset.v * curT().bb); }, rzgo() { if (rz) send({ type: 'raise', to: rz.to }); },
   sound() { S.set.sound = !S.set.sound; save(); SND.set(); const N = NET.on ? NET : S.game; render(curT(), N); }, skip, next() { $('#sheet').hidden = true; nextHand(); }, review() { const G = NET.on ? NET : S.game; review(G, curT()); },
   rvchart(b) { const G = NET.on ? NET : S.game, c = G.rv[+b.dataset.i].chart, y = $('#sheet').scrollTop; ch = { b: c.b, s: c.s, t: c.t }; backTo = () => { review(G, curT()); $('#sheet').scrollTop = y; }; chart(); },
@@ -1712,6 +1748,7 @@ for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   if (b.closest('#bar') && Date.now() - barAt < 220) return; // 버튼이 막 바뀌었을 때 잘못 누름 막기
+  if (b.closest('#bar') && (CHAT.open || CHAT.typing) && !['fold', 'call', 'nnext'].includes(b.dataset.a)) CHAT.show(false); // 금액을 고르거나 복기를 볼 때는 테이블로
   const f = ACT[b.dataset.a]; if (f) f(b);
 });
 document.addEventListener('input', e => {
@@ -1721,7 +1758,7 @@ document.addEventListener('input', e => {
   else if (t.dataset.play) play((NET.on ? NET : S.game).rv[+t.dataset.play], +t.dataset.play, +t.value);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); if (e.target.id === 'ct' && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); CACT.csend(); } });
-document.addEventListener('mousedown', e => { if (e.target.closest('[data-a=csend]')) e.preventDefault(); }); // 보낸 뒤에도 자판을 그대로 둠
+document.addEventListener('mousedown', e => { if (e.target.closest('[data-a=csend]') || (CHAT.typing && e.target.closest('#bar button,#feed'))) e.preventDefault(); }); // 보낸 뒤에도 자판을 그대로 둠
 addEventListener('online', () => { if (NET.on) NET.loop(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (NET.on) NET.loop(); else checkVersion(); if (view === 'game' && !NET.on) loop(); } });
 home();
