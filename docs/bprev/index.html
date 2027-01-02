@@ -283,7 +283,8 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 #who .dw{height:13px;margin-top:1px;gap:2px}#who .dw i{width:14px;height:13px;line-height:13px;font-size:10px;border-radius:4px}
 .game.typing #feed{order:4;flex:1 1 20px;height:auto;min-height:20px;margin:5px 12px 2px;padding:5px 9px;border-radius:14px;background:rgba(3,7,18,.62)}
 .game.typing #cin{order:5;flex:none;padding:3px 12px 7px}
-.game.typing.low #feed{padding:0 6px;background:none}
+.game.typing.low #feed{padding:0 6px;background:none;min-height:0;margin:0 12px}
+.game.typing.low .bar{flex-direction:row;flex-wrap:wrap}.game.typing.low .tip{flex:1 0 100%}.game.typing.low .ups{flex:3;gap:5px}.game.typing.low .ups button{padding:0 1px 3px;font-size:14px}.game.typing.low .acts.bt{flex:2.3;gap:5px;grid-template-columns:1fr 1.2fr}.game.typing.low .acts.solo{flex:1}.game.typing.low #who .wd{display:none}.game.typing.low #cin{padding:2px 12px 5px}
 
 
 /* ---- 같이 하기 ---- */
@@ -1200,7 +1201,7 @@ const CHAT = {
     if (!this.typing || !v) { g.style.height = g.style.top = ''; g.classList.remove('kb'); return; }
     let h = v.height; const up = window.innerHeight - h > 120;
     if (this.typing && up) this.kbh = window.innerHeight - h; else if (this.typing && Date.now() - this.t0 < 700) h -= this.kbh || Math.round(h * .46); // 자판이 다 올라오기 전에도 글 칸이 자판 자리 밑에 깔리지 않게
-    g.style.height = h + 'px'; g.style.top = v.offsetTop + 'px'; g.classList.toggle('kb', h < 420); g.classList.toggle('low', h < 262); this.end();
+    g.style.height = h + 'px'; g.style.top = v.offsetTop + 'px'; g.classList.toggle('kb', h < 420); g.classList.toggle('low', h < 310); this.end();
   },
   rows(big) { return this.list.length ? this.list.map(m => `<p class="${m.me ? 'my' : ''}">${big && !m.me ? avatar(m.n, m.f != null ? '#p' + m.f : Array.from(m.n)[0]) : ''}<b>${m.me ? '나' : esc(m.n)}</b><span class="${isEmo(m.t) ? 'emo' : ''}">${esc(m.t)}</span></p>`).join('') : '<p class="no">아직 나눈 말이 없어요</p>'; },
   past() { this.un = 0; sheet('지난 말', `<div id="past">${this.rows(true)}</div>`); const s = $('#sheet'); s.scrollTop = s.scrollHeight; if (NET.T) this.draw(NET.T); },
