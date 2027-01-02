@@ -29,13 +29,13 @@ h1,h2,h3,p{margin:0}
 .n{font-family:var(--num);font-variant-numeric:tabular-nums}
 
 /* ---- 첫 화면 ---- */
-.home{max-width:480px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:18px}
+.home{max-width:480px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:14px}
 .hero{display:flex;align-items:center;gap:18px}
 .hero h1{font-size:33px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
 .hero p{color:var(--soft);font-size:15px;margin-top:4px}
 .fan{position:relative;width:92px;height:92px;flex:none}
 .fan .c{position:absolute;top:8px;left:18px;--w:54px;transform-origin:50% 110%}
-.fan .c:first-child{transform:rotate(-13deg)}.fan .c:last-child{transform:rotate(11deg)}
+.fan .c:first-child{transform:translateX(-17px) rotate(-12deg)}.fan .c:last-child{transform:translateX(17px) rotate(10deg)}
 .opt{display:grid;gap:7px}
 .opt>span{font-size:14px;color:var(--soft)}
 .seg{display:flex;background:var(--rail);border-radius:13px;padding:4px;gap:4px}
@@ -72,7 +72,7 @@ h1,h2,h3,p{margin:0}
 .mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
 .pot{font-size:15px;color:var(--soft)}.pot b{color:var(--ink);font-size:20px;font-weight:800;margin-left:4px}
 .board{display:flex;gap:4px;justify-content:center}
-.board .c{--w:clamp(28px,9.9vw,43px)}
+.board .c{--w:clamp(27px,9.6vw,43px)}
 .say{min-height:20px;font-size:13px;color:var(--soft);line-height:1.35;padding:0 2px}
 .seat{width:80px;display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;border-radius:14px;padding:3px 1px;line-height:1.2}
 .seat .hd{height:36px;display:flex;align-items:center;justify-content:center;position:relative}
@@ -125,6 +125,7 @@ input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:rgba
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 5px rgba(0,0,0,.45)}
 input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0}
 .badge{display:inline-block;min-width:20px;border-radius:10px;background:var(--bad);color:#fff;font:800 13px/20px var(--num);padding:0 6px;margin-left:6px}
+@media(min-height:640px){.seat .hd{height:42px}.av{width:39px;height:39px;font-size:23px}.mini .c{--w:20px}.face .c{--w:29px}.st{font-size:14px}.do{font-size:12px}}
 @media(max-height:600px){.seat .hd{height:32px}.av{width:30px;height:30px;font-size:17px}.face .c{--w:23px}.acts button{min-height:48px}.seat{padding:1px}}
 @media(max-height:520px){.clock{padding-top:2px;padding-bottom:2px}.seat .hd{height:27px}.av{width:26px;height:26px;font-size:15px}.face .c{--w:20px}.st{font-size:12px}.do{line-height:14px;min-height:14px;font-size:11px}.me{padding-top:4px}.me .l2{font-size:18px}.bar{padding-bottom:6px;gap:4px}.acts button{min-height:44px}.pre button{min-height:34px}.sl button,input[type=range]{min-height:36px;height:36px}.rzon .me{padding-bottom:0}.rzon .me .l1{display:none}}
 
@@ -190,7 +191,7 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 <body>
 <div id="app"></div>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" hidden></div>
-<div id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+<div id="live" aria-live="polite" style="position:fixed;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 <script>
 {
 // ===== 규칙 엔진 (화면과 무관) =====
@@ -991,15 +992,16 @@ function home() {
   </main>`;
 }
 function lastOf(T, seat) { for (let i = T.log.length - 1; i >= 0; i--) { const e = T.log[i]; if (e.seat === seat && e.type !== 'back') return e; } return null; }
+const short = x => x >= 10000 ? Math.round(x / 100) / 100 + '만' : num(x);
 function doing(T, p) { // 자리 아래에 적는 마지막 행동
   if (T.phase === 'end' && T.result.won[p.seat]) return ['w', '+' + num(T.result.won[p.seat])];
   if (p.out) return ['', p.place ? p.place + '등' : '탈락'];
   const e = lastOf(T, p.seat);
   if (p.folded) return ['', '폴드'];
-  if (p.allin) return ['a', '올인' + (p.bet ? ' ' + num(p.bet) : '')];
+  if (p.allin) return ['a', '올인' + (p.bet ? ' ' + short(p.bet) : '')];
   if (T.phase === 'end' && p.stack === 0) return ['', p.place + '등'];
   if (!e || e.street !== T.street || T.phase === 'end') return ['', ''];
-  return e.type === 'raise' ? ['a', (e.isBet ? '벳 ' : '레이즈 ') + num(e.to)] : e.type === 'call' ? ['p', '콜 ' + num(p.bet)] : e.type === 'check' ? ['p', '체크'] : ['p', num(p.bet)];
+  return e.type === 'raise' ? ['a', (e.isBet ? '벳 ' : '레이즈 ') + short(e.to)] : e.type === 'call' ? ['p', '콜 ' + short(p.bet)] : e.type === 'check' ? ['p', '체크'] : ['p', num(p.bet)];
 }
 function seatHtml(T, p, N) {
   const [k, t] = doing(T, p), cls = p.out ? 'out' : (p.folded ? 'fold ' : '') + (T.toAct === p.seat ? 'on' : '');
@@ -1055,7 +1057,7 @@ function bar(T, N) {
   if (L && rz) {
     mode = 'rz'; const v = rz.to, all = v >= L.maxTo;
     html = `<div class="rz"><div class="pre">${presets(T).map(([t, x]) => `<button data-a="to" data-v="${x}">${t}</button>`).join('')}</div>
-      <div class="sl"><button data-a="step" data-v="-1" aria-label="줄이기">−</button><input type="range" id="rg" min="${L.minTo}" max="${L.maxTo}" step="100" value="${v}" style="--p:${pctOf(v, L)}%" aria-label="금액"><button data-a="step" data-v="1" aria-label="늘리기">+</button></div>
+      <div class="sl"><button data-a="step" data-v="-1" aria-label="줄이기">−</button><input type="range" id="rg" min="0" max="1000" value="${pctOf(v, L) * 10}" style="--p:${pctOf(v, L)}%" aria-label="금액" aria-valuetext="${num(v)}"><button data-a="step" data-v="1" aria-label="늘리기">+</button></div>
       <div class="acts two"><button data-a="rzoff">취소</button><button class="up" data-a="rzgo" id="rgo">${rzText(v, L, all)}</button></div></div>`;
   } else if (L) {
     mode = 'act';
@@ -1074,7 +1076,8 @@ function bar(T, N) {
   $('#game').classList.toggle('rzon', mode === 'rz');
   set(el, html);
 }
-const pctOf = (v, L) => L.maxTo > L.minTo ? Math.round((v - L.minTo) / (L.maxTo - L.minTo) * 100) : 100;
+// 막대는 작은 금액 쪽이 촘촘하게 움직임
+const pctOf = (v, L) => L.maxTo > L.minTo ? Math.round(Math.sqrt((v - L.minTo) / (L.maxTo - L.minTo)) * 1000) / 10 : 100;
 const rzText = (v, L, all) => `${all ? '올인' : L.isBet ? '벳' : '레이즈'} <span class="n">${num(v)}</span>`;
 function presets(T) {
   const L = T.legal, fix = x => Math.max(L.minTo, Math.min(L.maxTo, Math.round(x / 100) * 100)), pot = f => fix(T.cur + (T.pot + L.toCall) * f);
@@ -1083,7 +1086,7 @@ function presets(T) {
   return a.concat([['올인', L.maxTo]]);
 }
 function curT() { return NET.on ? NET.T : HE.tableView(S.game.g, 0); }
-function setRz(v) { const T = curT(), L = T.legal; if (!L) return; v = Math.max(L.minTo, Math.min(L.maxTo, v)); if (v !== L.maxTo) v = Math.max(L.minTo, Math.round(v / 100) * 100); rz.to = v; const r = $('#rg'); if (r) { r.value = v; r.style.setProperty('--p', pctOf(v, L) + '%'); $('#rgo').innerHTML = rzText(v, L, v >= L.maxTo); $('#bar')._h = ''; } }
+function setRz(v, drag) { const T = curT(), L = T.legal; if (!L) return; v = Math.max(L.minTo, Math.min(L.maxTo, v)); if (v !== L.maxTo) v = Math.max(L.minTo, Math.round(v / 100) * 100); rz.to = v; const r = $('#rg'); if (r) { if (!drag) r.value = pctOf(v, L) * 10; r.setAttribute('aria-valuetext', num(v)); r.style.setProperty('--p', pctOf(v, L) + '%'); $('#rgo').innerHTML = rzText(v, L, v >= L.maxTo); $('#bar')._h = ''; } }
 
 // ===== 읽는 화면 =====
 let backTo = null;
@@ -1093,22 +1096,22 @@ function closeSheet() { if (backTo) { const f = backTo; backTo = null; f(); retu
 function barRow(name, v, cls = '') { return `<div class="b"><span>${name}</span><span class="t ${cls}"><i style="width:${Math.round(v * 100)}%"></i></span><b>${pc(v)}</b></div>`; }
 function review(G, T) {
   const rv = G.rv, me = T.players[T.seat], c = { good: 0, ok: 0, bad: 0 }; rv.forEach(r => c[r.g]++);
-  const first = rv[0];
+  const first = rv[0], cand = rv.map((r, i) => i).filter(i => rv[i].bars && rv[i].bars.slide), sl = cand.length ? (cand.find(i => rv[i].g === 'bad') ?? cand[0]) : -1; // 움직이는 막대는 한 번만
   const body = rv.map((r, i) => {
     let x = `<section class="rv"><div class="h"><b>${HE.STREETS[r.street]}</b><span class="v ${r.g}">${r.verdict}</span></div>`;
     if (r.board.length) x += `<div class="bd">${r.board.map(k => card(k)).join('')}</div>`;
     x += `<p class="soft">${esc(r.situ)}</p><div class="ch"><span>내 선택</span><b>${esc(r.mine)}</b>${r.better ? `<span>${r.g === 'bad' ? '더 나은 선택' : '이것도 좋아요'}</span><b>${esc(r.better)}</b>` : ''}</div>`;
-    if (r.bars) { const e = r.bars.adj || r.bars.eq; x += `<div class="bars">${barRow('이길 확률', r.bars.eq)}${r.bars.adj ? barRow('챙기는 몫', r.bars.adj) : ''}${r.bars.need != null ? barRow('필요한 확률', r.bars.need, 'need') : ''}</div>`; if (r.bars.slide) x += `<p class="soft n">필요한 확률 = 콜 ÷ (팟 + 콜) = ${num(r.bars.call)} ÷ (${num(r.bars.pot)} + ${num(r.bars.call)}) = ${pc(r.bars.need)}</p>`; r._e = e; }
+    if (r.bars) { const e = r.bars.adj || r.bars.eq; x += `<div class="bars">${barRow('이길 확률', r.bars.eq)}${r.bars.adj ? barRow('챙기는 몫', r.bars.adj) : ''}${r.bars.need != null ? barRow('필요한 확률', r.bars.need, 'need') : ''}</div>`; if (r.bars.slide && i !== sl) x += `<p class="soft n">필요한 확률 = 콜 ÷ (팟 + 콜) = ${num(r.bars.call)} ÷ (${num(r.bars.pot)} + ${num(r.bars.call)}) = ${pc(r.bars.need)}</p>`; r._e = e; }
     if (r.ev) { const m = Math.max(1, ...r.ev.map(v => Math.abs(v[1]))); x += `<p class="soft" style="margin-top:10px">평균으로 얼마나 벌거나 잃나</p><div class="evs">${r.ev.map(([n, v]) => `<div><span>${n}</span><span class="x ${v < 0 ? 'neg' : ''}"><i style="width:${Math.round(Math.abs(v) / m * 55)}%"></i>${v > 0.05 ? '+' : ''}${bbs(v)}</span></div>`).join('')}</div>`; }
     x += r.why.map(w => `<p>${esc(w)}</p>`).join('');
-    if (r.bars && r.bars.slide) x += `<div class="play"><p>콜 금액을 움직여 보세요. 비쌀수록 더 자주 이겨야 해요.</p><p class="f" id="pf${i}"></p><input type="range" data-play="${i}" min="0" max="100" value="${Math.round(Math.sqrt(Math.min(1, r.bars.call / (3 * r.bars.pot))) * 100)}" aria-label="콜 금액"><p id="pv${i}"></p></div>`;
+    if (i === sl) x += `<div class="play"><p>필요한 확률 = 콜 ÷ (팟 + 콜). 콜 금액을 움직여 보세요.</p><p class="f" id="pf${i}"></p><input type="range" data-play="${i}" min="0" max="100" value="${Math.round(Math.sqrt(Math.min(1, r.bars.call / (3 * r.bars.pot))) * 100)}" aria-label="콜 금액"><p id="pv${i}"></p></div>`;
     if (r.chart) x += `<button class="lnk" data-a="rvchart" data-i="${i}">올인 표에서 칩과 자리를 바꿔 보기</button>`;
     return x + '</section>';
   }).join('');
   sheet('복기', `<div class="sum">${face(first ? first.cards : me.cards)}<p>${rv.length}번 골랐어요.<br><span class="v good">좋은 선택 ${c.good}</span>${c.ok ? `, <span class="v ok">비슷 ${c.ok}</span>` : ''}${c.bad ? `, <span class="v bad">아쉬움 ${c.bad}</span>` : ''}</p></div>${body}
     <p class="soft">내가 그때 볼 수 있던 것만으로 따졌어요. 이겼는지 졌는지, 상대가 실제로 무엇을 들었는지는 보지 않았어요. 이길 확률은 상대의 행동으로 가질 만한 패를 짐작해 많이 돌려 본 어림값이라, 상대가 달리 치면 달라져요. 상금이 걸린 막판에는 조금 더 조심하는 게 보통이에요.</p>
     ${NET.on || G.done ? '' : '<button class="big" data-a="next">다음 판</button>'}`);
-  rv.forEach((r, i) => { if (r.bars && r.bars.slide) play(r, i, null); });
+  if (sl >= 0) play(rv[sl], sl, null);
 }
 function play(r, i, v) {
   const inp = document.querySelector(`[data-play="${i}"]`), pot = r.bars.pot, e = r.bars.adj || r.bars.eq;
@@ -1202,7 +1205,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'rg') { const v = +t.value, L = curT().legal; setRz(v >= L.maxTo - 99 ? L.maxTo : v); }
+  if (t.id === 'rg') { const L = curT().legal; if (L) setRz(L.minTo + (L.maxTo - L.minTo) * (t.value / 1000) ** 2, true); }
   else if (t.id === 'crs') { ch.s = +t.value; drawChart(); } else if (t.id === 'crb') { ch.b = 9 - +t.value; drawChart(); }
   else if (t.dataset.play) play((NET.on ? NET : S.game).rv[+t.dataset.play], +t.dataset.play, +t.value);
 });
