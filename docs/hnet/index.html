@@ -1211,9 +1211,9 @@ function bar(T, N) {
   if (nb) [mode, html] = nb;
   else if (L && rz) {
     mode = 'rz'; const v = rz.to, all = v >= L.maxTo;
-    html = `<div class="rz">${NET.on ? '<div class="tip">얼마나 낼까요? <b id="tl" class="n"></b></div>' : ''}<div class="pre">${presets(T).map(([t, x]) => `<button data-a="to" data-v="${x}">${t}</button>`).join('')}</div>
+    html = `<div class="rz"><div class="pre">${presets(T).map(([t, x]) => `<button data-a="to" data-v="${x}">${t}</button>`).join('')}</div>
       <div class="sl"><button data-a="step" data-v="-1" aria-label="줄이기">−</button><input type="range" id="rg" min="0" max="1000" value="${pctOf(v, L) * 10}" style="--p:${pctOf(v, L)}%" aria-label="금액" aria-valuetext="${num(v)}"><button data-a="step" data-v="1" aria-label="늘리기">+</button></div>
-      <div class="acts two"><button data-a="rzoff">취소</button><button class="up" data-a="rzgo" id="rgo">${rzText(v, L, all)}</button></div></div>`;
+      <div class="acts two"><button data-a="rzoff">취소${NET.on ? '<small><b id="tl" class="n"></b> 남음</small>' : ''}</button><button class="up" data-a="rzgo" id="rgo">${rzText(v, L, all)}</button></div></div>`;
   } else if (L) {
     mode = 'act';
     const tip = (NET.on ? (NET.tip(T) || '') : hint(T)) || (L.canCheck ? '돈을 더 내지 않고 넘길 수 있어요' : `<b class="n">${num(L.toCall)}</b> 더 내면 계속할 수 있어요`);
