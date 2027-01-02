@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>홀덤 연습</title>
+<meta name="description" content="가짜 칩으로 컴퓨터 상대들과 치는 텍사스 홀덤 대회 연습이에요. 한 판이 끝나면 어떻게 쳤으면 좋았는지 복기해 줘요.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="홀덤 연습">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2a0f1d">
+<style>
+:root{color-scheme:dark;--room:#2a0f1d;--felt:#6a1d3a;--felt2:#541530;--rail:#3c1428;--ink:#fff;--soft:#e2bccb;--gold:#f4c453;--goldink:#3a2400;--card:#fff;--blk:#1d1720;--red:#cf1f3a;
+--paper:#faf6f8;--pink:#2b1621;--psoft:#755c68;--pline:#e8dbe1;--good:#1f7a55;--ok:#8a5a00;--bad:#b3263c;
+--num:ui-rounded,"SF Pro Rounded","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+--mc:clamp(44px,8.6vh,62px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--room);overscroll-behavior:none}
+body{color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums}
+
+/* ---- 첫 화면 ---- */
+.home{max-width:480px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:18px}
+.hero{display:flex;align-items:center;gap:18px}
+.hero h1{font-size:33px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.hero p{color:var(--soft);font-size:15px;margin-top:4px}
+.fan{position:relative;width:92px;height:92px;flex:none}
+.fan .c{position:absolute;top:8px;left:18px;--w:54px;transform-origin:50% 110%}
+.fan .c:first-child{transform:rotate(-13deg)}.fan .c:last-child{transform:rotate(11deg)}
+.opt{display:grid;gap:7px}
+.opt>span{font-size:14px;color:var(--soft)}
+.seg{display:flex;background:var(--rail);border-radius:13px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:42px;border-radius:10px;background:none;color:var(--soft);font-weight:600;font-size:15px;padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--pink)}
+.big{min-height:54px;border-radius:15px;font-size:18px;font-weight:800;width:100%;background:var(--gold);color:var(--goldink)}
+.big.sub{background:var(--rail);color:var(--ink);font-weight:700;font-size:16px;min-height:50px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fine{font-size:13px;color:var(--soft)}
+.err{color:#ffb3bd;font-size:14px}
+
+/* ---- 카드 ---- */
+.c{--w:30px;width:var(--w);height:calc(var(--w)*1.4);border-radius:calc(var(--w)*.14);background:var(--card);color:var(--blk);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-family:var(--num);font-weight:800;flex:none;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.c b{font-size:calc(var(--w)*.58);letter-spacing:-.06em;font-weight:800}
+.c i{font-style:normal;font-size:calc(var(--w)*.5);margin-top:calc(var(--w)*.02);font-family:system-ui,sans-serif}
+.c.r{color:var(--red)}
+.c.back{background:repeating-linear-gradient(45deg,#f4c453 0 2px,#b98a24 2px 5px);border:2px solid #fff}
+.c.slot{background:rgba(0,0,0,.16);box-shadow:none}
+.c.dim{opacity:.38}
+.c.hit{box-shadow:0 0 0 2.5px var(--gold)}
+.c.new{animation:flip .32s ease-out both}
+@keyframes flip{from{transform:rotateY(88deg)}to{transform:none}}
+
+/* ---- 테이블 ---- */
+.game{height:100vh;height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:hidden}
+.clock{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 14px;flex:none}
+.clock .lv{display:grid;line-height:1.2;margin-right:auto}
+.clock .lv b{font-size:17px;font-weight:800}
+.clock .lv span{font-size:12px;color:var(--soft)}
+.clock button{min-width:44px;min-height:40px;border-radius:12px;background:var(--rail);font-weight:700;font-size:14px;padding:0 12px}
+.table{flex:1 1 auto;min-height:0;margin:0 6px;border-radius:34px;background:radial-gradient(90% 70% at 50% 45%,var(--felt),var(--felt2));border:5px solid var(--rail);display:grid;grid-template-columns:minmax(68px,23%) 1fr minmax(68px,23%);grid-template-rows:auto minmax(0,1fr);padding:6px 3px;gap:2px}
+.top{grid-column:1/4;display:flex;justify-content:space-evenly}
+.side{display:flex;flex-direction:column;justify-content:space-evenly;align-items:center}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.pot{font-size:15px;color:var(--soft)}.pot b{color:var(--ink);font-size:20px;font-weight:800;margin-left:4px}
+.board{display:flex;gap:4px;justify-content:center}
+.board .c{--w:clamp(28px,9.9vw,43px)}
+.say{min-height:20px;font-size:13px;color:var(--soft);line-height:1.35;padding:0 2px}
+.seat{width:80px;display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;border-radius:14px;padding:3px 1px;line-height:1.2}
+.seat .hd{height:36px;display:flex;align-items:center;justify-content:center;position:relative}
+.av{width:34px;height:34px;border-radius:50%;background:var(--rail);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;position:relative;box-shadow:0 0 0 2px transparent}
+.seat.on .av{box-shadow:0 0 0 3px var(--gold)}
+.mini{display:flex;margin-left:-5px;z-index:1}
+.mini .c{--w:17px;border-width:1.5px}.mini .c+.c{margin-left:-8px}
+.face{display:flex;gap:2px}.face .c{--w:26px}
+.dbtn{position:absolute;left:-7px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:#fff;color:var(--pink);font:800 11px/17px var(--num);text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.4);z-index:2}
+.nm{font-size:12px;display:flex;align-items:center;gap:3px;white-space:nowrap;max-width:100%}
+.nm span{overflow:hidden;text-overflow:ellipsis}
+.ps{font:800 10.5px/15px var(--num);padding:0 4px;border-radius:5px;background:rgba(0,0,0,.32);color:#fff;letter-spacing:-.01em}
+.ps.bt{background:#fff;color:var(--pink)}
+.st{font-size:13px;font-weight:700}
+.do{font-size:11.5px;line-height:16px;min-height:16px;border-radius:8px;padding:0 6px;white-space:nowrap}
+.do.p{background:rgba(0,0,0,.34);color:#fff}.do.a{background:var(--gold);color:var(--goldink);font-weight:700}.do.w{background:#fff;color:var(--pink);font-weight:800}
+.seat.fold .hd,.seat.fold .nm,.seat.fold .st{opacity:.42}
+.seat.fold .do{color:var(--soft)}
+.seat.out{opacity:.38}
+.me{display:flex;align-items:center;gap:12px;padding:7px 14px 3px;flex:none}
+.me .hole{display:flex;gap:4px;border-radius:10px;position:relative}
+.me .hole .c{--w:var(--mc)}
+.me.fold .hole{opacity:.4}
+.me .inf{flex:1;display:grid;gap:1px;line-height:1.3}
+.me .l1{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--soft)}
+.me .ps{font-size:13px;line-height:19px;padding:0 7px;border-radius:6px}
+.me.on .ps{background:var(--gold);color:var(--goldink)}
+.me .l2{font-size:21px;font-weight:800}.me .l2 small{font-size:14px;color:var(--soft);font-weight:700;margin-left:6px}
+.me .l3{font-size:14px;font-weight:600}
+.me .dbtn{position:static;flex:none}
+.bar{flex:none;padding:2px 12px 10px;display:grid;gap:6px}
+.tip{font-size:13.5px;color:var(--soft);min-height:20px;text-align:center;line-height:1.4}
+.tip b{color:var(--ink)}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acts.two{grid-template-columns:1fr 1.5fr}
+.acts.one{grid-template-columns:1fr}
+.acts button{min-height:54px;border-radius:15px;font-weight:800;font-size:17px;line-height:1.15;background:var(--rail)}
+.acts button small{display:block;font:700 14px/1.2 var(--num);opacity:.85}
+.acts button.go{background:#fff;color:var(--pink)}
+.acts button.up{background:var(--gold);color:var(--goldink)}
+.acts button:disabled{opacity:.3}
+.rz{display:grid;gap:7px}
+.pre{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pre button{min-height:38px;border-radius:11px;background:var(--rail);font-size:13.5px;font-weight:700;padding:0 2px}
+.sl{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}
+.sl button{min-height:42px;border-radius:12px;background:var(--rail);font-size:22px;font-weight:700}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:42px;background:none;margin:0;touch-action:pan-x}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--gold) var(--p,0%),rgba(255,255,255,.2) var(--p,0%))}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:rgba(255,255,255,.2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0}
+.badge{display:inline-block;min-width:20px;border-radius:10px;background:var(--bad);color:#fff;font:800 13px/20px var(--num);padding:0 6px;margin-left:6px}
+@media(max-height:600px){.seat .hd{height:32px}.av{width:30px;height:30px;font-size:17px}.face .c{--w:23px}.acts button{min-height:48px}.seat{padding:1px}}
+@media(max-height:520px){.clock{padding-top:2px;padding-bottom:2px}.seat .hd{height:27px}.av{width:26px;height:26px;font-size:15px}.face .c{--w:20px}.st{font-size:12px}.do{line-height:14px;min-height:14px;font-size:11px}.me{padding-top:4px}.me .l2{font-size:18px}.bar{padding-bottom:6px;gap:4px}.acts button{min-height:44px}.pre button{min-height:34px}.sl button,input[type=range]{min-height:36px;height:36px}.rzon .me{padding-bottom:0}.rzon .me .l1{display:none}}
+
+/* ---- 읽는 화면(복기·도움말) ---- */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--paper);color:var(--pink);color-scheme:light;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet .in{max-width:520px;margin:0 auto;padding:0 18px calc(env(safe-area-inset-bottom) + 26px)}
+.sheet header{position:sticky;top:0;background:var(--paper);display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 8px) 0 8px;z-index:2}
+.sheet header h2{font-size:21px;font-weight:800}
+.sheet header button{min-height:42px;padding:0 16px;border-radius:12px;background:var(--pink);color:#fff;font-weight:700;font-size:15px}
+.sheet h3{font-size:17px;font-weight:800;margin:22px 0 6px}
+.sheet p,.sheet li{font-size:15.5px;line-height:1.6}
+.sheet .soft{color:var(--psoft);font-size:14px}
+.sheet .big{background:var(--pink);color:#fff;margin-top:18px}
+.sheet .seg{background:#efe3e8}.sheet .seg button{color:var(--psoft)}.sheet .seg button[aria-pressed=true]{background:var(--pink);color:#fff}
+.sheet .c{box-shadow:0 0 0 1px #d9c9d0}
+.sheet .c.hit{box-shadow:0 0 0 2.5px var(--gold)}
+.sum{display:flex;gap:12px;align-items:center;padding:6px 0 2px}
+.sum .face .c{--w:42px}
+.rv{border-top:1px solid var(--pline);padding:16px 0 18px}
+.rv .h{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.rv .h b{font-size:17px}
+.v{font-weight:800;font-size:14.5px}
+.v.good{color:var(--good)}.v.ok{color:var(--ok)}.v.bad{color:var(--bad)}
+.rv .bd{display:flex;gap:4px;margin:8px 0 2px}.rv .bd .c{--w:32px}
+.rv .ch{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:10px 0;font-size:15.5px}
+.rv .ch span{color:var(--psoft)}.rv .ch b{font-weight:800}
+.rv p+p{margin-top:6px}
+.bars{margin:12px 0;display:grid;gap:8px;font-size:14px}
+.bars .b{display:grid;grid-template-columns:92px 1fr 42px;gap:8px;align-items:center}
+.bars .t{height:14px;border-radius:7px;background:#ecdfe5;overflow:hidden}
+.bars .t i{display:block;height:100%;border-radius:7px;background:var(--felt)}
+.bars .t.need i{background:#c9a13a}
+.bars .b b{text-align:right;font-family:var(--num)}
+.play{background:#f3e9ee;border-radius:16px;padding:12px 14px;margin-top:10px}
+.play p{font-size:14.5px}
+.play .f{font-family:var(--num);font-weight:700;font-size:16px;margin:4px 0}
+.sheet input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--felt) var(--p,0%),#dccbd3 var(--p,0%))}
+.sheet input[type=range]::-moz-range-track{background:#dccbd3}
+.evs{display:grid;gap:5px;margin:12px 0;font-size:14.5px}
+.evs div{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}
+.evs .x{display:flex;align-items:center;gap:6px;font-weight:700;font-family:var(--num)}
+.evs .x i{height:14px;border-radius:4px;background:var(--felt);display:block;min-width:2px}
+.evs .neg i{background:#cfbcc5}
+.lnk{background:none;color:#8c1f49;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:8px 0;font-size:15px;min-height:40px}
+.grid{display:grid;grid-template-columns:repeat(13,1fr);gap:1.5px;margin:10px 0}
+.grid button{aspect-ratio:1;border-radius:3px;background:#eadde3;color:#7b636e;font:700 9.5px/1 var(--num);padding:0;letter-spacing:-.03em}
+.grid button.y{background:var(--felt);color:#fff}
+.grid button.m{background:#d79fb4;color:var(--pink)}
+.grid button.me1{outline:3px solid var(--gold);outline-offset:0;z-index:1;position:relative}
+.ranks{display:grid;gap:10px;margin-top:8px}
+.ranks div{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700}
+.ranks .c{--w:26px}.ranks .fv{display:flex;gap:2px}
+.tb{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+.tb td,.tb th{padding:7px 4px;border-bottom:1px solid var(--pline);text-align:left;vertical-align:top}
+.tb th{font-weight:800;white-space:nowrap;padding-right:12px}
+.tb tr.cur{background:#f6e7c4}
+.sheet dl{margin:0}.sheet dt{font-weight:800;margin-top:10px}.sheet dd{margin:0;font-size:15.5px}
+.log{font-size:15px;line-height:1.75}
+.log b{display:block;margin-top:8px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" hidden></div>
+<div id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+<script>
+{
+// ===== 규칙 엔진 (화면과 무관) =====
+// 카드: 0~51 정수. 숫자 = c>>2 (0=2 … 12=A), 무늬 = c&3 (0♠ 1♥ 2♦ 3♣)
+const HE = (() => {
+  const RN = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const SU = ['♠', '♥', '♦', '♣'];
+  const UNIT = 100; // 가장 작은 칩. 모든 칩 수는 100의 배수
+  const STREETS = ['프리플랍', '플랍', '턴', '리버'];
+  const CATS = ['하이카드', '원 페어', '투 페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시'];
+  // 대회에서 흔한 블라인드 표 [스몰, 빅]. 앤티는 빅 블라인드 자리가 빅 블라인드만큼 혼자 냄(BB 앤티)
+  const LEVELS = [[100, 200], [200, 300], [200, 400], [300, 500], [300, 600], [400, 800], [500, 1000], [600, 1200], [800, 1600], [1000, 2000], [1500, 2500], [1500, 3000], [2000, 4000], [3000, 5000], [3000, 6000], [4000, 8000], [5000, 10000], [6000, 12000], [10000, 15000], [10000, 20000], [15000, 30000], [20000, 40000], [30000, 60000], [50000, 100000]];
+
+  // ---- 족보 ----
+  function stHigh(m) { // 스트레이트 맨 위 숫자, 없으면 -1
+    for (let h = 12; h >= 4; h--) if (((m >> (h - 4)) & 31) === 31) return h;
+    return (m & 0x100f) === 0x100f ? 3 : -1; // A-2-3-4-5
+  }
+  const cnt = new Int8Array(13), sm = new Int32Array(4), sc = new Int8Array(4);
+  function top(m, n) { // 높은 숫자 n개를 4비트씩 (모자라면 0으로 채움: 호출하는 쪽에서 n을 맞춘다)
+    let v = 0;
+    for (let r = 12; r >= 0 && n > 0; r--) if (m >> r & 1) { v = v << 4 | r; n--; }
+    return v;
+  }
+  function score(cs) { // 5~7장 중 가장 좋은 5장의 점수. 크면 이김, 같으면 비김
+    cnt.fill(0); sm.fill(0); sc.fill(0);
+    let m = 0;
+    for (let i = 0; i < cs.length; i++) { const r = cs[i] >> 2, s = cs[i] & 3; cnt[r]++; sm[s] |= 1 << r; sc[s]++; m |= 1 << r; }
+    for (let s = 0; s < 4; s++) if (sc[s] >= 5) {
+      const h = stHigh(sm[s]);
+      if (h >= 0) return 8 << 20 | h;
+    }
+    let q = -1, t = -1, p1 = -1, p2 = -1;
+    for (let r = 12; r >= 0; r--) {
+      if (cnt[r] === 4) { if (q < 0) q = r; }
+      else if (cnt[r] === 3 && t < 0) t = r;
+      else if (cnt[r] >= 2) { if (p1 < 0) p1 = r; else if (p2 < 0) p2 = r; }
+    }
+    if (q >= 0) return 7 << 20 | q << 4 | top(m & ~(1 << q), 1);
+    if (t >= 0 && p1 >= 0) return 6 << 20 | t << 4 | p1;
+    for (let s = 0; s < 4; s++) if (sc[s] >= 5) return 5 << 20 | top(sm[s], 5);
+    const h = stHigh(m);
+    if (h >= 0) return 4 << 20 | h;
+    if (t >= 0) return 3 << 20 | t << 8 | top(m & ~(1 << t), 2);
+    if (p2 >= 0) return 2 << 20 | p1 << 8 | p2 << 4 | top(m & ~(1 << p1) & ~(1 << p2), 1);
+    if (p1 >= 0) return 1 << 20 | p1 << 12 | top(m & ~(1 << p1), 3);
+    return top(m, 5);
+  }
+  function handName(v) {
+    const c = v >> 20, a = v >> 4 & 15, b = v & 15;
+    if (c === 8) return b === 12 ? '로열 플러시' : '스트레이트 플러시';
+    if (c === 7) return RN[a] + ' 포카드';
+    if (c === 6) return '풀하우스 (' + RN[a] + '·' + RN[b] + ')';
+    if (c === 5) return RN[v >> 16 & 15] + ' 플러시';
+    if (c === 4) return RN[b] + ' 스트레이트';
+    if (c === 3) return RN[v >> 8 & 15] + ' 트리플';
+    if (c === 2) return RN[v >> 8 & 15] + '·' + RN[a] + ' 투 페어';
+    if (c === 1) return RN[v >> 12 & 15] + ' 원 페어';
+    return RN[v >> 16 & 15] + ' 하이카드';
+  }
+  function best5(cs) { // 화면에 표시할, 족보를 이루는 5장
+    if (cs.length <= 5) return cs.slice();
+    const t = score(cs), n = cs.length;
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
+      const h = [cs[a], cs[b], cs[c], cs[d], cs[e]];
+      if (score(h) === t) return h;
+    }
+    return cs.slice(0, 5);
+  }
+  // 두 장만 있을 때의 이름
+  function pairName(c) {
+    const a = Math.max(c[0] >> 2, c[1] >> 2), b = Math.min(c[0] >> 2, c[1] >> 2);
+    return a === b ? RN[a] + ' 원 페어' : RN[a] + ' 하이카드';
+  }
+
+  // ---- 섞기 (치우침 없는 난수) ----
+  function randInt(n) {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      const u = new Uint32Array(1), lim = Math.floor(4294967296 / n) * n;
+      do crypto.getRandomValues(u); while (u[0] >= lim);
+      return u[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+  function shuffled(ri) {
+    const d = Array.from({ length: 52 }, (_, i) => i);
+    for (let i = 51; i > 0; i--) { const j = ri(i + 1); const t = d[i]; d[i] = d[j]; d[j] = t; }
+    return d;
+  }
+
+  // ---- 게임 ----
+  // 자리 번호는 시계 방향
+  function newGame({ n, stack, up = 10, ante = true }) {
+    return { n, up, ante, handNo: 0, button: -1, sb: -1, bb: -1, total: n * stack, h: null,
+      players: Array.from({ length: n }, (_, i) => ({ seat: i, stack, out: false, place: 0, cards: [], bet: 0, total: 0, folded: true, allin: false, level: null, start: stack })) };
+  }
+  const levelNo = (g, no = g.handNo) => Math.min(LEVELS.length - 1, g.up ? Math.floor((Math.max(1, no) - 1) / g.up) : 0);
+  function after(g, i, ok) { // i 다음 자리부터 시계 방향으로 조건에 맞는 첫 자리
+    for (let k = 1; k <= g.n; k++) { const j = (i + k) % g.n; if (ok(g.players[j])) return j; }
+    return -1;
+  }
+  const inGame = p => !p.out;
+
+  // 딜러에서 시계 방향으로 포지션 이름
+  const POS = { 2: ['SB', 'BB'], 3: ['BTN', 'SB', 'BB'], 4: ['BTN', 'SB', 'BB', 'CO'], 5: ['BTN', 'SB', 'BB', 'UTG', 'CO'], 6: ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'],
+    7: ['BTN', 'SB', 'BB', 'UTG', 'LJ', 'HJ', 'CO'], 8: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'LJ', 'HJ', 'CO'], 9: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO'] };
+  // 딜러 버튼이나 스몰 블라인드가 탈락한 빈자리에 놓일 수 있음(데드 버튼). 빈자리도 이름을 세되 표시는 안 함
+  function positions(g) {
+    const seats = []; let j = g.button;
+    do { if (!g.players[j].out || j === g.button || j === g.sb) seats.push(j); j = (j + 1) % g.n; } while (j !== g.button);
+    const r = {}; seats.forEach((s, i) => { if (!g.players[s].out) r[s] = POS[seats.length][i]; });
+    return r;
+  }
+
+  function startHand(g, ri = randInt) {
+    const ps = g.players;
+    ps.forEach(p => { if (p.stack <= 0) p.out = true; });
+    const alive = ps.filter(inGame);
+    if (alive.length < 2) throw new Error('두 명이 있어야 해요');
+    const first = g.handNo === 0; g.handNo++;
+    if (alive.length === 2) { // 둘이면 딜러가 스몰 블라인드. 빅 블라인드는 두 판 연속 내지 않음
+      g.bb = first ? alive[ri(2)].seat : after(g, g.bb, inGame);
+      g.sb = g.button = after(g, g.bb, inGame);
+    } else if (first) { g.button = alive[ri(alive.length)].seat; g.sb = after(g, g.button, inGame); g.bb = after(g, g.sb, inGame); }
+    else { g.button = g.sb; g.sb = g.bb; g.bb = after(g, g.bb, inGame); } // 대회 규칙: 빅 블라인드가 한 명씩 옮겨 가고 나머지가 따라옴
+    const [SB, BB] = LEVELS[levelNo(g)];
+    const deck = shuffled(ri);
+    const h = g.h = { lv: levelNo(g), sb: SB, bb: BB, deck, board: [], street: 0, cur: BB, minRaise: BB, toAct: -1, phase: 'act', log: [], open: false, dead: 0, result: null };
+    ps.forEach(p => { p.cards = []; p.bet = 0; p.total = 0; p.folded = p.out; p.allin = false; p.level = null; p.start = p.stack; });
+    for (let k = 0; k < 2; k++) { let j = g.button; for (let i = 0; i < alive.length; i++) { j = after(g, j, inGame); ps[j].cards.push(deck.pop()); } }
+    const s = ps[g.sb], b = ps[g.bb];
+    if (!s.out) { pay(s, SB); h.log.push({ seat: s.seat, street: 0, type: 'sb', amt: s.bet }); }
+    pay(b, BB); h.log.push({ seat: b.seat, street: 0, type: 'bb', amt: b.bet });
+    if (g.ante && b.stack > 0) { // 칩이 모자라면 블라인드를 먼저 채우고 남는 만큼만 앤티
+      const a = Math.min(BB, b.stack); b.stack -= a; h.dead = a; b.start -= a; if (!b.stack) b.allin = true;
+      h.log.push({ seat: b.seat, street: 0, type: 'ante', amt: a });
+    }
+    settle(g, g.bb);
+    return g;
+  }
+  function pay(p, amt) {
+    const a = Math.min(amt, p.stack);
+    p.stack -= a; p.bet += a; p.total += a;
+    if (p.stack === 0) p.allin = true;
+    return a;
+  }
+  const live = g => g.players.filter(p => !p.folded);
+  function target(g, p) { // 맞춰야 하는 금액
+    const l = live(g), others = l.filter(q => q !== p);
+    const lone = others.every(q => q.allin);
+    return { lone, to: lone ? Math.max(0, ...others.map(q => q.bet)) : g.h.cur };
+  }
+  function needs(g, p) {
+    if (p.folded || p.allin) return false;
+    const t = target(g, p);
+    return t.lone ? p.bet < t.to : (p.level === null || p.bet < t.to);
+  }
+  const pot = g => g.players.reduce((s, p) => s + p.total, 0) + (g.h && g.h.phase !== 'end' ? g.h.dead : 0);
+
+  function legal(g) {
+    const h = g.h;
+    if (!h || h.phase !== 'act') return null;
+    const p = g.players[h.toAct], t = target(g, p), max = p.bet + p.stack;
+    const toCall = Math.max(0, Math.min(p.stack, t.to - p.bet));
+    const canRaise = !t.lone && max > h.cur && (p.level === null || h.cur - p.level >= h.minRaise);
+    return { seat: p.seat, toCall, canCheck: toCall === 0, callAllin: toCall > 0 && toCall === p.stack, canRaise, minTo: Math.min(max, h.cur + h.minRaise), maxTo: max, isBet: h.cur === 0 };
+  }
+  function act(g, a) {
+    const L = legal(g); if (!L) throw new Error('지금은 행동할 수 없어요');
+    const h = g.h, p = g.players[h.toAct], before = pot(g);
+    const e = { seat: p.seat, street: h.street, type: a.type, pot: before, toCall: L.toCall };
+    if (a.type === 'fold') { if (L.canCheck) throw new Error('체크할 수 있으면 폴드하지 않아요'); p.folded = true; }
+    else if (a.type === 'check') { if (!L.canCheck) throw new Error('체크할 수 없어요'); }
+    else if (a.type === 'call') { if (L.canCheck) throw new Error('콜할 금액이 없어요'); e.amt = pay(p, L.toCall); }
+    else if (a.type === 'raise') {
+      const to = a.to;
+      if (!L.canRaise || !Number.isInteger(to) || to < L.minTo || to > L.maxTo) throw new Error('레이즈 금액이 맞지 않아요');
+      if (to !== L.maxTo && to % UNIT) throw new Error('칩 단위가 맞지 않아요');
+      e.isBet = L.isBet; e.by = to - h.cur;
+      pay(p, to - p.bet); e.to = to;
+      if (to - h.cur >= h.minRaise) h.minRaise = to - h.cur; // 모자란 올인은 최소 레이즈 폭을 바꾸지 않음
+      h.cur = to;
+    } else throw new Error('모르는 행동');
+    e.allin = p.allin; p.level = h.cur;
+    h.log.push(e);
+    settle(g, p.seat);
+    return e;
+  }
+  function settle(g, from) { // 다음 차례를 정하거나 라운드를 닫음
+    const h = g.h;
+    if (live(g).length === 1) { uncalled(g); return award(g, true); }
+    const nx = after(g, from, p => needs(g, p));
+    if (nx >= 0) { h.toAct = nx; h.phase = 'act'; return; }
+    uncalled(g);
+    h.toAct = -1;
+    if (live(g).filter(p => !p.allin).length <= 1) h.open = true; // 더 걸 사람이 없으면 카드를 펴고 끝까지
+    h.phase = h.street === 3 ? 'show' : 'deal';
+  }
+  function uncalled(g) { // 아무도 받지 않은 금액은 돌려줌
+    const s = g.players.slice().sort((a, b) => b.bet - a.bet), x = s[0].bet - s[1].bet;
+    if (x > 0) { const p = s[0]; p.bet -= x; p.total -= x; p.stack += x; p.allin = false; g.h.log.push({ seat: p.seat, street: g.h.street, type: 'back', amt: x }); }
+  }
+  function deal(g) { // 다음 공용 카드
+    const h = g.h; if (h.phase !== 'deal') throw new Error('카드를 깔 때가 아니에요');
+    g.players.forEach(p => { p.bet = 0; p.level = null; });
+    h.street++; h.cur = 0; h.minRaise = h.bb;
+    h.deck.pop(); // 한 장 버림
+    for (let i = h.street === 1 ? 3 : 1; i > 0; i--) h.board.push(h.deck.pop());
+    h.log.push({ type: 'street', street: h.street });
+    settle(g, g.button);
+  }
+  function pots(g) { // 메인 팟과 사이드 팟
+    const ps = g.players, lv = [...new Set(live(g).map(p => p.total))].sort((a, b) => a - b), out = [];
+    let prev = 0;
+    lv.forEach((l, i) => {
+      const cap = i === lv.length - 1 ? Infinity : l;
+      const amount = ps.reduce((s, p) => s + Math.min(p.total, cap) - Math.min(p.total, prev), 0);
+      const who = live(g).filter(p => p.total >= l).map(p => p.seat);
+      const last = out[out.length - 1];
+      if (amount > 0) { if (last && last.who.length === who.length) last.amount += amount; else out.push({ amount, who }); }
+      prev = l;
+    });
+    if (out.length) out[0].amount += g.h.dead; else out.push({ amount: g.h.dead, who: live(g).map(p => p.seat) });
+    return out;
+  }
+  function award(g, byFold) {
+    const h = g.h, res = { byFold, pots: [], won: {}, hands: {} };
+    const list = byFold ? [{ amount: pot(g), who: [live(g)[0].seat] }] : pots(g);
+    if (!byFold) live(g).forEach(p => { const all = p.cards.concat(h.board), v = score(all); res.hands[p.seat] = { v, name: handName(v), best: best5(all) }; });
+    for (const q of list) {
+      let w = q.who;
+      if (!byFold) { const m = Math.max(...w.map(s => res.hands[s].v)); w = w.filter(s => res.hands[s].v === m); }
+      // 딱 나눠지지 않는 칩은 딜러 왼쪽부터 가장 작은 칩 하나씩
+      w = w.slice().sort((a, b) => ((a - g.button - 1 + g.n) % g.n) - ((b - g.button - 1 + g.n) % g.n));
+      const each = Math.floor(q.amount / w.length / UNIT) * UNIT; let rest = q.amount - each * w.length;
+      const got = {};
+      w.forEach(s => { const x = Math.min(rest, UNIT); rest -= x; got[s] = each + x; });
+      if (rest) got[w[0]] += rest;
+      w.forEach(s => { res.won[s] = (res.won[s] || 0) + got[s]; g.players[s].stack += got[s]; });
+      res.pots.push({ amount: q.amount, who: q.who, winners: w, got });
+    }
+    g.players.forEach(p => { p.put = p.total; p.bet = 0; p.total = 0; p.allin = false; });
+    h.phase = 'end'; h.toAct = -1; h.result = res;
+    const left = g.players.filter(p => !p.out && p.stack > 0).length; // 같은 판에 여럿이 떨어지면 칩이 많았던 사람이 더 높은 순위
+    g.players.filter(p => !p.out && p.stack === 0).sort((x, y) => y.start - x.start).forEach((p, i) => { p.place = left + 1 + i; });
+    if (left === 1) g.players.find(p => p.stack > 0).place = 1;
+  }
+  function showdown(g) { if (g.h.phase !== 'show') throw new Error('아직 카드를 펼 때가 아니에요'); award(g, false); }
+
+  // 한 자리에서 볼 수 있는 것만 담은 화면. 남의 카드와 남은 덱은 아예 넣지 않음 (컴퓨터 상대와 복기가 씀)
+  function viewFor(g, seat = g.h.toAct) {
+    const h = g.h, L = legal(g), me = g.players[seat], pos = positions(g);
+    return {
+      seat, cards: me.cards.slice(), stack: me.stack, bet: me.bet, legal: L && L.seat === seat ? L : null, button: g.button, n: g.n,
+      bb: h.bb, street: h.street, board: h.board.slice(), cur: h.cur, pot: pot(g), pos: pos[seat],
+      players: g.players.map(p => ({ seat: p.seat, stack: p.stack, bet: p.bet, folded: p.folded, allin: p.allin, out: p.out, acted: p.level !== null, pos: pos[p.seat] || '' })),
+      log: h.log.map(e => Object.assign({}, e)),
+    };
+  }
+  // 화면에 그릴 한 테이블. 남의 카드는 공개할 때가 되기 전에는 null (같이 하기에서도 이 모양 그대로 보냄)
+  function tableView(g, seat) {
+    const h = g.h, pos = positions(g), L = legal(g), up = h.open || (h.phase === 'end' && !h.result.byFold), lv = h.lv;
+    const nextAt = g.up ? (lv + 1) * g.up - g.handNo + 1 : 0;
+    return {
+      seat, n: g.n, handNo: g.handNo, lv: lv + 1, sb: h.sb, bb: h.bb, ante: g.ante ? h.bb : 0, next: LEVELS[lv + 1] && g.up ? { sb: LEVELS[lv + 1][0], bb: LEVELS[lv + 1][1], left: nextAt } : null,
+      button: g.button, board: h.board.slice(), street: h.street, pot: pot(g), phase: h.phase, toAct: h.toAct, cur: h.cur, open: h.open, result: h.result,
+      legal: L && L.seat === seat ? L : null, log: h.log.map(e => Object.assign({}, e)),
+      players: g.players.map(p => ({ seat: p.seat, stack: p.stack, bet: p.bet, folded: p.folded, allin: p.allin, out: p.out, place: p.place, pos: pos[p.seat] || '', has: p.cards.length > 0 && !p.folded,
+        cards: p.seat === seat || (up && !p.folded) ? p.cards.slice() : null })),
+    };
+  }
+  return { RN, SU, UNIT, STREETS, CATS, LEVELS, score, handName, pairName, best5, randInt, shuffled, newGame, levelNo, positions, startHand, legal, act, deal, showdown, pots, pot, viewFor, tableView, live, after };
+})();
+// test/nash.js, test/preflop.js로 만든 표 (손으로 고치지 않기)
+const HDATA = { DEP: [5,6,7,8,10,12,15,20], PCT: 'enrnreqnqwr5q5otmpkghceua2ozb6qep5pnpwpeo5lmjsgxdj8nonmj8gnbohnwnnn2kpidflc780mwkvj75kmalylal1k4hlegbd73nhmgjyi43ijgiyiphygcdaak7coblgjmhsff1vglfxf9dscg9h5xm4lsjah3f3cm0ze1csbmat8951kaj4ijgreabyab0p9t987o6947i7h6g6g3d1b28z6u0k6l5a3v2wfrf0e7cyc1a87u5r410g4m3525d4bvbsaz9n8t6r4v3e2q0b2k1iae928w7i6x635g3m2b1z1o07196f5o4s4d4g3p3b2e1r130w0t02', EV: "V78:99=AFKPV]=[<===?CHMRX`?BaA@ABDINTYa@CGgCDFHKPU[c?CFIlGIKNQW]c@DGJMqLNQTX^eCEHKNQvRUX[`gGIJMPSV{X[_chKMOPSVY!~^bflPRSUVY!_b~dhmUWXZ[]`cfg~joZ!^_abdgjlm~qbdeggijloqrt~X78:98;?CIOV`>]<=<<<@EKQXa?BbA??@AFLRYcADGgCCDEHNU!e@CFImFGHLPW^e?CFILrJLOSX_hBCFJMPwOSW!ajEFGKNQU}W[_ekIKLNQUX!~_dipOPRTUY!_c~fkrUWXZ!]adhj~mt!]^abdfimoq~vdfgijlnosuwy~Y679769<@FNVa=^;<;::=BHOXb?Bc@>>>>CJQZd@CGiBAABEKS[f?BEHnDEFINV^g>AEHKtHJMRW`j@AEHKOyMQV[blCDEILPS~UZ`fnGHJKOSVZ~^dksMNPQTW[_c~gmuTVWY[]adik~px!]_acegkort~zfgiklnprwy{}~[689768;>DLVb>`;=;:9<?ENWc?Ce@>>==AGOYeADHjBAAABIQ[g?BFIoDDDFJT]g>AEHKtGHJOV`k@ADHKNzLOSZbmBCDHKNR~SX_fpEGHIMQTX~]dluKLMOQUY]b~fnxSTVWZ!`dik~q{!]_`cegkpsu~~gijlmorty|~~~]6897579<@HSc>b;=;98:=AIUd@CgA>=<;>CKVfAEHlBA@??DMXh?CFJpDCBCEO[h>AEHLuFFGIQ^k@@DGJM|JKNWaoABCFJMP~PS!frDEFGJNRW~YalxHIJKLQUZ_~do{OQRSUX]agi~s~Z[]^adgkqtw~~hjkmmqtv|~~~~^56864679<CPb=c:<:878:=DQd?Ch@><;:<?FSeAEHmB@?==@HUh>BFJrDBA@AJXh=AEHLwEEDEL[k??CGJM}HHIR^o@ABEILO~MOXdsBCDEILPT~U^kyDFGHIMQV!~an}KMNOQTY^dg~r~WYZ!_aejpsw~~ijkmnqtx~~~~~^256424569>J`<c9:86468:?Lb>Bi?<;979<AMc@DHoA?=<:=CPf=AFItCA@>>DRf<?DHLyECBBEUj==BFJM~FFFJYn>@ADILN~JKQ`s@ACDGKNR~RXh{BCEFGKNSZ~!l~GHJKMNRX_c~p~RTUWZ]`gnrv~~gijlmpty~~~~~]/231.02359B[:b68642357;D!;@i=:86579<E^>BGn?=;98:>G`;@DHtA?><;@Ia9=BFKyCA@>?Kf;;@EIL~DDBDOk<>>CGJM~GGJWq>?ABFIMP~NS`{?ABDEHKPV~Wd~CEFHIIMRZ_~j~KMNPRTW^gkp~~bdeghmqw~~~~~Q*,.,+.149AKX3V020//26;BMY48!543348=DN[69=b87789?GQ^48<?g;;;=@IS^37;?Bm>?ADKUa67;>BEsCEIPXd9:;?CFIzJMT]f<>?ADHLP~RYblABDFGKOSX~!dnHJKMOQUZ_a~hrQSUWY[]bgil~u^_accfikprux~R*,-+*,/15<GW2W/1/..037=HX47!5322159?JZ69=b76666:BM]48;?g:99:<DO]36:>Bm==>@FRa56:>ADt@BDKUd789=ADG{FIP[g:;=>BEIM~OVam=?@BCGKPU~XdpDEGIKMQV[^~htNOQSVY[`fil~y]_`bcfilrux}~T,./-,-/149EX4Y2310.035;FY6:^7542247<HZ8<?d987658>J]6:>Ah;:999@M]48<@Cm====APa67;>BEt@AAFTe89:>ADG{EFLYi:;==ADHL~LR`o<=?@AEIMS~UcsACDFGIMRX[~gwLMOQSVZ_eim~}^_accgjntw{~~U-/0.,./148BW6Z3421/1359CX7;_8653247;EY9=@d:87658=G!7;?Bi<;:99>J!59=@Dn>=<<?L`77;?CFt@@@CPd8::>BEG{DEIVi:;==ADHK~KP^p<=?@ADHLR~Sat@BCDFGKPVY~exJKLNQSW]cgk~~]^`bcfjnux|~~U-/0.,-/026>T6[3520/0237?U7<`96531359AW9>Ae;97546;BY7;?Cj<;987<DZ59>AEo>=<;<F^77<@CFu@?>@Ic8::>BEH|CBEPh9;<=ADGK~HLYq;<>?@CFJP~P]v?@ACDEHLTW~b{FGIJLNQW_ch~~[!^`aeinvz~~~U*,.,*,-.029P4[131/-.014;R6:a85310236<T8=Ag:864358>V6:?Cl<:8769@W48=AEq><;99A!56;?CGw?>==Ca689=BEH~BAAIg89;<ADGJ~FISr9;=>?BFIO~MXw<>?ABCFIQU~]}BDEGIJLQZ_d~~XY[]^cgmv|~~~S(*,*(*+-.04J3Y/1/-,-/026L49`6420.0247N6<@g97531469Q49>Bm;:8658;R37<@Es><:98<W45:?CGy@?=<=]688=BFI~BA@Bd79:<@DHK~FFJo8:;=?CFJO~IPv:=>@ABEINR~W}>@ACEFGKSY_~~STVYZ_djt{~~~N%(*'%()+,.1D0S,/,*)+,.03E26Z42/.,/025G5:>a64310257J27<Ag8864368I04:?Cn;:8659N338=AEw>=;::T457<@CG~B@?>!579:?BFK~EDEh79:<=ADIN~FKq9;<??@DHMO~Sz<=?ABCDHNS[~~LNPRRV!cnw~~~R*,-+*,.14:DV2W/10.-036;FW48!5321148=HY6:=b765559?J!48;?g:999:AM!36:>Am<<=>BO_459=@Ds?ABGSc689=@DGzEGMYg9;<=ADHL~MS_m<>?ABFINS~UbpBDEGHJNSY!~ftLMOQSVY^dgk~y!^_abehlqtx}~Q(*,*(*,.05?S1V.0.,+-027@T37!420/.148BV59=a654225:DX37:>f87666<GY159=@l;:::=J]348<?Cr=>>AMa567;?BEzABGSf78:;>BEI~HNZm9;<=>BFJP~Q^q>?@BDEINTX~cvGHJKNQTZadh~|Y[]^`cgkrvz~~R)+-*(*,-03;P2W/1/-+-/15<Q48]531/.136>S6:>b7543248@V38<?g98656:BV26:>Al;:99:D[348<@Cr===>G`567;?BEyAACNe68:;>AEI~GIVm9:<=>AEIN~MZr<>?ABCFJQT~^wCDFHJLOT!`e~~WXZ!]afjrw{~~R)+-+)+,-/28N3X/1/-,-/139O48]6420.125;Q6;?c8653147=T48=@h:97658?T27;?Cm<;:89AY459=ADs>=<=C^577;@CFzA@AId68:;?BEI~FGQm8:;=>AEHN~KVs;=>?ABEIOR~[xABDEGIKPX]b~~UWXZ[`djrw}~~Q')+)')*+-/3I1W.0.,*,-/15K37]430/-/026M5:>d75420248O38<@j986436:P16:?Co<:976;U348=AEu>=;:<[467;@CF|@?>Ab579:>BEI~DDJl78:;=@DHL~GOs8;<=?@CGLP~Uz=>?ACDEJRW]~~QRTWX]ahqx~~~N%(*(%()*,-1E0T,.,*)*,-/2F26Z31/-,./14H49=a6420/136K26;?g8753258K049=Bm:97648P227<@Dt=<:99V356:?BE|@>=>]4689>AEI~CBEh679;<@CGL~ELp8:;=>?BFKM~Rx;<>?ABCGNT[~~MOQSSX]dnv}~~J#%(%#%')*,/?.O*,*'&(*+.1A04V1/-+*,.03C27<]420/.025E049>d6532147D.28<@j976437H005:?Br;;877N1349>AD{?=<<U3578=@DH~BBCb468:;?BGL~DHl69:<=>AEKM~Ov:;=>@AAELQX~~HJLNMQV]hq{~~G#$&$#$&(*,/;-H'*(&%')*-0<.2L/-+)(*,.2>169S20/-,.24@/37<[5420036>-16;?a865437A//49=Aj9:877C0127<@Cs=<;:I2456;?CF~A@@V4679:>BEK~BDb689;<>ADJK~Lp9:;=@@ADIMU~|EFHIHJKQ]hu~~Q)+-*)+,/16@S2V/1/-,.038AU37!4210/249CV59=a754336;EY37;>f98767=HY269=Al;:::>K]448<?Cr=>>BNa577;?BEyBCHTe79:;?BFI~IN[m:;<>?BFJP~Q_p>@ACDFJNUX~cuGIJLORU[aei~{Z[]_`cgkquy~~O')*(&(*+.18L0U-/-+*+-03:N16Z31/.-/15<P38<`5421037>R16:=e765448@S048<@j:8889BX227;>Bp<<<=D]3559=ADx??AJb4689=@DG~EHRk78:<=@DGL~LVo:<=?@AEHOS~[uABDFHILQY]a~|TUWYZ^chpty~~P&(*(&()*,/5I0U-/-+)+,.06K16[310.,.028M48<b6421/14:P26;>g875336<Q049=Al:9766=U227;?Cr<;::?[355:>ADx?>?Da4678=@CG~CDLk579:<?BFK~HQq8:;=?@CGLP~Vw>?ABDFGLTY^~~QSUWX]agpv{~~O%')'%'()+-3G/T+.,*()+,/4I05Z20.,*,.06J38;a521/-/28M159>f7642149N/38<@l98644;S126:>Br;:88<Y2449=ADy><=A_3567<?CF~ABIj4679:>AEJ~FOq79:;=>AEJN~Uw<=>@BCEIQW!~~OQSUVZ_eov|~~K#&(&#&')*,/A.Q*-*(')*+.0C04X20-+*,./3D27;_421/-/24G049>e6532036G.27<@k876436K006:>Ar;:877R1349=@Cz><<<Y2467<?CG~AABd4679:>AFJ~CHm689;<=@DJL~Ou9:<>?@AEKPW~~IKMOOSY`jrz~~H#%'%#%&(*+.=-L),)'&(*+./>/3S1/,*),-/2@16;Z310.-/24B/48=a5431035A.17;?g876436E//49>Ao::866K1238<@Cx><;:R2467<?BG~AAA^4679:>AFK~BFh689;<=@DIK~Mr89;=?@@DJNU~}FGIKJNRZenx~~D##&##$%')+.8+F'*(&$&(*-/:-1L.-+)'+,.1;059T20/-,/14>.27<[4410035<-05:>b865437?..38=Ai99877A/017;?Br=;::G2356;>BF~A@@U3569:>AEJ~BD`678;<>ADIK~Jm89;=?@ACILS~zBCEGEHIP!fs~~A######%&(+.6+B%'%$#%')-07,/D+*(&&(*-17.25G-,+*)+/29,037M10/--147+.26;V543126:--15:>`77667<\/0049=Ai<::;>02338<AEv??@G23467<@DI~AAS5779:<@DHJ~Fd9:;<>?ADIKP~t?@ACACDGOZjy~Q)*,*()+-/3<P2V.0.,+,.15=R37[420/.036?S59=`6432148AV26:>e87555:CV159=@j:988:F[337;>Bq<<<>I_456:=ACx@@DPd679:=@DG~FKWl8:;<=@DHN~N[p<>?@ABFKQU~`uDEGHKMQV^ae~{WYZ!]aeiquy~~N$'(&$'()+-3H.T+-+)()+-/5J04Z1/.,+-/17L26:`421/.039O049=e653225;P.27;?j97655<U015:>Ap::99>Z1348<@Cx=<>D`3467<?BF~BDLi4689:>AEJ~GQo79:<=?BEKO~Vu<>?ACEGLTY]~|PRTVW!`fntz~~M$&(&$&'(*,0D.R*,*(')*,.1F/3X0/-+)+-03G16:_310.,/25J/48<e5431037K.26:?j875448P0049=Aq:9889V1337<?Bw=<<>]2456:>BE~ABFh45689=AEI~DLn689;<=AEJM~Ru:;<>@ABGNTY~}LNPRSX]cmsy~~K$&(&$&')*,/@.P+-+(')+,.1B04W20-,*-.03D27;]421/./25F049=c6532036F.27;?h875437K005:>Ao::878Q1348<?Cv><<<W2467;>BF~AACb4679:=@EI~CHj689;<=@DIK~Or9:<>?@AEKPV~{IJLNNRW^hpw~~F#&(&#%')*,.;-J*,*(&(*+.0=/3Q1/-**,./2?26;X320..024A/48=^6432136@.17;?d876436B//49=@l99766G1238<@Bt=<;:O2467<?BF~A@A[4679:>@EJ~BEd689;<=@CIJ~Ko89;=???CIMS~yDEHJHKOVajt~~D##&##$%')+-8+F'*(%$&(*,.9-1K.-*('*,.0;048S10.,,.13=.26;Z4310/25<,05:=`754326>..38<@h88766A/016:>Aq<:99G1245:=AD}@??T34589=@CI~AB_577:;<@BHJ~Il88:<>??BHKR~xABDFEGIO[fr}~A######%&(+.5+B%(&$#&&),/6+/D+*('&(*-07.26I.-,+),029-048Q21/..147+.37;Y543226:--16:?b87766<\/0059>Aj;;::>01238<@Dw>>>H23468<@DH~AAV5779:<@DGJ~Fe89:<>?@DHJO~t>?ABACDGP!ky~?######$&(+/5+@&'###%&(,06,0B*'&%%(*-16-25C**)((*/28)-14C,-++*.24(,046I100./47,+036:T453459-/.259=`:88::012258>Cm>>@@233448=BGz@AI466879>BGH~D[9:;;<=?CIJM~o>>@A=@ADIPat~P(*+)')*,.29N1U.0-+*+-03;P26[410.-/15<Q48<`6421037>T26:>e765448@T048<@i98778BY227;>Ap;;;=F^3559=@Cw??ALb5689<?CG~EHUk78:;<?CGL~LYp;=>?@AEIOS~]uACDFHJNS[_c~|UWYZ[`dhpuy~~L#%'%#&'(),1D-R)+)(&()+-2F/2X0.,+)+-/4H159_310.,/26K/37<d5421038L-16:>i865449Q//49=@p:978;W0237;?Bv<;<?]1356:>AE~@AGg34689=@DH~DMn679:<=@DIL~Rt:;=?ABCGOTY~|LNPRSX]clsy~~J#%'%#%&()+.?-O*,)'&(*+-0A/3U0.,*)+-/2B15:!21/.,.13E.37;a4421/25E-16:>g764326J//48<?n99767P0237;>Bv=;;;W1356:=AE~@@Bb34688<?DH~BGi578:;<?CHJ~Mq89;<>?@DJOU~zGIKMMRW]gov~~F#%'%#%'(*+.<-K)+)'&(*+-/=/2Q0.,*),-/2?159X21/--/13A/37<^5421025@-16:>c765326D//48<?k88756I0127;>As<;::P2356:=AE}@?A!35689=?DH~BEd578:;<?BHJ~Kn89:<>??CIMS~xDEHIILPWbjs|~C#$&$#$&()+.8,E(*(&%'(*-/:-1K/-+)(*,.1;048R20/-,.13>.26;Y4310025<-05:=_754326>..38<?f88766A/016:>Ao<::9F1245:=ADz???R34589=@CH~AB]578:;<?BGI~Ij88:<>??BGKQ~uABDFEGINYcoz~A##%##$%')+.5+B&('%$&')-/6,0D,+)(')+-17/36J/.-+*-029-148R220./258,/38<Y643326:..26;?b88767<\/005:>Aj;:::?02348<@Dv?>>J34468<@DH~AAW5779;<@CGI~Fe89:<>?@CGJO~s>?ABACDHQ]kx~@######%'),/4,A&'%$#&')-05-0C+)(&')*-16.25D,++*)+/27+/26G//-,,045*-258O3220157--148<Y665569/0037;?c;99;:12336:?Do>?@A23455:>BG|@AM57789;?CHH~D^9:;;=>?CIIM~p=>?@=@ACISdu~=#######$').5+>%'####%'*/5,0@*'###')+16-14B+''&')-17)-15B**))*,24&)-14A,,,,,15)(-136H010036+,,0469V66588/01145;@e<<>>122436:?Es>@C345666:>DF~AR89:;;;<@FIJ~j>>?@=>?BFJYp~P')+)'()+-18L1U-/-+)+,.29N26Z31/-,.04;P48<`5320/26=R26:=d754337?S048<?i87667@W126:>Ao::9;C!2459<@Bv==@Jb4578<>BE~CGRk679:;>AEK~KWo:;=>?@CGNR~[u@ACEFHKQY]b~|TUWYZ^chpty~~J#$&$#$&'(+.@,P(*('%')*-/B-1V.-+)(*+.1D/48]1/.,+-03G.26:c4310/25H,049=h754326M./37;?o98667S/116:>Av<:;<Z02359=AD~@@Ce24568<?CH~BHk4779;<?CHK~Nr89:<>?ADLPV~{IJLOPUZ`jqw~~F#$&$#$&')*.;,L)+)'%')*-/=.2R/.+)(+,.1>059Y20/-,.03A.27;^4310/25@,059=d654326D..37;?k88656I/126:>@s<:9:P1345:=@D}??A[24578<?CH~AEd4679:;>BGI~Jm79:<>??CIMR~vCEGIILPWair{~C#$&$#$%')*-9,G(*)&%')*,/:-1N/-+*(+,.1<048U20/-,.03>.26;[4310/24=,059=`654325@..38<?h88755C/016:=@o;:99I1245:=@Cz?>?U24578<?BG~@B_4679:;>AGH~Hj78:;=>?AGJP~uACEGEHKQ!epy~A#$&$#%&'*,/5,B')(&%'(*-06-0E-,*)(*,.17037K0/.,+-13:.159R331//258-/48<Y654336;/.36;?a88767=0116:>Ai;;::?12349<@Du?>?J34578<@CG~AAV5779;<@CGI~Fd89:<>?@CGJN~q>?ABACDHQ!jv~@######%'(+.5,A&'&$#&')-/6,0B+*('')*-17-24D-,+*)+/28,/36I00.-,046+.259R4321159--148=[66556;/0048<?d;99:<02337:?Cp>>?D23356:>BG|?@O56689;?BGG~E_89:;=>?CHHM~o>?@A?ACEKUet~>#$$###%')+06-@'(%##&()-16-1A,)'&&)+-27.35C,**)),/38+/25C--,,,/35),046F000//47,,0369O343359.//369<[988::123358=Bh>>?@234558<AFu?AG567879=@FG~CV9:;<<=>BHIK~k>?@A>?ACHN]p~=########').6,>&'$###$'*/6,1?,)$##&)+07.25B,(%%&)-18*.26A+(((),25'*.25A**,+,16(&+/14A,...05)++/245J33257-.0/248<[99;=0123368<Ck<?A3456568;BE~@M899:;::=DGH~g>?@A>?>@EHTl~O')+(&()*,07L0U-/-+)*,.18M26Z31/-+-/3:O48<`531/.15<R16:=d753226=R048<?i87656?V116:=@o998:B!2448<?Bv=<?Ia3567;>AE~BFQk5789:=@EJ~JVo9;<=>?BFMQ~Zu?@BDEGJPX!a~}STVXY]bgpuz~~I##$###$&')-=+O')'%$&'(+.?,1U.,*(')*-0A.37[0.-+*,/1D,159a210.-03E+/47<g542115J--26:>n87556P.0059=@u;99:W/1338;?C~>?Ab02456:>BG~AFj35689:>BGI~Lr689:<>?CINT~zFHJLMRW^how~~C#$&$#$%'(*-8+G'*(&$&(),.:-1N.-*)'*,-0;/38U1/.,+-02>-15:Z320//14=,/48<`543215@--27;>g77645D./059=?o:989J02449<?Cz>>?V13578;>BG~@B_3569::>AFH~Hj679;==>AGJP~tABDFEHKQ!eox~A##&$#$&'(*-7+C')(&$''),.8-0H.,*(()+-0:/37P0/.,+-02<-159V321/.14;,/48<!653215>..26;>c87655@/016:=@k;999D01348<?Cv===O23468;>BF~?AZ45689;>AEG~Gf679;==>AFIO~r@ACECFHLU`kv~@##$##$&&)+.5,A'(&%$&')-/5-0D,*)'')+-16.25F.,,*)+/28,037K00.--036+.26:S4321158.-158=!66555:/0048<?d:999<01226:>Bp===E23456:>BE}?@R46689:>BEG~Da88::<=?BFHM~p=>?@>ABDLXgt~?######$&(+.3,@&'$##%'(,/4,0B+('%&()-15-25D+**)(*/16+.15E--,++.23),147J100./35,,036:U443457.//269=_97899012258=Bk<=>?122448<@Ex>?J466779=AFF~B[89::;<>BGGK~m<<>?<>?BGPar~=#######&(*/5,>&($##$&(+06,0?+($$$(*,16.25A,(('(*.27*.15A++**+-24'*.24A----,25*).146H021136,--1469U76588001146;@d<<>>133547:?Eq>@C355666:>DF~AQ99:;;;<@FII~h>>?@=>?BFJWm~=#$%#####'*.8->()&###$'+/8.2?-*&##%)-08/36A.*'$%).1:+/37A-*'().27(,047A,)+,-28)(-035A*../16(**.134D01237-.//1479P789<0123357:@b<=A4567678:@Dv@J889:;::;BEH~b@@BB?A?@EHQg~" };
+// ===== 판단: 컴퓨터 상대와 복기가 함께 쓰는 계산 =====
+// 입력은 HE.viewFor()가 준 화면뿐. 남의 카드와 남은 덱은 여기까지 오지 않음
+const AI = (() => {
+  const { score } = HE;
+  // ---- 시작 패 169가지: 같은 무늬 hi*13+lo, 다른 무늬 lo*13+hi, 페어는 대각선 ----
+  const typeOf = (a, b) => { const x = a >> 2, y = b >> 2, hi = x > y ? x : y, lo = x > y ? y : x; return (a & 3) === (b & 3) ? hi * 13 + lo : lo * 13 + hi; };
+  const PCT = new Float32Array(169); // 상위 몇 % 패인지 (0~1)
+  for (let i = 0; i < 169; i++) PCT[i] = parseInt(HDATA.PCT.substr(i * 2, 2), 36) / 1000;
+  const CNT = Array.from({ length: 169 }, (_, i) => { const r = (i / 13) | 0, c = i % 13; return r === c ? 6 : r > c ? 4 : 12; });
+  const R1 = '23456789TJQKA';
+  function typeName(t) { const r = (t / 13) | 0, c = t % 13, hi = Math.max(r, c), lo = Math.min(r, c), n = x => R1[x]; return n(hi) + n(lo) + (r === c ? '' : r > c ? 's' : 'o'); }
+  function parseRange(str) {
+    const S = new Uint8Array(169), put = (h, l, k) => { S[k === 's' ? h * 13 + l : l * 13 + h] = 1; };
+    str.split(',').forEach(w => {
+      const a = R1.indexOf(w[0]), b = R1.indexOf(w[1]), plus = w.endsWith('+'), k = w[2];
+      if (a === b) { for (let r = a; r <= (plus ? 12 : a); r++) S[r * 13 + r] = 1; } else for (let l = b; l <= (plus ? a - 1 : b); l++) put(a, l, k);
+    });
+    return S;
+  }
+  // 아무도 안 들어온 팟을 레이즈로 여는 패. 번호 = 내 뒤에 남은 사람 수, 0 = 둘만 남았을 때의 딜러
+  const OPEN = ['22+,A2s+,K2s+,Q2s+,J2s+,T2s+,94s+,84s+,74s+,63s+,53s+,43s,A2o+,K2o+,Q4o+,J6o+,T7o+,97o+,87o,76o',
+    '22+,A2s+,K2s+,Q2s+,J3s+,T5s+,95s+,85s+,74s+,64s+,53s+,43s,A2o+,K5o+,Q8o+,J8o+,T8o+,98o',
+    '22+,A2s+,K2s+,Q3s+,J5s+,T6s+,96s+,85s+,75s+,64s+,54s,A2o+,K8o+,Q9o+,J9o+,T9o',
+    '22+,A2s+,K4s+,Q6s+,J7s+,T7s+,97s+,86s+,76s,65s,54s,A7o+,A5o,K9o+,QTo+,JTo',
+    '22+,A2s+,K6s+,Q8s+,J8s+,T8s+,98s,87s,76s,65s,A9o+,KTo+,QTo+,JTo',
+    '22+,A2s+,K8s+,Q9s+,J9s+,T9s,98s,87s,76s,ATo+,KJo+,QJo',
+    '33+,A2s+,K9s+,Q9s+,J9s+,T9s,98s,87s,ATo+,KJo+',
+    '44+,A3s+,K9s+,QTs+,JTs,T9s,98s,ATo+,KQo',
+    '55+,A7s+,A5s,A4s,KTs+,QTs+,JTs,T9s,AJo+,KQo'].map(parseRange);
+  const rangePct = S => S.reduce((s, x, i) => s + (x ? CNT[i] : 0), 0) / 1326;
+
+  // 먼저 올인했을 때의 기대값(BB). 접으면 0
+  function pushEV(b, bb, t) {
+    const D = HDATA.DEP; b = Math.max(1, Math.min(8, b));
+    const at = i => { const c = HDATA.EV.charCodeAt(((b - 1) * D.length + i) * 169 + t); return ((c === 33 ? 92 : c) - 35) / 20 - 1.5; };
+    if (bb <= D[0]) return at(0);
+    for (let i = 1; i < D.length; i++) if (bb <= D[i]) { const w = (bb - D[i - 1]) / (D[i] - D[i - 1]); return at(i - 1) * (1 - w) + at(i) * w; }
+    return at(D.length - 1);
+  }
+
+  // ---- 1326가지 두 장 조합 ----
+  const C1 = new Uint8Array(1326), C2 = new Uint8Array(1326), CT = new Uint8Array(1326);
+  { let k = 0; for (let a = 0; a < 52; a++) for (let b = a + 1; b < 52; b++) { C1[k] = a; C2[k] = b; CT[k++] = typeOf(a, b); } }
+  function drawOf(a, b, bd) { // 플러시나 양쪽 스트레이트까지 한 장 남았나 (내 카드가 들어간 것만)
+    if (bd.length > 4) return 0;
+    const sc = [0, 0, 0, 0]; let m = 0, bm = 0;
+    for (const c of bd) { sc[c & 3]++; bm |= 1 << (c >> 2); }
+    const sa = a & 3, sb = b & 3, n = sc[sa] + 1 + (sb === sa ? 1 : 0), n2 = sc[sb] + 1 + (sb === sa ? 1 : 0);
+    if (n === 4 || n2 === 4) return 9;
+    m = bm | 1 << (a >> 2) | 1 << (b >> 2);
+    for (let h = 11; h >= 4; h--) if (((m >> (h - 3)) & 15) === 15 && ((bm >> (h - 3)) & 15) !== 15) return 8;
+    return 0;
+  }
+  // 이 보드에서 각 조합이 얼마나 센가 (0~1, 1이 가장 셈)
+  let cacheKey = '', cacheVal = null;
+  const strCache = new Map();
+  function strengths(bd) {
+    const key = bd.slice().sort((a, b) => a - b).join();
+    if (strCache.has(key)) return strCache.get(key);
+    const on = new Uint8Array(52); bd.forEach(c => { on[c] = 1; });
+    const v = [], cs = bd.concat(0, 0), L = bd.length;
+    for (let k = 0; k < 1326; k++) { if (on[C1[k]] || on[C2[k]]) continue; cs[L] = C1[k]; cs[L + 1] = C2[k]; v.push([score(cs), k]); }
+    v.sort((x, y) => x[0] - y[0]);
+    const p = new Float32Array(1326);
+    for (let i = 0; i < v.length;) { let j = i; while (j < v.length && v[j][0] === v[i][0]) j++; const q = (i + j) / 2 / v.length; for (; i < j; i++) p[v[i][1]] = q; }
+    if (strCache.size > 12) strCache.delete(strCache.keys().next().value);
+    strCache.set(key, p);
+    return p;
+  }
+
+  // ---- 상대가 가질 만한 패: 지금까지의 행동(모두가 본 것)만 보고 조합마다 무게를 매김 ----
+  function preLine(view, seat) { // 프리플랍에서 무엇을 했나
+    let nR = 0, limp = 0, r = { k: 'none' };
+    const acted = new Set(), liveN = view.players.filter(p => !p.out).length, folded = new Set();
+    for (const e of view.log) {
+      if (e.street !== 0 || e.type === 'street') continue;
+      if (e.type === 'sb' || e.type === 'bb' || e.type === 'ante' || e.type === 'back') continue;
+      if (e.seat === seat) {
+        const behind = liveN - 1 - [...acted].filter(s => s !== seat).length;
+        if (e.type === 'raise') r = { k: nR === 0 ? 'open' : nR === 1 ? '3bet' : '4bet', b: liveN === 2 ? 0 : behind, allin: e.allin, to: e.to, limp };
+        else if (e.type === 'call') r = nR === 0 ? { k: 'limp' } : { k: nR === 1 ? 'call' : 'call2', allin: e.allin, price: e.toCall / (e.pot + e.toCall) };
+        else if (e.type === 'check') r = { k: 'check' };
+      }
+      acted.add(e.seat);
+      if (e.type === 'raise') nR++; else if (e.type === 'call' && nR === 0) limp++; else if (e.type === 'fold') folded.add(e.seat);
+    }
+    return r;
+  }
+  function rangeWeights(view, seat) {
+    const w = new Float32Array(1326), L = preLine(view, seat), isBB = view.players[seat].pos === 'BB', bb = view.bb;
+    const byT = new Float32Array(169);
+    for (let t = 0; t < 169; t++) {
+      const p = PCT[t]; let x = 1;
+      if (L.k === 'open') {
+        const S = L.to / bb;
+        if (L.allin && S <= 25) { const ev = pushEV(Math.max(1, L.b + L.limp), S, t); x = ev > 0 ? 1 : ev > -0.15 ? 0.25 : 0.004; }
+        else { const o = OPEN[Math.min(8, L.b)], lo = OPEN[Math.max(0, L.b - 1)]; x = o[t] ? 1 : lo[t] ? 0.25 : 0.006; }
+      } else if (L.k === '3bet') { const s = L.allin && L.to / bb <= 25; x = s ? (p < 0.11 ? 1 : p < 0.18 ? 0.4 : 0.004) : (p < 0.06 ? 1 : p < 0.11 ? 0.3 : 0.01); }
+      else if (L.k === '4bet') x = p < 0.03 ? 1 : p < 0.06 ? 0.3 : 0.002;
+      else if (L.k === 'call') x = isBB ? (p < 0.04 ? 0.3 : p < 0.45 ? 1 : p < 0.65 ? 0.5 : 0.08) : (p < 0.04 ? 0.3 : p < 0.22 ? 1 : p < 0.35 ? 0.4 : 0.05);
+      else if (L.k === 'call2') x = p < 0.025 ? 0.5 : p < 0.12 ? 1 : p < 0.2 ? 0.3 : 0.03;
+      else if (L.k === 'limp') x = p < 0.06 ? 0.25 : p < 0.6 ? 1 : 0.3;
+      else if (L.k === 'check') x = p < 0.08 ? 0.3 : 1;
+      byT[t] = x;
+    }
+    const dead = new Uint8Array(52); view.cards.concat(view.board).forEach(c => { dead[c] = 1; });
+    for (let k = 0; k < 1326; k++) w[k] = dead[C1[k]] || dead[C2[k]] ? 0 : byT[CT[k]];
+    for (let st = 1; st <= view.street; st++) {
+      const acts = view.log.filter(e => e.street === st && e.seat === seat && e.pot !== undefined);
+      if (!acts.length) continue;
+      const bd = view.board.slice(0, st + 2), s = strengths(bd);
+      const raise = acts.some(e => e.type === 'raise' && !e.isBet), bet = acts.find(e => e.type === 'raise' && e.isBet), call = acts.some(e => e.type === 'call');
+      const big = bet && bet.to > bet.pot * 0.9;
+      for (let k = 0; k < 1326; k++) {
+        if (!w[k]) continue;
+        const q = s[k], d = q < 0.85 && drawOf(C1[k], C2[k], bd);
+        w[k] *= raise ? (q > 0.93 ? 1 : q > 0.85 ? 0.5 : d ? 0.35 : 0.07)
+          : bet ? (q > 0.85 ? 1 : q > 0.7 ? (big ? 0.45 : 0.7) : d ? 0.55 : q > 0.5 ? (big ? 0.15 : 0.35) : 0.22)
+          : call ? (q > 0.93 ? 0.5 : q > 0.6 ? 1 : d ? 0.95 : q > 0.45 ? 0.45 : 0.08)
+          : (q > 0.9 ? 0.4 : q > 0.75 ? 0.7 : 1);
+      }
+    }
+    return w;
+  }
+
+  // ---- 이길 확률 ----
+  function seeded(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function seedOf(view) { let h = 2166136261; for (const c of [view.seat, ...view.cards, 60, ...view.board, view.pot, view.log.length]) h = Math.imul(h ^ c + 1, 16777619); return h >>> 0; }
+  function equity(cards, board, ws, iters, rnd) {
+    const n = ws.length; if (!n) return 1;
+    const used = new Uint8Array(52); cards.concat(board).forEach(c => { used[c] = 1; });
+    if (n === 1 && board.length === 5) { // 리버 1:1은 하나도 빼지 않고 다 세어 봄
+      const me = score(cards.concat(board)), cs = board.concat(0, 0); let s = 0, t = 0;
+      for (let k = 0; k < 1326; k++) { const w = ws[0][k]; if (!w || used[C1[k]] || used[C2[k]]) continue; cs[5] = C1[k]; cs[6] = C2[k]; const v = score(cs); t += w; s += me > v ? w : me === v ? w / 2 : 0; }
+      return t ? s / t : 0.5;
+    }
+    const cum = ws.map(w => { const c = new Float64Array(1326); let s = 0; for (let k = 0; k < 1326; k++) { s += w[k]; c[k] = s; } return c; });
+    const pick = c => { const x = rnd() * c[1325]; let lo = 0, hi = 1325; while (lo < hi) { const m = (lo + hi) >> 1; if (c[m] > x) hi = m; else lo = m + 1; } return lo; };
+    const bd = board.concat(new Array(5 - board.length).fill(0)), mine = cards.concat(bd), his = [0, 0].concat(bd);
+    let win = 0; const taken = [];
+    for (let it = 0; it < iters; it++) {
+      taken.length = 0; const ks = []; let ok = true;
+      for (let i = 0; i < n && ok; i++) {
+        let k = -1; for (let t = 0; t < 40; t++) { const x = pick(cum[i]); if (!used[C1[x]] && !used[C2[x]]) { k = x; break; } }
+        if (k < 0) { ok = false; break; }
+        used[C1[k]] = used[C2[k]] = 1; taken.push(C1[k], C2[k]); ks.push(k);
+      }
+      if (ok) {
+        for (let i = board.length; i < 5; i++) { let c; do c = (rnd() * 52) | 0; while (used[c]); used[c] = 1; taken.push(c); mine[2 + i] = his[2 + i] = c; }
+        const me = score(mine); let tie = 1, lose = false;
+        for (const k of ks) { his[0] = C1[k]; his[1] = C2[k]; const v = score(his); if (v > me) { lose = true; break; } if (v === me) tie++; }
+        if (!lose) win += 1 / tie;
+      } else win += 1 / (n + 1);
+      for (const c of taken) used[c] = 0;
+    }
+    return win / iters;
+  }
+
+  // ---- 지금 상황에서 각 선택을 매김: good(좋음) ok(비슷함) bad(아쉬움) ----
+  function analyze(view, iters = 4000, rnd = seeded(seedOf(view))) {
+    const L = view.legal, me = view.players[view.seat], bb = view.bb, t = typeOf(view.cards[0], view.cards[1]), pct = PCT[t];
+    const opp = view.players.filter(p => !p.folded && p.seat !== view.seat);
+    const myTotal = view.stack + view.bet, eff = Math.min(myTotal, Math.max(...opp.map(p => p.stack + p.bet))) / bb;
+    const need = L.toCall / (view.pot + L.toCall);
+    const A = { street: view.street, pos: view.pos, n: opp.length, eff, mbb: myTotal / bb, need, toCall: L.toCall, pot: view.pot, type: t, pct, grade: {}, kind: '', best: null, eq: null };
+    const G = (fold, check, call, raise, allin) => { A.grade = { fold, check, call, raise, allin }; };
+    const r100 = x => Math.round(x / HE.UNIT) * HE.UNIT;
+    const clampTo = x => Math.max(L.minTo, Math.min(L.maxTo, r100(x)));
+    if (view.street === 0) {
+      const log = view.log.filter(e => e.street === 0), raises = log.filter(e => e.type === 'raise'), nR = raises.length;
+      const limpers = nR ? 0 : log.filter(e => e.type === 'call').length;
+      const behind = opp.filter(p => !p.acted).length; A.behind = behind; A.limpers = limpers; A.nR = nR;
+      const openTo = clampTo((eff <= 25 ? 2 : 2.3) * bb + limpers * bb);
+      if (!nR && L.canCheck) { // BB 공짜 보기
+        A.kind = 'bbfree';
+        if (pct < 0.1) { G('bad', 'ok', null, 'good', eff <= 12 ? 'good' : 'bad'); A.best = { type: 'raise', to: clampTo((3.5 + limpers) * bb) }; }
+        else { G('bad', 'good', null, pct < 0.3 ? 'ok' : 'bad', eff <= 12 && pct < 0.25 ? 'ok' : 'bad'); A.best = { type: 'check' }; }
+      } else if (!nR && !limpers) {
+        const b = Math.max(1, behind), hu = view.players.filter(p => !p.out).length === 2;
+        const ev = pushEV(b, eff, t); A.ev = ev; A.b = b; A.hu = hu;
+        if (eff <= 12) {
+          A.kind = 'push';
+          const close = Math.abs(ev) <= 0.12 || (eff <= 6.5 && ev > 0 && ev < 0.3); A.close = close;
+          if (close) { G('ok', null, b === 1 ? 'ok' : 'bad', 'ok', 'ok'); A.best = { type: ev > 0 ? 'allin' : 'fold' }; }
+          else if (ev > 0) { G('bad', null, b === 1 && eff > 7 ? 'ok' : 'bad', eff > 7 ? 'ok' : 'bad', 'good'); A.best = { type: 'allin' }; }
+          else { G('good', null, 'bad', 'bad', 'bad'); A.best = { type: 'fold' }; }
+        } else {
+          A.kind = 'open';
+          const i = hu ? 0 : Math.min(8, b), mine = OPEN[i][t], tight = OPEN[Math.min(8, i + 1)][t], loose = i ? OPEN[i - 1][t] : pct < 0.92;
+          A.openPct = rangePct(OPEN[i]);
+          const sh = eff <= 20 ? (ev > 0.3 && eff <= 16 ? 'good' : ev > 0.1 ? 'ok' : 'bad') : 'bad', lp = b === 1 && pct < 0.8 ? 'ok' : 'bad';
+          if (mine && tight) { G('bad', null, lp, 'good', sh); A.best = { type: 'raise', to: openTo }; }
+          else if (mine) { G('ok', null, lp, 'good', sh); A.best = { type: 'raise', to: openTo }; A.close = true; }
+          else if (loose) { G('good', null, lp, 'ok', 'bad'); A.best = { type: 'fold' }; A.close = true; }
+          else { G('good', null, lp, 'bad', 'bad'); A.best = { type: 'fold' }; }
+        }
+      } else if (!nR) { // 앞에서 콜만 한 사람이 있음
+        A.kind = 'limp';
+        const i = Math.min(8, behind + limpers), mine = OPEN[i][t], sb = view.pos === 'SB', ev = pushEV(Math.max(1, i), eff, t);
+        if (eff <= 12 && ev > 0.15) { G('bad', null, 'bad', 'ok', 'good'); A.best = { type: 'allin' }; }
+        else if (mine) { G('bad', null, 'ok', 'good', eff <= 15 ? 'ok' : 'bad'); A.best = { type: 'raise', to: clampTo((3 + limpers) * bb) }; }
+        else if (pct < (sb ? 0.75 : 0.42) && eff > 12) { G('ok', null, 'good', pct < 0.25 ? 'ok' : 'bad', 'bad'); A.best = { type: 'call' }; }
+        else { G('good', null, sb ? 'ok' : 'bad', 'bad', 'bad'); A.best = { type: 'fold' }; }
+      } else { // 레이즈가 나온 뒤
+        const last = raises[raises.length - 1], rs = view.players[last.seat];
+        const inv = opp.filter(p => p.acted), ws = inv.map(p => rangeWeights(view, p.seat));
+        const eq = equity(view.cards, [], ws, iters, rnd); A.eq = eq; A.raiser = last.seat; A.raiseTo = last.to;
+        const closed = rs.allin || L.callAllin; // 콜하면 더 걸 일이 없는 경우
+        const ip = ((view.seat - view.button - 1 + view.n) % view.n) > ((last.seat - view.button - 1 + view.n) % view.n);
+        const s = t % 13 !== ((t / 13) | 0) && ((t / 13) | 0) > t % 13, gap = Math.abs(((t / 13) | 0) - t % 13), trash = !s && gap > 2 && Math.max((t / 13) | 0, t % 13) < 10;
+        let R = closed ? 1 : (ip ? 0.95 : 0.83) + (s && gap <= 3 ? 0.07 : 0) + (gap === 0 ? 0.04 : 0) - (trash ? 0.08 : 0) - (!s && gap > 0 && view.pos !== 'BB' ? 0.06 : 0);
+        R -= 0.015 * behind; A.R = R; A.closed = closed; A.ip = ip;
+        const d = eq * R - need, band = closed ? 0.025 : 0.035; A.d = d; A.close = Math.abs(d) <= band;
+        const th = nR === 1 ? 0.6 : 0.58, to3 = clampTo(last.to * (ip ? 3 : 3.6) + (inv.length - 1) * last.to);
+        const c = d > band ? 'good' : d >= -band ? 'ok' : 'bad', f = d > band ? 'bad' : d >= -band ? 'ok' : 'good';
+        if (closed) {
+          A.kind = 'vsallin';
+          G(f, null, c, L.canRaise && c !== 'bad' ? (eq >= th ? 'good' : 'ok') : 'bad', L.canRaise && c !== 'bad' ? (eq >= th ? 'good' : 'ok') : 'bad');
+          A.best = { type: d > 0 ? 'call' : 'fold' };
+        } else if (eff <= 25) { // 칩이 적을 때: 접기 / 콜 / 올인의 기대값 비교
+          A.kind = 'reshove';
+          const w2 = ws[inv.indexOf(rs)].slice(), lst = []; let sum = 0, c2 = 0;
+          for (let k = 0; k < 1326; k++) if (w2[k]) { lst.push(k); sum += w2[k]; }
+          lst.sort((x, y) => PCT[CT[x]] - PCT[CT[y]]);
+          const rb = ((view.button - last.seat + view.n) % view.n) + 2; let cont = Math.min(0.9, (rb >= 6 ? 0.52 : rb >= 4 ? 0.43 : 0.35) + 0.2 * Math.max(0, last.to / bb - 2) / 3 + (rs.stack + rs.bet < 12 * bb ? 0.15 : 0)) + (nR > 1 ? 0.3 : 0);
+          if (rs.stack < view.pot * 0.5) cont = 0.97; // 이미 칩을 거의 다 넣은 상대는 접지 않음
+          for (const k of lst) { c2 += w2[k]; if (c2 > sum * cont) w2[k] = 0; }
+          const risk = Math.min(view.stack, rs.stack + rs.bet - view.bet), eq2 = equity(view.cards, [], [w2], iters >> 1, rnd), others = 1 - Math.pow(0.95, behind + inv.length - 1);
+          const fe = (1 - Math.min(0.97, cont)) * (1 - others), fin = view.pot + risk + (rs.stack + rs.bet - last.to > 0 ? Math.min(rs.stack, risk + view.bet - last.to) : 0);
+          const evS = (fe * view.pot + (1 - fe) * (eq2 * fin - risk)) / bb, evC = (eq * R * (view.pot + L.toCall) - L.toCall) / bb;
+          A.evS = evS; A.evC = evC; A.fe = fe; A.eq2 = eq2;
+          const top = Math.max(0, evS, evC), g = x => top - x <= 0.08 ? 'good' : top - x <= 0.4 ? 'ok' : 'bad';
+          G(g(0), null, g(evC), 'bad', g(evS));
+          A.grade.raise = A.grade.allin === 'good' ? 'ok' : 'bad'; A.close = [0, evS, evC].filter(x => top - x <= 0.4).length > 1;
+          A.best = { type: top === 0 ? 'fold' : top === evS ? 'allin' : 'call' };
+        } else {
+          A.kind = 'vsraise';
+          const ak = nR === 1 && (t === 12 * 13 + 11 || t === 11 * 13 + 12); // AK는 상대의 AA·KK를 막아 줘서 리레이즈가 좋음
+          if ((eq >= th || ak) && L.canRaise) { G('bad', null, ak ? 'good' : 'ok', 'good', eff <= 40 || nR > 1 ? 'ok' : 'bad'); A.best = { type: 'raise', to: to3 }; A.close = false; }
+          else { G(f, null, c, d >= -band && (eq >= th - 0.06 || s) ? 'ok' : 'bad', 'bad'); A.best = { type: d > 0 ? 'call' : 'fold' }; }
+        }
+      }
+      if (!L.canRaise) { if (A.best.type === 'raise' || A.best.type === 'allin') { A.best = { type: 'call' }; A.grade.call = 'good'; } A.grade.raise = A.grade.allin = null; }
+      if (L.canCheck) { A.grade.call = null; } else A.grade.check = null;
+      if (A.best.type === 'raise' && A.best.to >= L.maxTo) { A.best = { type: 'allin' }; A.grade.allin = A.grade.raise; }
+      return A;
+    }
+    // ---- 플랍부터 ----
+    const ws = opp.map(p => rangeWeights(view, p.seat)), eq = equity(view.cards, view.board, ws, iters, rnd); A.eq = eq;
+    const n = opp.length, river = view.street === 3, dr = river ? 0 : drawOf(view.cards[0], view.cards[1], view.board); A.draw = dr;
+    const order = s => (s - view.button - 1 + view.n) % view.n, canAct = opp.filter(p => !p.allin);
+    A.last = canAct.every(p => order(p.seat) < order(view.seat));
+    const effS = Math.min(view.stack, Math.max(0, ...canAct.map(p => p.stack + p.bet - view.bet))), spr = effS / view.pot; A.spr = spr;
+    if (L.canCheck) {
+      A.kind = 'bet';
+      const th = (n === 1 ? 0.62 : n === 2 ? 0.5 : 0.42) + (river ? 0.03 : 0); A.th = th;
+      const size = clampTo(view.pot * (river ? 0.65 : eq > th + 0.15 || dr ? 0.6 : 0.5)), bs = { type: 'raise', to: size };
+      const jam = g => spr <= 1.3 ? g : spr <= 2.5 && g === 'good' ? 'ok' : 'bad';
+      if (eq >= th + 0.12) { const ck = river && A.last ? 'bad' : 'ok'; G(null, ck, null, 'good', jam('good')); A.best = bs; }
+      else if (eq >= th) { G(null, 'ok', null, 'good', jam('good')); A.best = bs; A.close = true; }
+      else if (eq >= th - 0.1) { G(null, 'good', null, 'ok', jam('ok')); A.best = { type: 'check' }; A.close = true; }
+      else { const bl = (n === 1 && eq < 0.42) || (dr && n <= 2) ? 'ok' : n === 1 ? 'ok' : 'bad'; A.bluff = bl === 'ok'; G(null, 'good', null, bl, dr ? jam('ok') : 'bad'); A.best = { type: 'check' }; }
+      if (A.best.type === 'raise' && A.best.to >= L.maxTo) A.best = { type: 'allin' };
+      if (!L.canRaise) { A.best = { type: 'check' }; A.grade = { check: 'good' }; }
+      return A;
+    }
+    A.kind = 'facebet';
+    const th = n === 1 ? 0.75 : n === 2 ? 0.63 : 0.56, imp = dr && view.stack - L.toCall >= 2 * L.toCall ? 0.06 : 0; A.imp = imp; A.th = th;
+    const d = eq + imp - need, band = river ? 0.04 : 0.045; A.d = d;
+    const rTo = clampTo(view.cur * 2.8 + (view.pot - view.cur) * 0.15), jam = g => spr <= 2 ? g : g === 'good' && (spr <= 5 || (river && eq > 0.95)) ? 'ok' : 'bad';
+    const fin = L.callAllin || canAct.length === 0;
+    if (eq >= th && L.canRaise) { G('bad', null, 'ok', 'good', jam('good')); A.best = { type: 'raise', to: rTo }; }
+    else if (d > band) { const r = L.canRaise && (eq >= th - 0.12 || (dr && n === 1)) ? 'ok' : 'bad'; G('bad', null, 'good', r, jam(r)); A.best = { type: 'call' }; }
+    else if (d >= -band) { A.close = true; G('ok', null, 'ok', dr && n === 1 ? 'ok' : 'bad', 'bad'); A.best = { type: d > 0 ? 'call' : 'fold' }; }
+    else { G('good', null, 'bad', dr && n === 1 && d > -0.15 ? 'ok' : 'bad', 'bad'); A.best = { type: 'fold' }; }
+    A.final = fin;
+    if (!L.canRaise) A.grade.raise = A.grade.allin = null;
+    if (A.best.type === 'raise' && (A.best.to >= L.maxTo || A.best.to > L.maxTo * 0.65)) { A.best = { type: 'allin' }; A.grade.allin = 'good'; }
+    return A;
+  }
+
+  // ---- 컴퓨터 상대의 선택 ----
+  // level 0 쉬움, 1 보통, 2 어려움. style: loose(참여) aggr(공격) 1이 보통
+  const LV = [{ ok: 0.55, bad: 0.13, it: 120 }, { ok: 0.32, bad: 0.035, it: 260 }, { ok: 0.16, bad: 0.004, it: 500 }];
+  function decide(view, level = 1, style = { loose: 1, aggr: 1 }, rnd = Math.random) {
+    const P = LV[level], L = view.legal, A = analyze(view, P.it, rnd), W = {};
+    for (const k of ['fold', 'check', 'call', 'raise', 'allin']) {
+      const g = A.grade[k]; if (!g) continue;
+      let w = g === 'good' ? 1 : g === 'ok' ? P.ok : P.bad;
+      if (k === 'call') w *= style.loose * (g === 'bad' && level === 0 ? 2.2 : 1);
+      if (k === 'raise') w *= style.aggr * (level === 0 && g !== 'good' ? 0.3 : 1) * (A.kind === 'bet' && g === 'ok' ? 0.9 : 1);
+      if (k === 'allin') { if (g !== 'good') w *= g === 'ok' ? 0.12 : 0.02; if (A.best.type === 'raise') w *= 0.15; }
+      if (k === 'fold' && L.canCheck) w = 0;
+      if (g === 'good' && A.best.type !== k) w *= 0.5;
+      W[k] = w;
+    }
+    let sum = 0; for (const k in W) sum += W[k];
+    let x = rnd() * sum, pick = A.best.type;
+    for (const k in W) { x -= W[k]; if (x < 0) { pick = k; break; } }
+    if (pick === 'allin') return L.canRaise ? { type: 'raise', to: L.maxTo } : { type: L.canCheck ? 'check' : 'call' };
+    if (pick === 'raise') {
+      let to;
+      if (A.best.type === 'raise') to = A.best.to * (0.85 + rnd() * 0.35);
+      else if (view.street === 0) to = view.cur * (A.nR ? 3 : 2.3) + (A.limpers || 0) * view.bb;
+      else to = L.canCheck ? view.pot * (0.35 + rnd() * 0.45) : view.cur * 2.7;
+      to = Math.max(L.minTo, Math.min(L.maxTo, Math.round(to / HE.UNIT) * HE.UNIT));
+      if (to > L.maxTo * 0.75) to = L.maxTo;
+      return { type: 'raise', to };
+    }
+    return { type: pick };
+  }
+  // 내가 한 행동을 등급 이름으로
+  function actKey(view, a) { return a.type === 'raise' ? (a.to >= view.legal.maxTo ? 'allin' : 'raise') : a.type; }
+  function judge(view, a, iters) {
+    const A = analyze(view, iters), k = actKey(view, a); let g = k === A.best.type ? 'good' : A.grade[k] || 'bad', size = '';
+    if (k === 'raise' && g !== 'bad') {
+      if (A.kind === 'open' && a.to > 4 * view.bb) size = 'big';
+      else if (A.kind === 'bet' && a.to > view.pot * 1.5) size = 'big';
+      else if (A.kind === 'bet' && a.to < view.pot * 0.25 && A.eq > A.th) size = 'small';
+      if (size && g === 'good') g = 'ok';
+    }
+    return { A, k, g, size };
+  }
+  return { typeOf, typeName, PCT, CNT, OPEN, rangePct, pushEV, strengths, drawOf, rangeWeights, equity, seeded, analyze, decide, judge, parseRange, preLine };
+})();
+// ===== 복기: 내가 그때 알 수 있던 것만으로 한 판을 되짚기 =====
+const RV = (() => {
+  const num = x => Math.round(x).toLocaleString('en-US'), pc = x => Math.round(x * 100) + '%', bbs = x => (Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + 'BB';
+  const jong = s => { const c = s.charCodeAt(s.length - 1); return c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 > 0 : /[013678lmnrLMNR]$/.test(s); };
+  const core = s => s.replace(/\(.*\)$/, ''), iga = s => s + (jong(core(s)) ? '이' : '가'), eun = s => s + (jong(core(s)) ? '은' : '는');
+  const LAB = { fold: '폴드', check: '체크', call: '콜', raise: '레이즈', allin: '올인' };
+  const POSN = { BTN: '딜러 버튼', SB: '스몰 블라인드', BB: '빅 블라인드', UTG: '맨 먼저 행동하는 자리', 'UTG+1': '두 번째로 행동', 'UTG+2': '세 번째로 행동', LJ: '로우잭', HJ: '하이잭', CO: '컷오프, 딜러 바로 앞' };
+  const VERD = { good: '좋은 선택', ok: '비슷해요', bad: '더 나은 선택이 있어요' };
+
+  function one(d, names, T) { // d = {view, action}
+    const { view, action } = d, J = AI.judge(view, action, 4000), A = J.A, hn = AI.typeName(A.type), hand = T('패', hn), bet0 = view.street > 0 && view.legal.canCheck;
+    const nm = s => names[s] + '(' + view.players[s].pos + ')';
+    const act = (k, to) => k === 'raise' ? (bet0 ? '벳 ' : '레이즈 ') + (to ? num(to) : '') : k === 'allin' ? (view.legal.canRaise ? '올인 ' + num(view.legal.maxTo) : '올인 콜') : k === 'call' ? '콜 ' + num(view.legal.toCall) : LAB[k];
+    const mine = act(J.k, action.to), why = [];
+    let bestK = A.best.type, better = act(bestK, A.best.to);
+    const r = { street: view.street, board: view.board, cards: view.cards, g: J.g, verdict: VERD[J.g], mine, better: null, why, bars: null, ev: null, chart: null, leak: null, kind: A.kind };
+    // 상황 한 줄
+    const last = view.log.filter(e => e.street === view.street && e.type === 'raise').pop();
+    const head = view.pos + ' 자리, 내 칩 ' + T('BB', bbs(A.mbb));
+    if (view.street === 0) {
+      const lim = view.log.filter(e => e.street === 0 && e.type === 'call').length;
+      r.situ = last ? head + '. ' + iga(nm(last.seat)) + ' ' + num(last.to) + (last.allin ? ' 올인.' : '으로 ' + (A.nR > 1 ? T('리레이즈') : '레이즈') + '.')
+        : A.kind === 'limp' ? head + '. 앞에서 ' + lim + '명이 콜만 했어요.' : A.kind === 'bbfree' ? head + '. 아무도 레이즈하지 않아 공짜로 볼 수 있어요.' : head + '. 내 앞은 모두 폴드했고 뒤에 ' + A.behind + '명 남았어요.';
+    } else r.situ = T('팟', num(view.pot)) + ', 상대 ' + A.n + '명' + (last ? '. ' + iga(nm(last.seat)) + ' ' + num(last.to) + (last.allin ? ' 올인.' : last.isBet ? ' 벳.' : '으로 레이즈.') : '. 아직 아무도 벳하지 않았어요.');
+
+    if (view.street === 0 && last) { const o = view.players.filter(p => !p.folded && p.acted && p.seat !== view.seat && p.seat !== last.seat && p.bet > 0).length; if (o) r.situ += ' 다른 ' + o + '명도 들어와 있어요.'; }
+    const alike = ['fold', 'check', 'call', 'raise', 'allin'].filter(k => k === bestK || (A.grade[k] && A.grade[k] !== 'bad')).map(k => k === 'raise' && bet0 ? '벳' : LAB[k]);
+    const closeTxt = alike.length > 1 ? '정답이 갈리는 자리예요. ' + alike.slice(0, -1).map((x, i, a) => i === a.length - 1 ? x + (jong(x) ? '과' : '와') : x + ',').join(' ') + ' ' + eun(alike[alike.length - 1]) + ' 큰 차이가 없어요.' : '아슬아슬한 자리예요.';
+    const bars = () => { r.bars = { eq: A.eq, adj: A.R && A.R < 0.995 ? A.eq * A.R : null, need: A.need, call: A.toCall, pot: A.pot, slide: !view.legal.canCheck }; };
+    if (A.kind === 'open') {
+      const p = Math.round(A.openPct * 100);
+      if (bestK === 'raise') why.push('이 자리에서 아무도 안 들어왔으면 상위 ' + p + '%쯤 되는 패로 레이즈해요. ' + eun(hand) + ' 그 안에 들어요.');
+      else why.push('이 자리에서는 상위 ' + p + '%쯤 되는 패만 레이즈해요. ' + eun(hand) + ' 그 밖이에요.' + (A.behind >= 4 ? ' 뒤에 ' + A.behind + '명이나 남아서 더 센 패를 만나기 쉬워요.' : ''));
+      if (A.close) why.push(closeTxt);
+      if (J.k === 'call' && view.pos !== 'SB') why.push('콜만 하고 들어가는 것을 ' + T('림프') + '라고 해요. 상대를 바로 접게 할 기회가 없어져요.');
+      if (J.k === 'allin' && J.g === 'bad') why.push('칩이 ' + bbs(A.eff) + '나 있을 때 바로 올인하면, 약한 패는 다 접고 센 패만 받아 줘요.');
+      if (J.size === 'big') why.push('크기가 조금 커요. 보통 2~2.5BB면 충분하고, 지면 잃는 칩도 적어요.');
+    } else if (A.kind === 'push') {
+      why.push('싸울 수 있는 칩이 ' + bbs(A.eff) + '예요. 12BB 아래에서는 작게 레이즈했다가 접으면 손해가 커서, 보통 올인 아니면 폴드로 좁혀요.');
+      why.push(A.ev > 0 ? eun(hand) + ' 이 자리에서 올인하면 폴드보다 평균 ' + bbs(A.ev) + ' 이득이에요.' : eun(hand) + ' 올인하면 폴드보다 평균 ' + bbs(-A.ev) + ' 손해예요.');
+      if (A.close) why.push(closeTxt);
+      r.chart = { b: A.b, s: Math.max(5, Math.min(20, Math.round(A.eff))), t: A.type };
+    } else if (A.kind === 'bbfree') {
+      why.push(bestK === 'check' ? '돈을 더 안 내고 플랍을 볼 수 있으니 체크가 편해요.' : eun(hand) + ' 아주 센 패예요. 약한 패가 공짜로 따라오지 못하게 지금 레이즈해서 팟을 키우는 게 좋아요.');
+    } else if (A.kind === 'limp') {
+      why.push(bestK === 'raise' || bestK === 'allin' ? '콜만 한 사람은 센 패가 아닐 때가 많아요. ' + hand + '면 레이즈해서 접게 하거나 팟을 키워요.' : bestK === 'call' ? '값이 싸서 플랍을 볼 만하지만, 레이즈할 만큼 센 패는 아니에요.' : eun(hand) + ' 싸게 봐도 플랍에서 쓸 일이 적어요.');
+    } else if (A.kind === 'vsraise' || A.kind === 'vsallin' || A.kind === 'reshove') {
+      bars();
+      const e = A.R && A.R < 0.995 ? A.eq * A.R : A.eq;
+      if (A.R && A.R < 0.995) why.push(A.closed ? '뒤에 남은 사람이 더 들어올 수도 있어서, 실제로 챙기는 몫은 ' + pc(e) + '쯤으로 봤어요.' : A.ip ? '뒤에서 행동하는 자리지만 중간에 접을 때도 있어서, 실제로 챙기는 몫은 ' + pc(e) + '쯤으로 봤어요.' : '상대보다 먼저 행동해야 해서 끝까지 못 가고 접을 때가 많아요. 실제로 챙기는 몫은 ' + pc(e) + '쯤으로 봤어요.');
+      if (A.kind === 'reshove') {
+        r.ev = [['폴드', 0], ['콜', A.evC], ['올인', A.evS]];
+        if (bestK === 'allin') why.push('칩이 ' + bbs(A.eff) + '면 콜보다 올인이 좋아요. 모두 접어 줄 때가 10번 중 ' + Math.max(1, Math.round(A.fe * 10)) + '번쯤이라고 봤고, 누가 받아 줘도 ' + pc(A.eq2) + '는 이겨요.');
+        else if (bestK === 'call') why.push('낼 돈에 비해 팟이 커서 콜이 가장 이득이에요.');
+        else why.push('콜도 올인도 평균으로는 손해라 접는 게 좋아요.');
+      } else if (bestK === 'raise' || bestK === 'allin') why.push('상대가 가질 만한 패를 ' + pc(A.eq) + '로 이겨요. 콜만 하지 말고 ' + T('리레이즈') + '해서 팟을 키워요.');
+      else if (bestK === 'call') why.push('필요한 확률보다 높으니 콜이 이득이에요.');
+      else why.push('필요한 확률에 못 미치니 접는 게 좋아요.');
+      if (A.close) why.push(closeTxt);
+    } else if (A.kind === 'bet') {
+      r.bars = { eq: A.eq, need: null };
+      if (bestK === 'raise' || bestK === 'allin') {
+        why.push('상대가 가질 만한 패를 ' + pc(A.eq) + '로 이겨요. 더 약한 패가 콜할 때 칩을 받아야 하니 팟의 절반에서 3분의 2쯤 벳하는 게 좋아요.');
+        if (J.k === 'check' && J.g !== 'bad') why.push(A.last ? '체크로 숨기는 것도 가끔은 괜찮아요.' : '상대가 대신 벳하게 체크로 숨기는 방법도 있어요.');
+        if (J.k === 'check' && J.g === 'bad') why.push('마지막 차례라 체크하면 그대로 끝나요. 더 받을 수 있던 칩을 놓친 셈이에요.');
+      } else {
+        why.push(A.eq > 0.4 ? '중간쯤 되는 패예요. 벳하면 약한 패는 접고 센 패만 남기 쉬우니, 체크로 팟을 작게 지켜요.' : view.street === 3 ? '이길 확률이 낮아요. 체크하면 더 잃지 않고 카드를 펴 볼 수 있어요.' : '이길 확률이 낮아요. 체크하면 공짜로 다음 카드를 보거나 싸게 끝낼 수 있어요.');
+        if (J.k === 'raise') why.push(J.g === 'ok' ? '가끔 ' + T('블러프') + '로 벳하는 건 괜찮아요. 상대가 적을수록 잘 통해요.' : '상대가 ' + A.n + '명이면 누군가는 받아 줄 때가 많아 블러프가 잘 안 통해요.');
+      }
+      if (J.k === 'allin' && J.g === 'bad') why.push('팟이 ' + num(A.pot) + '인데 훨씬 큰 올인이라, 지는 패는 다 접고 이기는 패만 받아 줘요.');
+      if (J.size === 'big') why.push('팟보다 훨씬 큰 벳이라 약한 패가 따라오지 못해요.');
+      if (J.size === 'small') why.push('센 패치고는 벳이 작아요. 더 받아도 돼요.');
+    } else if (A.kind === 'facebet') {
+      bars();
+      if (A.draw) why.push('한 장만 더 오면 ' + (A.draw === 9 ? '플러시' : '스트레이트') + '가 되는 ' + T('드로우') + '예요.' + (A.imp ? ' 완성되면 더 딸 수 있어서 조금 모자라도 콜할 만해요.' : ''));
+      if (bestK === 'raise' || bestK === 'allin') why.push('벳한 상대를 ' + pc(A.eq) + '로 이겨요. 콜만 하기엔 아까운 패라 레이즈로 칩을 더 받아요.');
+      else if (bestK === 'call') why.push('필요한 확률보다 높으니 콜이 이득이에요.' + (J.k === 'raise' || J.k === 'allin' ? ' 레이즈하면 이길 수 있는 패는 접고 지는 패만 남아요.' : ''));
+      else why.push('필요한 확률에 못 미쳐요. 벳한 상대는 센 패를 가졌을 때가 많아서 접는 게 좋아요.');
+      if (A.close) why.push(closeTxt);
+    }
+    if (J.g === 'bad' || (J.g === 'ok' && bestK !== J.k)) r.better = better;
+    if (J.g === 'bad') r.leak = J.k === 'call' ? (view.street ? '질 때가 많은데 콜' : '프리플랍에서 너무 많이 콜') : J.k === 'fold' ? (bestK === 'allin' ? '칩이 적을 때 올인을 놓침' : '이득인데 폴드') : J.k === 'check' ? '센 패로 벳을 안 함' : J.k === 'allin' ? '무리한 올인' : bestK === 'allin' ? '칩이 적을 때 작게 레이즈' : '무리한 레이즈';
+    return r;
+  }
+  const TERMS = { 리레이즈: '레이즈 위에 다시 올리기', 팟: '가운데 모인 칩', 림프: '레이즈 없이 콜로 들어가기', 블러프: '약한 패로 센 척하기', 드로우: '한 장 모자란 패' };
+  function hand(ds, names) { // 한 판 전체
+    const seen = {};
+    const T = (k, v) => { if (k === '패') { const f = !seen[k]; seen[k] = 1; const e = [v.includes('T') && 'T는 10', v.endsWith('o') && 'o는 다른 무늬', v.endsWith('s') && 's는 같은 무늬'].filter(Boolean); return v + (f && e.length ? '(' + e.join(', ') + ')' : ''); }
+      if (k === 'BB') { const f = !seen[k]; seen[k] = 1; return v + (f ? '(빅 블라인드의 ' + v.replace('BB', '') + '배)' : ''); }
+      const first = !seen[k]; seen[k] = 1; const t = v ? k + ' ' + v : k; return first ? t + '(' + TERMS[k] + ')' : t; };
+    return ds.map(d => one(d, names, T));
+  }
+  return { hand, num, pc, bbs, iga, eun, POSN, VERD };
+})();
+// 친구와 같이 하기는 아직 없음
+const NET = { on: false };
+// ===== 화면 =====
+const BUILD = '2027-01-02-1';
+const ONSITE = /github\.io$/.test(location.hostname);
+function checkVersion() { // 사이트에 새 판이 올라왔으면 새 파일로 다시 열기
+  if (!ONSITE) return;
+  fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD && !location.search.includes('v=' + m[1])) location.replace(location.pathname + '?v=' + m[1]);
+  }).catch(() => {});
+}
+checkVersion();
+addEventListener('pageshow', e => { if (e.persisted) checkVersion(); });
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = RV.num, bbs = RV.bbs, pc = RV.pc;
+const BOTS = [['여우', '🦊', 1.05, 1.25], ['곰', '🐻', 0.8, 0.8], ['부엉이', '🦉', 0.85, 1.05], ['토끼', '🐰', 1.25, 0.8], ['호랑이', '🐯', 1.1, 1.4], ['판다', '🐼', 1.2, 0.7], ['개구리', '🐸', 1.3, 1.1], ['사자', '🦁', 0.9, 1.2]];
+
+// ---- 저장 (이 기기에만) ----
+const KEY = 'holdem.v1';
+const S = (() => {
+  const d = { set: { n: 9, stack: 30000, up: 10, lv: 1, fast: false, hint: false }, stat: { games: 0, wins: 0, top3: 0 }, game: null };
+  try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(d.set, o.set); Object.assign(d.stat, o.stat); d.game = o.game || null; } catch (e) { /* 저장이 막힌 곳에서는 그냥 진행 */ }
+  return d;
+})();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 그냥 진행 */ } }
+
+// ---- 카드 그림 ----
+function card(c, cls = '') {
+  if (c == null) return `<span class="c back ${cls}" aria-hidden="true"></span>`;
+  const s = c & 3;
+  return `<span class="c ${s === 1 || s === 2 ? 'r' : ''} ${cls}" role="img" aria-label="${['스페이드', '하트', '다이아', '클로버'][s]} ${HE.RN[c >> 2]}"><b>${HE.RN[c >> 2]}</b><i>${HE.SU[s]}&#xFE0E;</i></span>`;
+}
+const face = (cs, cls) => `<span class="face">${cs.map(c => card(c, cls)).join('')}</span>`;
+
+// ===== 혼자 하는 대회 =====
+let view = 'home', timer = 0, rz = null, seenBoard = 0, seenHand = 0, barMode = '', barAt = 0, hintKey = '', hintTxt = '';
+const ME = () => 0;
+function newSolo() {
+  const s = S.set, order = BOTS.slice(); for (let i = order.length - 1; i > 0; i--) { const j = HE.randInt(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  const b = order.slice(0, s.n - 1), g = HE.newGame({ n: s.n, stack: s.stack, up: s.up });
+  S.game = { g, names: ['나', ...b.map(x => x[0])], av: ['나', ...b.map(x => x[1])], style: [null, ...b.map(x => ({ loose: x[2], aggr: x[3] }))], lv: s.lv, ds: [], rv: null, done: 0, tally: { good: 0, ok: 0, bad: 0, leak: {} } };
+  nextHand();
+}
+function nextHand() {
+  const G = S.game; HE.startHand(G.g); G.ds = []; G.rv = null; rz = null; seenBoard = 0;
+  view = 'game'; save(); loop();
+}
+function botStep() {
+  const G = S.game, g = G.g, h = g.h;
+  if (h.phase === 'deal') HE.deal(g);
+  else if (h.phase === 'show') HE.showdown(g);
+  else if (h.phase === 'act' && h.toAct !== 0) { const v = HE.viewFor(g); HE.act(g, AI.decide(v, G.lv, G.style[v.seat])); }
+}
+function delay(T) {
+  const f = S.set.fast ? 0.4 : 1;
+  if (T.phase === 'deal') return (T.open ? 1100 : 650) * f;
+  if (T.phase === 'show') return 900 * f;
+  const last = T.log[T.log.length - 1];
+  return (last && last.type === 'fold' ? 330 : 620) * f;
+}
+function loop() {
+  clearTimeout(timer);
+  if (view !== 'game' || !S.game) return;
+  const g = S.game.g;
+  if (g.h.phase === 'end' && !S.game.rv) finish();
+  const T = HE.tableView(g, 0);
+  render(T);
+  if (T.phase === 'end' || T.toAct === 0) return;
+  timer = setTimeout(() => { botStep(); save(); loop(); }, delay(T));
+}
+function myAct(a) {
+  const G = S.game, g = G.g; if (!g.h || g.h.toAct !== 0) return;
+  G.ds.push({ view: HE.viewFor(g), action: a });
+  HE.act(g, a); rz = null; save(); loop();
+}
+function skip() { const g = S.game.g; clearTimeout(timer); for (let i = 0; i < 400 && g.h.phase !== 'end' && g.h.toAct !== 0; i++) botStep(); save(); loop(); }
+function finish() { // 한 판 끝: 복기를 계산하고 순위를 정리
+  const G = S.game;
+  G.rv = RV.hand(G.ds, G.names);
+  G.rv.forEach(r => { G.tally[r.g]++; if (r.leak) G.tally.leak[r.leak] = (G.tally.leak[r.leak] || 0) + 1; });
+  const p = G.g.players[0].place;
+  if (p && !G.done) { G.done = p; S.stat.games++; if (p === 1) S.stat.wins++; if (p <= 3) S.stat.top3++; }
+  save();
+}
+
+// ===== 그리기 =====
+function set(el, html) { if (el && el._h !== html) { el.innerHTML = html; el._h = html; } }
+function home() {
+  const s = S.set, g = S.game && !S.game.done ? S.game : null;
+  const seg = (k, list) => `<div class="seg" role="group">${list.map(([v, t]) => `<button data-a="set" data-k="${k}" data-v="${v}" aria-pressed="${s[k] === v}">${t}</button>`).join('')}</div>`;
+  $('#app').innerHTML = `<main class="home">
+    <div class="hero"><div class="fan" aria-hidden="true">${card(48)}${card(49)}</div><div><h1>홀덤 연습</h1><p>가짜 칩으로 치는 대회 연습</p></div></div>
+    ${g ? `<button class="big" data-a="resume">이어서 하기</button><p class="fine">${g.g.handNo}번째 판, ${g.g.players.filter(p => p.stack > 0 || p.total).length}명 남음. 새로 시작하면 이 대회는 지워져요.</p>` : ''}
+    <div class="opt"><span>한 테이블 인원</span>${seg('n', [[2, '2명'], [4, '4명'], [6, '6명'], [8, '8명'], [9, '9명']])}</div>
+    <div class="opt"><span>시작 칩 (블라인드는 100/200부터)</span>${seg('stack', [[10000, '1만'], [20000, '2만'], [30000, '3만'], [50000, '5만']])}</div>
+    <div class="opt"><span>블라인드가 오르는 속도</span>${seg('up', [[15, '15판마다'], [10, '10판마다'], [6, '6판마다']])}</div>
+    <div class="opt"><span>상대 실력</span>${seg('lv', [[0, '쉬움'], [1, '보통'], [2, '어려움']])}</div>
+    <button class="big ${g ? 'sub' : ''}" data-a="new">${g ? '새 대회 시작' : '대회 시작'}</button>
+    <div class="row2"><button class="big sub" data-a="help">홀덤 배우기</button><button class="big sub" data-a="chart">올인 표</button></div>
+    <p class="fine">${S.stat.games ? `지금까지 대회 ${S.stat.games}번, 우승 ${S.stat.wins}번, 3등 안 ${S.stat.top3}번. ` : ''}처음 값은 보통 대회에 맞췄어요. 진짜 돈은 쓰지 않아요.</p>
+  </main>`;
+}
+function lastOf(T, seat) { for (let i = T.log.length - 1; i >= 0; i--) { const e = T.log[i]; if (e.seat === seat && e.type !== 'back') return e; } return null; }
+function doing(T, p) { // 자리 아래에 적는 마지막 행동
+  if (T.phase === 'end' && T.result.won[p.seat]) return ['w', '+' + num(T.result.won[p.seat])];
+  if (p.out) return ['', p.place ? p.place + '등' : '탈락'];
+  const e = lastOf(T, p.seat);
+  if (p.folded) return ['', '폴드'];
+  if (p.allin) return ['a', '올인' + (p.bet ? ' ' + num(p.bet) : '')];
+  if (T.phase === 'end' && p.stack === 0) return ['', p.place + '등'];
+  if (!e || e.street !== T.street || T.phase === 'end') return ['', ''];
+  return e.type === 'raise' ? ['a', (e.isBet ? '벳 ' : '레이즈 ') + num(e.to)] : e.type === 'call' ? ['p', '콜 ' + num(p.bet)] : e.type === 'check' ? ['p', '체크'] : ['p', num(p.bet)];
+}
+function seatHtml(T, p, N) {
+  const [k, t] = doing(T, p), cls = p.out ? 'out' : (p.folded ? 'fold ' : '') + (T.toAct === p.seat ? 'on' : '');
+  const show = p.cards && !p.folded, hit = T.phase === 'end' && T.result.won[p.seat] && T.result.hands[p.seat] ? T.result.hands[p.seat].best : null;
+  const d = T.button === p.seat ? '<span class="dbtn" aria-label="딜러 버튼">D</span>' : '';
+  return `<div class="seat ${cls}"><div class="hd">${d}${show ? `<span class="face">${p.cards.map(c => card(c, hit && hit.includes(c) ? 'hit' : '')).join('')}</span>` : `<span class="av">${esc(N.av[p.seat])}</span>${p.has ? `<span class="mini">${card()}${card()}</span>` : ''}`}</div>
+    <div class="nm">${p.pos ? `<b class="ps ${p.pos === 'BTN' ? 'bt' : ''}">${p.pos}</b>` : ''}<span>${esc(N.names[p.seat])}</span></div><div class="st n">${p.out ? '' : num(p.stack)}</div><div class="do ${k} n">${t}</div></div>`;
+}
+// 시계 방향 자리 배치: 왼쪽 아래 → 왼쪽 위 → 위 → 오른쪽
+const LAYOUT = { 1: [0, 1, 0], 2: [0, 2, 0], 3: [1, 1, 1], 4: [1, 2, 1], 5: [1, 3, 1], 6: [2, 2, 2], 7: [2, 3, 2], 8: [2, 4, 2] };
+function shell() {
+  if ($('#table')) return;
+  $('#app').innerHTML = '<main class="game" id="game"><div class="clock" id="clock"></div><div class="table" id="table"></div><div class="me" id="me"></div><div class="bar" id="bar"></div></main>';
+}
+function myHand(T) { const p = T.players[T.seat]; if (!p.cards || !p.cards.length) return ''; return T.board.length ? HE.handName(HE.score(p.cards.concat(T.board))) : HE.pairName(p.cards); }
+function resultText(T, N) {
+  const r = T.result, parts = [];
+  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + num(r.won[s]) + (r.byFold ? '' : ' (' + r.hands[s].name + ')')); }
+  return esc(parts.join(', ')) + ' 가져가요';
+}
+function render(T, N = S.game) {
+  shell();
+  const me = T.players[T.seat], left = T.players.filter(p => !p.out && (p.stack > 0 || p.cards || p.has || T.phase !== 'end')).length;
+  set($('#clock'), `<div class="lv"><b class="n">${num(T.sb)}/${num(T.bb)}</b><span>${T.ante ? '앤티 ' + num(T.ante) + ', ' : ''}${T.next ? (T.next.left <= 1 ? '다음 판부터 ' + num(T.next.sb) + '/' + num(T.next.bb) : T.next.left + '판 뒤 오름') : '레벨 ' + T.lv}, ${left}명 남음</span></div><button data-a="help">도움말</button><button data-a="menu">메뉴</button>`);
+  // 자리
+  const opp = []; for (let i = 1; i < T.n; i++) opp.push(T.players[(T.seat + i) % T.n]);
+  const [l, t] = LAYOUT[opp.length], L = opp.slice(0, l).reverse(), U = opp.slice(l, l + t), R = opp.slice(l + t);
+  if (T.handNo !== seenHand) { seenHand = T.handNo; seenBoard = 0; }
+  const won = T.phase === 'end' && !T.result.byFold ? Object.keys(T.result.won)[0] : null, hit = won != null ? T.result.hands[won].best : null;
+  const bd = [0, 1, 2, 3, 4].map(i => T.board[i] == null ? '<span class="c slot"></span>' : card(T.board[i], (i >= seenBoard ? 'new ' : '') + (hit ? (hit.includes(T.board[i]) ? 'hit' : 'dim') : ''))).join('');
+  const potv = T.phase === 'end' ? T.result.pots.reduce((s, p) => s + p.amount, 0) : T.pot;
+  const say = T.phase === 'end' ? resultText(T, N) : HE.STREETS[T.street] + (T.players.filter(p => p.allin).length > 1 && T.open ? ', 올인 승부' : '');
+  set($('#table'), `<div class="top">${U.map(p => seatHtml(T, p, N)).join('')}</div><div class="side">${L.map(p => seatHtml(T, p, N)).join('')}</div>
+    <div class="mid"><div class="pot">팟<b class="n">${num(potv)}</b></div><div class="board">${bd}</div><div class="say">${say}</div></div><div class="side">${R.map(p => seatHtml(T, p, N)).join('')}</div>`);
+  seenBoard = T.board.length;
+  // 나
+  const mh = myHand(T), [dk, dt] = doing(T, me), best = T.phase === 'end' && T.result.hands[T.seat] && T.result.won[T.seat] ? T.result.hands[T.seat].best : [];
+  const m = $('#me'); m.className = 'me' + (me.folded ? ' fold' : '') + (T.toAct === T.seat ? ' on' : '');
+  set(m, `<div class="hole">${(me.cards && me.cards.length ? me.cards : [null, null]).map(c => card(c, best.includes(c) ? 'hit' : '')).join('')}</div>
+    <div class="inf"><div class="l1">${T.button === T.seat ? '<span class="dbtn" aria-label="딜러 버튼">D</span>' : ''}${me.pos ? `<b class="ps">${me.pos}</b><span>${RV.POSN[me.pos]}</span>` : ''}</div>
+    <div class="l2 n">${num(me.stack)}<small>${me.out ? '' : bbs(me.stack / T.bb)}</small></div><div class="l3">${me.folded ? '폴드했어요' : esc(mh)}${dt && !me.folded ? ` <span class="do ${dk} n">${dt}</span>` : ''}</div></div>`);
+  bar(T, N);
+}
+function hint(T) { // 켜 두면 내 차례에 확률을 보여 줌 (연습용)
+  const G = S.game; if (!S.set.hint || N1()) return '';
+  const key = T.handNo + ':' + T.log.length;
+  if (key !== hintKey) { const v = HE.viewFor(G.g, 0), ws = v.players.filter(p => !p.folded && p.seat !== 0).map(p => AI.rangeWeights(v, p.seat)); hintKey = key; hintTxt = `이길 확률 약 <b>${pc(AI.equity(v.cards, v.board, ws, 2500, Math.random))}</b>` + (T.legal.toCall ? `, 콜에 필요한 확률 <b>${pc(T.legal.toCall / (T.pot + T.legal.toCall))}</b>` : ''); }
+  return hintTxt;
+}
+const N1 = () => view !== 'game';
+function bar(T, N) {
+  const el = $('#bar'), L = T.legal, me = T.players[T.seat]; let mode, html;
+  if (L && rz) {
+    mode = 'rz'; const v = rz.to, all = v >= L.maxTo;
+    html = `<div class="rz"><div class="pre">${presets(T).map(([t, x]) => `<button data-a="to" data-v="${x}">${t}</button>`).join('')}</div>
+      <div class="sl"><button data-a="step" data-v="-1" aria-label="줄이기">−</button><input type="range" id="rg" min="${L.minTo}" max="${L.maxTo}" step="100" value="${v}" style="--p:${pctOf(v, L)}%" aria-label="금액"><button data-a="step" data-v="1" aria-label="늘리기">+</button></div>
+      <div class="acts two"><button data-a="rzoff">취소</button><button class="up" data-a="rzgo" id="rgo">${rzText(v, L, all)}</button></div></div>`;
+  } else if (L) {
+    mode = 'act';
+    const tip = hint(T) || (L.canCheck ? '돈을 더 내지 않고 넘길 수 있어요' : `<b class="n">${num(L.toCall)}</b> 더 내면 계속할 수 있어요`);
+    html = `<div class="tip">${tip}</div><div class="acts"><button data-a="fold" ${L.canCheck ? 'disabled' : ''}>폴드</button><button class="go" data-a="call">${L.canCheck ? '체크' : (L.callAllin ? '올인 콜' : '콜') + `<small>${num(L.toCall)}</small>`}</button><button class="up" data-a="rzon" ${L.canRaise ? '' : 'disabled'}>${L.isBet ? '벳' : '레이즈'}</button></div>`;
+  } else if (T.phase === 'end') {
+    const G = N, bad = G.rv ? G.rv.filter(r => r.g === 'bad').length : 0; mode = 'end';
+    const tip = G.done ? (G.done === 1 ? '우승했어요!' : G.done + '등으로 대회가 끝났어요') : G.rv && G.rv.length ? (bad ? '다시 볼 선택이 ' + bad + '번 있었어요' : '이번 판 선택은 괜찮았어요') : '이번 판은 선택할 차례가 없었어요';
+    html = `<div class="tip">${tip}</div><div class="acts two"><button data-a="review" ${G.rv && G.rv.length ? '' : 'disabled'}>복기${bad ? `<span class="badge">${bad}</span>` : ''}</button>${G.done ? '<button class="up" data-a="over">대회 결과</button>' : '<button class="up" data-a="next">다음 판</button>'}</div>`;
+  } else if (me.folded || me.out) {
+    mode = 'skip'; html = `<div class="tip">${T.toAct >= 0 ? esc(N.names[T.toAct]) + ' 차례' : '카드를 깔아요'}</div><div class="acts one"><button data-a="skip">이 판 끝까지 넘기기</button></div>`;
+  } else {
+    mode = 'wait'; html = `<div class="tip">${T.toAct >= 0 ? esc(N.names[T.toAct]) + ' 차례' : T.open ? '모두 올인해서 카드를 끝까지 펴요' : '카드를 깔아요'}</div><div class="acts"><button disabled>폴드</button><button disabled>콜</button><button disabled>레이즈</button></div>`;
+  }
+  if (mode !== barMode) { barMode = mode; barAt = Date.now(); }
+  $('#game').classList.toggle('rzon', mode === 'rz');
+  set(el, html);
+}
+const pctOf = (v, L) => L.maxTo > L.minTo ? Math.round((v - L.minTo) / (L.maxTo - L.minTo) * 100) : 100;
+const rzText = (v, L, all) => `${all ? '올인' : L.isBet ? '벳' : '레이즈'} <span class="n">${num(v)}</span>`;
+function presets(T) {
+  const L = T.legal, fix = x => Math.max(L.minTo, Math.min(L.maxTo, Math.round(x / 100) * 100)), pot = f => fix(T.cur + (T.pot + L.toCall) * f);
+  const opened = T.log.some(e => e.type === 'raise');
+  const a = T.street > 0 ? [['팟 ⅓', pot(1 / 3)], ['팟 ½', pot(0.5)], ['팟 ⅔', pot(2 / 3)], ['팟', pot(1)]] : opened ? [['최소', L.minTo], ['2.5배', fix(T.cur * 2.5)], ['3배', fix(T.cur * 3)], ['팟', pot(1)]] : [['2BB', fix(2 * T.bb)], ['2.5BB', fix(2.5 * T.bb)], ['3BB', fix(3 * T.bb)], ['4BB', fix(4 * T.bb)]];
+  return a.concat([['올인', L.maxTo]]);
+}
+function curT() { return NET.on ? NET.T : HE.tableView(S.game.g, 0); }
+function setRz(v) { const T = curT(), L = T.legal; if (!L) return; v = Math.max(L.minTo, Math.min(L.maxTo, v)); if (v !== L.maxTo) v = Math.max(L.minTo, Math.round(v / 100) * 100); rz.to = v; const r = $('#rg'); if (r) { r.value = v; r.style.setProperty('--p', pctOf(v, L) + '%'); $('#rgo').innerHTML = rzText(v, L, v >= L.maxTo); $('#bar')._h = ''; } }
+
+// ===== 읽는 화면 =====
+let backTo = null;
+function sheet(title, html, label = '닫기') { const el = $('#sheet'); el.innerHTML = `<div class="in"><header><h2>${title}</h2><button data-a="close">${label}</button></header>${html}</div>`; el.hidden = false; el.scrollTop = 0; el.querySelector('header button').focus({ preventScroll: true }); }
+function closeSheet() { if (backTo) { const f = backTo; backTo = null; f(); return; } $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
+
+function barRow(name, v, cls = '') { return `<div class="b"><span>${name}</span><span class="t ${cls}"><i style="width:${Math.round(v * 100)}%"></i></span><b>${pc(v)}</b></div>`; }
+function review(G, T) {
+  const rv = G.rv, me = T.players[T.seat], c = { good: 0, ok: 0, bad: 0 }; rv.forEach(r => c[r.g]++);
+  const first = rv[0];
+  const body = rv.map((r, i) => {
+    let x = `<section class="rv"><div class="h"><b>${HE.STREETS[r.street]}</b><span class="v ${r.g}">${r.verdict}</span></div>`;
+    if (r.board.length) x += `<div class="bd">${r.board.map(k => card(k)).join('')}</div>`;
+    x += `<p class="soft">${esc(r.situ)}</p><div class="ch"><span>내 선택</span><b>${esc(r.mine)}</b>${r.better ? `<span>${r.g === 'bad' ? '더 나은 선택' : '이것도 좋아요'}</span><b>${esc(r.better)}</b>` : ''}</div>`;
+    if (r.bars) { const e = r.bars.adj || r.bars.eq; x += `<div class="bars">${barRow('이길 확률', r.bars.eq)}${r.bars.adj ? barRow('챙기는 몫', r.bars.adj) : ''}${r.bars.need != null ? barRow('필요한 확률', r.bars.need, 'need') : ''}</div>`; if (r.bars.slide) x += `<p class="soft n">필요한 확률 = 콜 ÷ (팟 + 콜) = ${num(r.bars.call)} ÷ (${num(r.bars.pot)} + ${num(r.bars.call)}) = ${pc(r.bars.need)}</p>`; r._e = e; }
+    if (r.ev) { const m = Math.max(1, ...r.ev.map(v => Math.abs(v[1]))); x += `<p class="soft" style="margin-top:10px">평균으로 얼마나 벌거나 잃나</p><div class="evs">${r.ev.map(([n, v]) => `<div><span>${n}</span><span class="x ${v < 0 ? 'neg' : ''}"><i style="width:${Math.round(Math.abs(v) / m * 55)}%"></i>${v > 0.05 ? '+' : ''}${bbs(v)}</span></div>`).join('')}</div>`; }
+    x += r.why.map(w => `<p>${esc(w)}</p>`).join('');
+    if (r.bars && r.bars.slide) x += `<div class="play"><p>콜 금액을 움직여 보세요. 비쌀수록 더 자주 이겨야 해요.</p><p class="f" id="pf${i}"></p><input type="range" data-play="${i}" min="0" max="100" value="${Math.round(Math.sqrt(Math.min(1, r.bars.call / (3 * r.bars.pot))) * 100)}" aria-label="콜 금액"><p id="pv${i}"></p></div>`;
+    if (r.chart) x += `<button class="lnk" data-a="rvchart" data-i="${i}">올인 표에서 칩과 자리를 바꿔 보기</button>`;
+    return x + '</section>';
+  }).join('');
+  sheet('복기', `<div class="sum">${face(first ? first.cards : me.cards)}<p>${rv.length}번 골랐어요.<br><span class="v good">좋은 선택 ${c.good}</span>${c.ok ? `, <span class="v ok">비슷 ${c.ok}</span>` : ''}${c.bad ? `, <span class="v bad">아쉬움 ${c.bad}</span>` : ''}</p></div>${body}
+    <p class="soft">내가 그때 볼 수 있던 것만으로 따졌어요. 이겼는지 졌는지, 상대가 실제로 무엇을 들었는지는 보지 않았어요. 이길 확률은 상대의 행동으로 가질 만한 패를 짐작해 많이 돌려 본 어림값이라, 상대가 달리 치면 달라져요. 상금이 걸린 막판에는 조금 더 조심하는 게 보통이에요.</p>
+    ${NET.on || G.done ? '' : '<button class="big" data-a="next">다음 판</button>'}`);
+  rv.forEach((r, i) => { if (r.bars && r.bars.slide) play(r, i, null); });
+}
+function play(r, i, v) {
+  const inp = document.querySelector(`[data-play="${i}"]`), pot = r.bars.pot, e = r.bars.adj || r.bars.eq;
+  const call = v == null ? r.bars.call : Math.max(100, Math.round(3 * pot * (v / 100) ** 2 / 100) * 100), need = call / (pot + call);
+  inp.style.setProperty('--p', inp.value + '%');
+  $('#pf' + i).textContent = `${num(call)} ÷ (${num(pot)} + ${num(call)}) = ${pc(need)}`;
+  $('#pv' + i).textContent = `내 몫은 약 ${pc(e)}. ` + (e > need + 0.03 ? '이 값이면 콜이 이득이에요.' : e < need - 0.03 ? '이 값이면 콜은 손해예요.' : '이 값이면 콜과 폴드가 비슷해요.');
+}
+// ---- 올인 표 ----
+let ch = { b: 2, s: 10, t: -1 };
+const CHP = { 1: 'SB', 2: 'BTN', 3: 'CO', 4: 'HJ', 5: 'LJ', 6: 'UTG+2', 7: 'UTG+1', 8: 'UTG' };
+function chart() {
+  sheet('올인 표', `<p>칩이 적을 때, 내 앞이 모두 폴드했다면 올인해도 좋은 패예요. 막대를 움직여 보세요.</p>
+    <div class="play"><p>내 칩 <b class="n" id="cs"></b></p><input type="range" id="crs" min="5" max="20" value="${ch.s}" aria-label="내 칩"><p>내 자리 <b class="n" id="cp"></b></p><input type="range" id="crb" min="1" max="8" value="${9 - ch.b}" aria-label="내 자리"></div>
+    <p id="cx" style="margin-top:10px;font-weight:700"></p><div class="grid" id="cg"></div>
+    <p class="soft">진한 칸은 올인, 옅은 칸은 비슷함, 나머지는 폴드예요. 오른쪽 위는 같은 무늬(s), 왼쪽 아래는 다른 무늬(o), 대각선은 페어예요. T는 10이에요. 칸을 누르면 평균 손익이 나와요.</p>
+    <p class="soft">모두 칩이 같고 앤티가 1BB일 때 계산한 값이에요. 상금 차이는 넣지 않았어요.</p>`);
+  drawChart();
+}
+function drawChart() {
+  $('#cs').textContent = ch.s + 'BB'; $('#cp').textContent = CHP[ch.b] + ', 뒤에 ' + ch.b + '명';
+  $('#crs').style.setProperty('--p', (ch.s - 5) / 15 * 100 + '%'); $('#crb').style.setProperty('--p', (8 - ch.b) / 7 * 100 + '%');
+  let h = '', n = 0;
+  for (let i = 12; i >= 0; i--) for (let j = 12; j >= 0; j--) { const hi = Math.max(i, j), lo = Math.min(i, j), t = i === j ? i * 13 + i : j < i ? hi * 13 + lo : lo * 13 + hi, ev = AI.pushEV(ch.b, ch.s, t); if (ev > 0) n += AI.CNT[t]; h += `<button data-a="cell" data-t="${t}" class="${Math.abs(ev) <= 0.12 ? 'm' : ev > 0 ? 'y' : ''} ${t === ch.t ? 'me1' : ''}">${AI.typeName(t)}</button>`; }
+  $('#cg').innerHTML = h;
+  const t = ch.t;
+  $('#cx').textContent = t >= 0 ? `${AI.typeName(t)}: 올인하면 폴드보다 평균 ${bbs(Math.abs(AI.pushEV(ch.b, ch.s, t)))} ${AI.pushEV(ch.b, ch.s, t) > 0 ? '이득' : '손해'}` : `전체 패의 ${pc(n / 1326)}를 올인해요`;
+}
+// ---- 도움말 ----
+function help() {
+  const C = s => s.split(' ').map(x => card('23456789TJQKA'.indexOf(x[0]) * 4 + 'shdc'.indexOf(x[1]))).join('');
+  const rk = [['로열 플러시', 'As Ks Qs Js Ts'], ['스트레이트 플러시', '9h 8h 7h 6h 5h'], ['포카드', 'Qs Qh Qd Qc 4s'], ['풀하우스', 'Ks Kh Kd 7c 7s'], ['플러시', 'Ad Jd 9d 6d 3d'], ['스트레이트', 'Ts 9h 8d 7c 6s'], ['트리플', '8s 8h 8d Kc 4s'], ['투 페어', 'As Ah 9d 9c 5s'], ['원 페어', 'Js Jh Ad 8c 3s'], ['하이카드', 'As Qh 9d 6c 2s']];
+  const T = view === 'game' && (NET.on ? NET.T : S.game && S.game.g.h) ? curT() : null;
+  sheet('홀덤 배우기', `
+    <h3>한 판의 순서</h3><p>내 카드 두 장을 받고, 가운데에 다섯 장이 차례로 깔려요. 일곱 장 중 가장 좋은 다섯 장으로 겨뤄요. 모두 폴드하게 만들면 카드를 펴지 않고도 이겨요.</p>
+    <dl><dt>프리플랍</dt><dd>내 카드 두 장만 보고 첫 선택을 해요.</dd><dt>플랍, 턴, 리버</dt><dd>세 장, 한 장, 한 장이 깔리고 그때마다 다시 선택해요.</dd></dl>
+    <h3>버튼</h3><dl><dt>폴드</dt><dd>이 판을 접어요. 이미 낸 칩은 못 돌려받아요.</dd><dt>체크</dt><dd>칩을 내지 않고 차례를 넘겨요. 아무도 벳하지 않았을 때만 돼요.</dd><dt>콜</dt><dd>앞사람이 낸 만큼 맞춰 내요.</dd><dt>벳, 레이즈</dt><dd>먼저 칩을 걸면 벳, 그보다 더 올리면 레이즈예요. 레이즈는 바로 앞에서 올린 폭만큼은 더 올려야 해요.</dd><dt>올인</dt><dd>가진 칩을 모두 걸어요. 나보다 많이 낸 사람끼리는 따로 겨뤄요(사이드 팟).</dd></dl>
+    <h3>포지션</h3><p>이름 옆 표시가 포지션이에요. 늦게 행동할수록 남의 선택을 먼저 볼 수 있어 유리해요. 판마다 한 칸씩 옮겨 가요.</p>
+    <table class="tb">${[['UTG', '프리플랍에서 맨 먼저 행동해요. 가장 센 패만 들어가요.'], ['UTG+1, +2', '그다음 앞자리예요. 여기도 조심해요.'], ['LJ, HJ', '로우잭, 하이잭. 가운데 자리예요.'], ['CO', '컷오프. 딜러 바로 앞이라 좋은 자리예요.'], ['BTN', '딜러 버튼(D). 플랍부터 맨 나중에 행동해서 가장 유리해요.'], ['SB', '스몰 블라인드. 판마다 먼저 반쯤 내고 시작해요.'], ['BB', '빅 블라인드. 가장 많이 내고 시작하고 앤티도 내요. 프리플랍에서는 맨 나중에 행동해요.']].map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>
+    <p class="soft">두 명만 남으면 딜러가 SB예요. 누가 탈락하면 대회 규칙대로 딜러 버튼이 빈자리에 놓일 때도 있어요.</p>
+    <h3>족보 (센 순서)</h3><div class="ranks">${rk.map(([n, c]) => `<div><span class="fv">${C(c)}</span>${n}</div>`).join('')}</div>
+    <h3>대회 방식</h3><p>칩이 다 떨어지면 탈락하고, 마지막까지 남으면 우승이에요. 블라인드가 계속 올라서 칩이 빅 블라인드(BB)의 몇 배인지가 중요해요. 12BB 아래로 내려가면 올인 아니면 폴드로 좁혀 보세요.</p><button class="lnk" data-a="helpchart">올인 표 보기</button>
+    <h3>블라인드 표</h3><table class="tb n"><tr><th>레벨</th><th>블라인드</th><th>앤티(BB가 냄)</th></tr>${HE.LEVELS.slice(0, 16).map((l, i) => `<tr class="${T && T.lv === i + 1 ? 'cur' : ''}"><td>${i + 1}</td><td>${num(l[0])}/${num(l[1])}</td><td>${num(l[1])}</td></tr>`).join('')}</table>`);
+}
+function logHtml(T, N) {
+  let h = '', st = -1;
+  for (const e of T.log) {
+    if (e.street !== st) { st = e.street; h += `<b>${HE.STREETS[st]}</b>`; }
+    if (e.type === 'street') continue;
+    const n = e.seat === T.seat ? '나' : N.names[e.seat];
+    h += esc(n + (T.players[e.seat].pos ? '(' + T.players[e.seat].pos + ')' : '') + ': ' + ({ sb: '스몰 블라인드 ', bb: '빅 블라인드 ', ante: '앤티 ', fold: '폴드', check: '체크', call: '콜 ', raise: e.isBet ? '벳 ' : '레이즈 ', back: '돌려받음 ' }[e.type]) + (e.to ? num(e.to) : e.amt ? num(e.amt) : '') + (e.allin && e.type !== 'fold' && e.type !== 'check' ? ' (올인)' : '')) + '<br>';
+  }
+  return h;
+}
+let quitArm = 0;
+function menu() {
+  const T = curT(), N = NET.on ? NET : S.game, s = S.set;
+  const seg = (k, l) => `<div class="seg">${l.map(([v, t]) => `<button data-a="set" data-k="${k}" data-v="${v}" aria-pressed="${s[k] === v}">${t}</button>`).join('')}</div>`;
+  quitArm = 0;
+  sheet('메뉴', `${NET.on ? NET.menu() : `<h3>상대가 치는 빠르기</h3>${seg('fast', [[false, '보통'], [true, '빠르게']])}
+    <h3>내 차례에 확률 보기</h3>${seg('hint', [[false, '끄기'], [true, '켜기']])}<p class="soft" style="margin-top:6px">실제 시합에는 없으니, 익숙해지면 꺼 두세요.</p>`}
+    <h3>이번 판 기록</h3><div class="log">${logHtml(T, N)}</div>
+    <button class="big" data-a="chart2">올인 표</button><button class="big" data-a="${NET.on ? 'leave' : 'tohome'}">${NET.on ? '방에서 나가기' : '첫 화면으로'}</button>${NET.on ? '' : '<p class="soft" style="margin-top:8px">첫 화면으로 가도 하던 대회는 저장돼요.</p>'}`);
+}
+function over() {
+  const G = S.game, y = G.tally, tot = y.good + y.ok + y.bad, lk = Object.entries(y.leak).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  sheet('대회 결과', `<h3>${G.done === 1 ? '우승!' : G.names.length + '명 중 ' + G.done + '등'}</h3><p>${G.g.handNo}판을 치고, ${tot}번 골랐어요.</p>
+    ${tot ? `<div class="bars">${barRow('좋은 선택', y.good / tot)}${barRow('비슷한 선택', y.ok / tot, 'need')}${barRow('아쉬운 선택', y.bad / tot)}</div>` : ''}
+    ${lk.length ? `<h3>자주 아쉬웠던 것</h3><table class="tb">${lk.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n"><b>${n}번</b></td></tr>`).join('')}</table>` : ''}
+    <button class="big" data-a="new">새 대회 시작</button><button class="big" data-a="tohome">첫 화면으로</button>`);
+}
+
+// ===== 누르기 =====
+const ACT = {
+  set(b) { const k = b.dataset.k, v = b.dataset.v; S.set[k] = v === 'true' ? true : v === 'false' ? false : +v; save(); if (view === 'home') home(); else { hintKey = ''; menu(); if (!NET.on) loop(); } },
+  new() { $('#sheet').hidden = true; backTo = null; newSolo(); }, resume() { view = 'game'; loop(); },
+  help, chart() { ch.t = -1; chart(); }, chart2() { backTo = menu; ch.t = -1; chart(); }, helpchart() { backTo = help; ch.t = -1; chart(); }, menu,
+  close: closeSheet, cell(b) { ch.t = +b.dataset.t; drawChart(); },
+  fold() { send({ type: 'fold' }); }, call() { const L = curT().legal; if (L) send({ type: L.canCheck ? 'check' : 'call' }); },
+  rzon() { const T = curT(); if (!T.legal) return; rz = { to: presets(T)[1][1] }; bar(T, NET.on ? NET : S.game); }, rzoff() { rz = null; bar(curT(), NET.on ? NET : S.game); },
+  to(b) { setRz(+b.dataset.v); }, step(b) { setRz(rz.to + +b.dataset.v * curT().bb); }, rzgo() { if (rz) send({ type: 'raise', to: rz.to }); },
+  skip, next() { $('#sheet').hidden = true; nextHand(); }, review() { const G = NET.on ? NET : S.game; review(G, curT()); },
+  rvchart(b) { const G = NET.on ? NET : S.game, c = G.rv[+b.dataset.i].chart, y = $('#sheet').scrollTop; ch = { b: c.b, s: c.s, t: c.t }; backTo = () => { review(G, curT()); $('#sheet').scrollTop = y; }; chart(); },
+  over, tohome() { $('#sheet').hidden = true; backTo = null; clearTimeout(timer); view = 'home'; $('#app').innerHTML = ''; home(); },
+};
+function send(a) { if (NET.on) NET.act(a); else myAct(a); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  if (b.closest('#bar') && Date.now() - barAt < 220) return; // 버튼이 막 바뀌었을 때 잘못 누름 막기
+  const f = ACT[b.dataset.a]; if (f) f(b);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'rg') { const v = +t.value, L = curT().legal; setRz(v >= L.maxTo - 99 ? L.maxTo : v); }
+  else if (t.id === 'crs') { ch.s = +t.value; drawChart(); } else if (t.id === 'crb') { ch.b = 9 - +t.value; drawChart(); }
+  else if (t.dataset.play) play((NET.on ? NET : S.game).rv[+t.dataset.play], +t.dataset.play, +t.value);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); if (view === 'game' && !NET.on) loop(); } });
+home();
+}
+</script>
+</body>
+</html>
