@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>청담동 바둑이</title>
 <meta name="description" content="가짜 칩으로 컴퓨터 상대들과 치는 로우바둑이예요. 한 판이 끝나면 몇 장을 바꾸고 어떻게 쳤으면 좋았는지 복기해 줘요.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest?v=3">
+<link rel="apple-touch-icon" href="apple-touch-icon-dog.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192-dog.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="청담동 바둑이">
@@ -1216,7 +1216,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusout', e => { if (e.target.id === 'ct') setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'ct') CHAT.type(false); }, 120); });
 }
 // ===== 화면 =====
-const BUILD = '2027-01-02-2';
+const BUILD = '2027-01-02-3';
 const ONSITE = /github\.io$/.test(location.hostname);
 function checkVersion() { // 사이트에 새 판이 올라왔으면 새 파일로 다시 열기
   if (!ONSITE) return;
