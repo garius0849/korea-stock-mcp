@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset=utf-8><title>grid</title><body style="margin:0;background:#888;display:flex;flex-wrap:wrap;gap:6px"><script>
 // ?c=w,h,state;w,h,state&stress=20
 const q=new URLSearchParams(location.search),L=q.get('c').split(';').map(s=>s.split(',')),F=L.map(([w,h,s])=>{const f=document.createElement('iframe');f.style.cssText=`border:0;width:${w}px;height:${h}px;flex:none`;f.src=/^home/.test(s)?'docs/holdem/index.html':'docs/hnet/index.html?s='+s;document.body.append(f);return f});
-const pre=document.createElement('pre');pre.style.cssText='background:#fff;font:12px monospace;flex-basis:100%;margin:0;white-space:pre-wrap';document.body.append(pre);
+const pre=document.createElement('pre');pre.style.cssText='background:#fff;font:12px monospace;flex-basis:100%;margin:0;white-space:pre-wrap';if(!q.get('pic'))document.body.append(pre);else document.body.style.cssText='margin:0;background:#15090a;display:flex;gap:14px;padding:14px;align-items:flex-start';
 setTimeout(()=>{pre.textContent=F.map((f,i)=>{const w=f.contentWindow;let r='';try{r=q.get('stress')?JSON.stringify(w.__stress(+q.get('stress'),q.get('all'))):JSON.stringify(w.__chk&&w.__chk())}catch(e){r='ERR '+e.message}return L[i].join(' ')+' '+r}).join('\n');document.title='done'},+q.get('t')||3000);
 </script>
