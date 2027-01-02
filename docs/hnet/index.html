@@ -221,6 +221,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 /* 낮은 화면: 위쪽 자리의 행동 표시는 얼굴 아래에 겹쳐 적어서 칩과 바닥 카드를 가리지 않게 */
 @media(max-height:759px){.talks .seat.hi .tg{position:absolute;top:calc(var(--av) - 20px);margin:0;z-index:3}.talks .seat.hi .do.w{display:none}.talks .duel.watch{--av:34px}.talks .watch .mid{top:45%}}
 @media(max-height:600px){.talks .print{display:none}}
+@media(max-width:359px){.talks .say{max-width:168px}}
 /* 글을 쓰는 동안 */
 .game.typing{position:fixed;left:0;right:0;top:0}
 .game.typing .clock,.game.typing .table,.game.typing .me,.game.typing #cq{display:none}
@@ -1291,7 +1292,7 @@ const CHAT = {
     box.append(b); setTimeout(() => b.remove(), 3500 + m.t.length * 45);
   },
   // 화면 둘: 보통(테이블 아래 대화창), typing(자판이 올라온 동안: 상대, 내 카드, 버튼, 남은 시간을 작게 모음)
-  html: `<section id="chat" aria-label="판 상황"><div id="who"></div><div id="cmini"></div></section><section id="talk" aria-label="대화"><div id="feed" role="log" aria-label="나눈 말"></div><div id="tk"><div id="cin"><input id="ct" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="할 말을 적어요" aria-label="채팅 글"><button data-a="csend">보내기</button></div><div id="cq">${QUICK.map(q => `<button data-a="cq">${q}</button>`).join('')}</div></div></section>`,
+  html: `<section id="chat" aria-label="판 상황"><div id="who"></div><div id="cmini"></div></section><section id="talk" aria-label="대화"><div id="feed" role="log" aria-label="나눈 말"></div><div id="tk"><div id="cin"><input id="ct" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="할 말 적기" aria-label="채팅 글"><button data-a="csend">보내기</button></div><div id="cq">${QUICK.map(q => `<button data-a="cq">${q}</button>`).join('')}</div></div></section>`,
   mode() { const g = $('#game'); if (!g) return; g.classList.toggle('typing', this.typing); if (this.typing) document.querySelectorAll('.say2').forEach(e => e.remove()); this.fit(); if (NET.on && NET.T) NET.draw(); this.end(); },
   end() { const l = $('#feed'); if (l) l.scrollTop = l.scrollHeight; }, // 맨 아래(방금 한 말)로
   type(on) { if (this.typing === on) return; this.typing = on; barAt = this.t0 = Date.now(); this.mode(); if (on) setTimeout(() => this.fit(), 750); },
@@ -1535,7 +1536,7 @@ function seats(T, N) {
 function myHand(T) { const p = T.players[T.seat]; if (!p.cards || !p.cards.length) return ''; return T.board.length ? HE.handName(HE.score(p.cards.concat(T.board))) : HE.pairName(p.cards); }
 function resultText(T, N) {
   const r = T.result, parts = [];
-  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + num(r.won[s]) + (r.byFold ? '' : ' (' + r.hands[s].name + ')')); }
+  for (const s of Object.keys(r.won).map(Number)) { const me = s === T.seat; parts.push((me ? '내가' : RV.iga(N.names[s])) + ' ' + short(r.won[s]) + (r.byFold ? '' : ' (' + r.hands[s].name + ')')); }
   return esc(parts.join(', ')) + ' 가져가요';
 }
 function render(T, N = S.game) {
@@ -1548,7 +1549,7 @@ function render(T, N = S.game) {
   seats(T, N);
   const won = T.phase === 'end' && !T.result.byFold ? Object.keys(T.result.won)[0] : null, hit = won != null ? T.result.hands[won].best : null;
   const potv = T.phase === 'end' ? T.result.pots.reduce((s, p) => s + p.amount, 0) : T.pot;
-  set($('#pot'), `${pile(potv, 4, 21)}<span>${T.phase === 'end' ? '' : HE.STREETS[T.street] + ' '}팟</span><b class="n">${num(potv)}</b>`);
+  set($('#pot'), `${pile(potv, innerWidth < 360 ? 2 : 3, 21)}<span>${T.phase === 'end' ? '' : HE.STREETS[T.street] + ' '}팟</span><b class="n">${short(potv)}</b>`);
   set($('#board'), [0, 1, 2, 3, 4].map(i => T.board[i] == null ? '<span class="c slot"></span>' : card(T.board[i], (i >= seenBoard ? 'new ' : '') + (hit ? (hit.includes(T.board[i]) ? 'hit' : 'dim') : ''))).join(''));
   set($('#say'), T.phase === 'end' ? resultText(T, N) : T.players.filter(p => p.allin).length > 1 && T.open ? '올인 승부' : '');
   seenBoard = T.board.length;
