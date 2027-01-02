@@ -188,7 +188,7 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .talks #talk{flex:none;display:grid;gap:7px;margin:2px 10px 5px;padding:8px;border-radius:20px;background:rgba(10,3,4,.62);box-shadow:inset 0 0 0 1px var(--line)}
 .talks.rzon #talk{display:none}
 .talks .table{margin-top:8px}.talks .bet.lo{margin-top:15px}
-#feed{--fh:88px;height:var(--fh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:2px;padding:0 6px}
+#feed{--fh:88px;height:var(--fh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:2px;padding:0 6px;scrollbar-width:none}#feed::-webkit-scrollbar,#cq::-webkit-scrollbar{display:none}
 #feed p{flex:none;margin:0;font-size:16px;line-height:20px;color:#fff3df;overflow-wrap:anywhere}#feed p:first-child{margin-top:auto}
 #feed b{color:var(--gold);font-weight:700;margin-right:3px}#feed .my b{color:var(--mint)}#feed .no{color:var(--soft);font-size:14.5px}#feed .er{color:var(--bad)}
 #tk{display:grid;gap:7px;min-width:0}
@@ -203,6 +203,9 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 @media(max-height:680px){#feed{--fh:64px}}
 @media(max-height:600px){.talks #talk{gap:5px;padding:6px 8px;margin-bottom:3px}#feed{--fh:42px}.game:not(.typing) #tk{display:flex}.game:not(.typing) #cin{flex:0 0 132px}.game:not(.typing) #cin button{display:none}#cq{flex:1;min-width:0;margin-left:0;padding-left:0}#cin input{min-height:38px}}
 @media(max-height:520px){#feed{--fh:20px}.talks #talk{padding:4px 8px;border-radius:16px}.game:not(.typing) #cin{flex-basis:108px}#feed p{font-size:14.5px}#cin input,#cq button{min-height:34px}}
+/* 낮은 화면: 위쪽 자리의 행동 표시는 얼굴 아래에 겹쳐 적어서 칩과 바닥 카드를 가리지 않게 */
+@media(max-height:759px){.talks .seat.hi .tg{position:absolute;top:calc(var(--av) - 20px);margin:0;z-index:3}.talks .seat.hi .do.w{display:none}.talks .duel.watch{--av:34px}.talks .watch .mid{top:45%}}
+@media(max-height:600px){.talks .print{display:none}}
 /* 글을 쓰는 동안 */
 .game.typing{position:fixed;left:0;right:0;top:0}
 .game.typing .clock,.game.typing .table,.game.typing .me,.game.typing #cq{display:none}
