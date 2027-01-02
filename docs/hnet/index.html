@@ -98,6 +98,7 @@ h1,h2,h3,p{margin:0}
 .pot{display:flex;align-items:flex-end;justify-content:center;gap:7px;font-size:14px;line-height:22px;color:#e2f6e9;min-height:26px;text-shadow:0 1px 2px rgba(0,24,14,.8)}.pot b{color:#fff;font-size:21px;font-weight:800}
 .board{display:flex;gap:5px;justify-content:center}
 .board .c{--w:var(--bw)}
+.mid .say{position:absolute;top:100%;left:0;right:0;margin:2px auto 0}
 .say{min-height:19px;font-size:13.5px;font-weight:600;color:#e2f6e9;line-height:1.35;max-width:200px}
 .seat{position:absolute;width:var(--sw);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.2}
 .seat .hd{height:var(--av);display:flex;align-items:center;justify-content:center;position:relative}
@@ -1296,8 +1297,8 @@ function seatHead(T, p, N) {
 }
 // 상대 자리(%)와 그 앞에 칩을 놓는 곳. 내 왼쪽부터 시계 방향
 const SEATS = {
-  1: [[50, 15, 50, 29]], 2: [[21, 21, 33, 29], [79, 21, 67, 29]], 3: [[15, 29, 35, 29], [50, 13, 50, 29], [85, 29, 65, 29]],
-  4: [[14, 77, 36, 68], [22, 20, 34, 29], [78, 20, 66, 29], [86, 77, 64, 68]], 5: [[14, 77, 36, 68], [14, 26, 34, 29], [50, 14, 50, 29], [86, 26, 66, 29], [86, 77, 64, 68]],
+  1: [[50, 15, 50, 33]], 2: [[21, 21, 33, 29], [79, 21, 67, 29]], 3: [[15, 29, 35, 29], [50, 13, 50, 33], [85, 29, 65, 29]],
+  4: [[14, 77, 36, 68], [22, 20, 34, 29], [78, 20, 66, 29], [86, 77, 64, 68]], 5: [[14, 77, 36, 68], [14, 26, 34, 29], [50, 14, 50, 33], [86, 26, 66, 29], [86, 77, 64, 68]],
   6: [[12, 76, 30, 68], [12, 42, 30, 36], [33, 12, 38, 27], [67, 12, 62, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
   7: [[12, 76, 30, 68], [12, 42, 30, 36], [20, 12, 30, 27], [50, 11, 50, 27], [80, 12, 70, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
   8: [[12, 76, 30, 68], [12, 42, 30, 36], [13, 11, 27, 26], [38, 11, 42, 27], [62, 11, 58, 27], [87, 11, 73, 26], [88, 42, 70, 36], [88, 76, 70, 68]],
@@ -1307,7 +1308,7 @@ const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduc
 function shell() {
   if ($('#table')) return;
   seatKey = '';
-  $('#app').innerHTML = '<main class="game" id="game"><div class="clock" id="clock"></div><div class="table" id="table"><div class="felt"></div><div class="mid"><div class="pot" id="pot"></div><div class="board" id="board"></div><div class="say" id="say"></div></div><div id="seats"></div></div><div class="me" id="me"></div><div class="bar" id="bar"></div></main>';
+  $('#app').innerHTML = '<main class="game" id="game"><div class="clock" id="clock"></div><div class="table" id="table"><div class="felt"></div><div class="mid"><div class="board" id="board"></div><div class="pot" id="pot"></div><div class="say" id="say"></div></div><div id="seats"></div></div><div class="me" id="me"></div><div class="bar" id="bar"></div></main>';
 }
 function seats(T, N) {
   const L = SEATS[T.n - 1], key = T.n + ':' + T.seat, box = $('#seats');
@@ -1351,9 +1352,9 @@ function render(T, N = S.game) {
   seats(T, N);
   const won = T.phase === 'end' && !T.result.byFold ? Object.keys(T.result.won)[0] : null, hit = won != null ? T.result.hands[won].best : null;
   const potv = T.phase === 'end' ? T.result.pots.reduce((s, p) => s + p.amount, 0) : T.pot;
-  set($('#pot'), `${pile(potv, 4, 21)}<span>팟</span><b class="n">${num(potv)}</b>`);
+  set($('#pot'), `${pile(potv, 4, 21)}<span>${T.phase === 'end' ? '' : HE.STREETS[T.street] + ' '}팟</span><b class="n">${num(potv)}</b>`);
   set($('#board'), [0, 1, 2, 3, 4].map(i => T.board[i] == null ? '<span class="c slot"></span>' : card(T.board[i], (i >= seenBoard ? 'new ' : '') + (hit ? (hit.includes(T.board[i]) ? 'hit' : 'dim') : ''))).join(''));
-  set($('#say'), T.phase === 'end' ? resultText(T, N) : HE.STREETS[T.street] + (T.players.filter(p => p.allin).length > 1 && T.open ? ', 올인 승부' : ''));
+  set($('#say'), T.phase === 'end' ? resultText(T, N) : T.players.filter(p => p.allin).length > 1 && T.open ? '올인 승부' : '');
   seenBoard = T.board.length;
   // 나
   const mh = myHand(T), [dk, dt] = doing(T, me), best = T.phase === 'end' && T.result.hands[T.seat] && T.result.won[T.seat] ? T.result.hands[T.seat].best : [];
