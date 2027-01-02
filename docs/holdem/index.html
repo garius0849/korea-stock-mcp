@@ -119,7 +119,7 @@ h1,h2,h3,p{margin:0}
 .do{display:inline-block;font-size:12px;line-height:17px;border-radius:9px;padding:0 8px;white-space:nowrap;font-weight:700;color:#e2f6e9}
 .do.p{background:var(--teal2);color:#fff}.do.a{background:var(--gold);color:var(--goldink);font-weight:800}.do.w{background:var(--cream);color:var(--dark);font-weight:800}
 .seat.fold{transform:translate(-50%,-50%) scale(.84)}.seat.fold .pl{filter:brightness(.66)}.seat.fold .av{filter:saturate(.35) brightness(.42)}
-.two .seat.fold{opacity:.55}.two .seat:not(.fold){transform:translate(-50%,-50%) scale(1.08);z-index:2}.two .pot b{font-size:24px}
+.two .seat.fold{opacity:.8}.two .seat:not(.fold){transform:translate(-50%,-50%) scale(1.08);z-index:2}.two .pot b{font-size:24px}
 .seat.gone{opacity:0;transform:translate(-50%,-50%) scale(.6)}
 #dead{left:0;transform:translate(-50%,-50%);width:24px;height:24px;line-height:24px}
 .print{display:none;position:absolute;left:0;right:0;top:76%;text-align:center;font-weight:800;font-size:15px;letter-spacing:.3em;text-indent:.3em;color:rgba(240,196,101,.5)}
@@ -1334,8 +1334,8 @@ function seatHead(T, p, N) {
 }
 // 상대 자리(%)와 그 앞에 칩을 놓는 곳. 내 왼쪽부터 시계 방향
 const SEATS = {
-  1: [[50, 15, 50, 33]], 2: [[21, 21, 33, 29], [79, 21, 67, 29]], 3: [[15, 29, 35, 29], [50, 13, 50, 33], [85, 29, 65, 29]],
-  4: [[14, 77, 36, 68], [22, 20, 34, 29], [78, 20, 66, 29], [86, 77, 64, 68]], 5: [[14, 77, 36, 68], [14, 26, 34, 29], [50, 14, 50, 33], [86, 26, 66, 29], [86, 77, 64, 68]],
+  1: [[50, 15, 50, 33]], 2: [[21, 21, 39, 31], [79, 21, 61, 31]], 3: [[15, 29, 35, 29], [50, 13, 50, 33], [85, 29, 65, 29]],
+  4: [[14, 77, 36, 68], [22, 20, 39, 31], [78, 20, 61, 31], [86, 77, 64, 68]], 5: [[14, 77, 36, 68], [14, 26, 34, 29], [50, 14, 50, 33], [86, 26, 66, 29], [86, 77, 64, 68]],
   6: [[12, 76, 30, 68], [12, 42, 30, 36], [33, 12, 38, 27], [67, 12, 62, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
   7: [[12, 76, 30, 68], [12, 42, 30, 36], [20, 12, 30, 27], [50, 11, 50, 27], [80, 12, 70, 27], [88, 42, 70, 36], [88, 76, 70, 68]],
   8: [[12, 76, 30, 68], [12, 42, 30, 36], [13, 11, 27, 26], [38, 11, 42, 27], [62, 11, 58, 27], [87, 11, 73, 26], [88, 42, 70, 36], [88, 76, 70, 68]],
