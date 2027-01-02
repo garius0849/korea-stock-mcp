@@ -195,9 +195,9 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;bac
 .duel .say2.down span{-webkit-line-clamp:3}
 @media(max-height:520px){.say2{font-size:13px;padding:5px 10px 6px}.duel .say2.down span{-webkit-line-clamp:2}}
 @keyframes bub{from{opacity:0;scale:.7}to{opacity:1;scale:1}}
-.say2.sl{left:4px}.say2.sr{right:4px}.say2{width:max-content}.say2.sc{transform:translateX(-50%)}
+.say2.bl{left:4px}.say2.br{right:4px}.say2{width:max-content}.say2.bc{transform:translateX(-50%)}
 .say2.down{margin-top:calc(var(--av)*.5 + 18px)}.say2.up{transform:translateY(-100%);margin-top:calc(var(--av)*-.5 + 2px);max-width:38vw}.duel .say2.down{left:calc(50% + var(--av)*.5 + 4px)!important;margin-top:0;transform:translateY(-50%);max-width:calc(50% - var(--av)*.5 - 8px)}
-.say2.sc.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
+.say2.bc.side{left:auto!important;right:4px;transform:translateY(-50%);max-width:34vw}
 .say2.me2{max-width:min(196px,52vw);left:50%;bottom:4px;background:var(--gold)}
 .say2.me2.low{bottom:-46px;max-width:min(250px,66vw)}
 #chat{display:none}
@@ -1273,7 +1273,7 @@ const CHAT = {
     const box = $('#table'); if (!box || this.open || !S.set.bub || m.i < 0) return;
     const T = NET.T, me = T && m.i === T.seat, at = me ? [50, 100] : EL.at && EL.at[m.i]; if (!at) return;
     const old = box.querySelector(`.say2[data-i="${m.i}"]`); if (old) old.remove();
-    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'sl' : x > 60 ? 'sr' : 'sc'; b.className = `say2 ${side} ${me ? 'me2' + (T.players[T.seat].out ? ' low' : '') : side !== 'sc' ? 'up' : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.append(document.createElement('span')); b.firstChild.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'sc') b.style.left = x + '%'; }
+    const [x, y] = at, b = document.createElement('div'), side = x < 40 ? 'bl' : x > 60 ? 'br' : 'bc'; b.className = `say2 ${side} ${me ? 'me2' + (T.players[T.seat].out ? ' low' : '') : side !== 'bc' ? 'up' : y > 60 ? 'side' : 'down'}`; b.dataset.i = m.i; b.append(document.createElement('span')); b.firstChild.textContent = m.t; if (!me) { b.style.top = y + '%'; if (side === 'bc') b.style.left = x + '%'; }
     box.append(b); setTimeout(() => b.remove(), 3500 + m.t.length * 45);
   },
   show(on) {
